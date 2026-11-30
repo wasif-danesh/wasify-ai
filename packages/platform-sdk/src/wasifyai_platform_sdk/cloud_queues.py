@@ -235,6 +235,31 @@ class RunwareTasks:
         data = j.get("data") or []
         return [d for d in data if isinstance(d, dict)]
 
+    async def _poll_rows(self, task_id: str) -> list[dict[str, Any]]:
+        """One look at a task under way. Runware answers a look with a 5xx while the task is still
+        processing (2026-11-30: HTTP 500 with `"status": "processing"` in its rows), and a lost
+        connection or a 5xx says nothing about the task: both are looked at again, until the
+        timeout. An error it names, or a 4xx, ends the job."""
+        try:
+            r = await self._http.post(
+                self._base, json=[{"taskType": "getResponse", "taskUUID": task_id}],
+                headers=self._headers, timeout=60,
+            )  # fmt: skip
+        except httpx.HTTPError:
+            return []
+        try:
+            j = r.json()
+        except ValueError:
+            j = {}
+        errors = (j.get("errors") or j.get("error")) if isinstance(j, dict) else None
+        if errors:
+            said = _said(r) or str(errors)[:300]
+            raise FalError("provider_refused", f"{self.title} could not make it: {said}")
+        if 400 <= r.status_code < 500:
+            raise _refused(self.title, r)
+        data = j.get("data") if isinstance(j, dict) else None
+        return [d for d in data or [] if isinstance(d, dict)]
+
     async def upload(self, data: bytes, name: str) -> str:
         """A file as a task names it: a picture goes inside the task (a data URI); a clip or a
         voice, which Runware takes only by address or upload id, goes up first with a
@@ -280,7 +305,7 @@ class RunwareTasks:
                 raise TimeoutError
             await on_progress(0.4)
             await asyncio.sleep(self._poll)
-            rows = await self._post([{"taskType": "getResponse", "taskUUID": task_id}])
+            rows = await self._poll_rows(task_id)
 
     async def make(
         self, endpoint: str, body: dict[str, Any], field: str, fallback_type: str,

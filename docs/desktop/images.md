@@ -95,13 +95,16 @@ The window may `PATCH`: the desktop CORS list includes it (the self-test found i
 ## Cloud models (ADR-0100, stage CP4)
 
 With a Runware, WaveSpeed or fal.ai key (Settings › Cloud keys, under Media), the picker's
-Cloud tab offers GPT Image 2.5, Nano Banana 2.1, Grok Imagine Image 2.0, FLUX.3 klein and Z-Image Turbo, each once,
-"from" its lowest price with the keys there are. Each job runs on the cheapest offer that can do it: make, change
-(Edit) and combine (Reference) on every model; Inpaint (`mask`) on GPT Image 2.5 and Z-Image Turbo only, so the screen
-blocks Inpaint before Make for the other three. A provider that refuses before running hands the job to the next
+Cloud tab offers GPT Image 2.5, Nano Banana 2.1, Grok Imagine Image 2.0, FLUX.3 klein and Z-Image Turbo and, since
+2026-11-30, GPT Image 2.6 Sunburst and Flare, Nano Banana Pro, FLUX.3, MAI-Image-2.7 and its Flash, Qwen-Image 2.1 and
+Ideogram 4.6, each once, "from" its lowest price with the keys there are. Each job runs on the cheapest offer that can
+do it: make, change (Edit) and combine (Reference) on every model except Z-Image Turbo; Inpaint (`mask`) on GPT Image
+2.5 and 2.6, Ideogram 4.6 and Z-Image Turbo only, so the screen blocks Inpaint before Make for the others. A provider that refuses before running hands the job to the next
 offer. The requests are `services/media-worker/.../cloud_recipes.py` (the field names of each provider's schema,
 `docs/spikes/fal-v1-fa0-inputs.md` and `docs/spikes/cloud-v1-cp0.md`); input pictures go to fal.ai's and WaveSpeed's
-file stores first and inside the task on Runware; OpenAI's mask is turned into its clear-where-it-changes form. Looks
+file stores first and inside the task on Runware; GPT Image 2.5's mask is turned into its clear-where-it-changes form (2.6 takes ours as it is, white where it changes;
+Ideogram on fal.ai takes it black where it changes, `docs/spikes/image-models-2026-11.md`; the eight added on
+2026-11-30 were each run for real on every offer that day, the same note). Looks
 taught on this computer are for this computer's models and are refused on a cloud model; looks taught on a cloud
 trainer are used as below. Checked against fakes only; the real run is CP13.
 

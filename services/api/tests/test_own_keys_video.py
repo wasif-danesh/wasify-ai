@@ -64,6 +64,8 @@ RUNWARE_TAKES = {
     "seedance-2.5": {"seed", "audio"}, "gemini-omni-flash-1.2": set(),
     "minimax-h3-max": {"seed"}, "minimax-h3-max-turbo": {"seed"},
     "grok-imagine-video-1.5-lite": set(),
+    # added 2026-11-30: Kling's sound switch is `providerSettings.klingai.sound`, not `settings`
+    "kling-3.0": set(), "wan-3.0": {"seed", "audio"},
 }  # fmt: skip
 
 CASES = [
@@ -90,13 +92,14 @@ async def _progress(_p: float) -> None:
 def test_the_video_table_is_the_catalogue():
     assert set(VIDEO) == {
         "gemini-omni-flash-1.2", "seedance-2.5", "minimax-h3-max", "minimax-h3-max-turbo",
-        "grok-imagine-video-1.5-lite",
+        "grok-imagine-video-1.5-lite", "kling-3.0", "wan-3.0", "happyhorse-1.0", "ltx-2.5-fast",
     }  # fmt: skip
     extend = {m: sorted(o.provider for o in VIDEO[m].offers if "extend" in o.can) for m in VIDEO}
     assert extend == {
         "gemini-omni-flash-1.2": ["runware"], "seedance-2.5": ["runware", "wavespeed"],
         "minimax-h3-max": ["fal"], "minimax-h3-max-turbo": ["fal"],
-        "grok-imagine-video-1.5-lite": [],
+        "grok-imagine-video-1.5-lite": [], "kling-3.0": [], "wan-3.0": [],
+        "happyhorse-1.0": ["wavespeed"], "ltx-2.5-fast": [],
     }  # fmt: skip
     assert all(all("animate" in o.can for o in m.offers) for m in VIDEO.values())
 
@@ -135,7 +138,7 @@ async def test_each_offer_makes_animates_and_extends_what_it_can(model, provider
             else "https://queue.fal.run/"
         )
         assert where == base + offer.endpoint_for(verb)
-        picture = body.get("image") or body.get("image_url")
+        picture = body.get("image") or body.get("image_url") or body.get("start_image_url")
         clip = body.get("video") or body.get("video_url")
         assert (picture is not None) is (verb == "animate")
         assert (clip is not None) is (verb == "extend")
@@ -146,13 +149,16 @@ async def test_each_offer_makes_animates_and_extends_what_it_can(model, provider
     name = "video" if verb != "extend" else ("continued" if model == "seedance-2.5" else "extended")
     assert list(out) == [name] and out[name][1] == "video/mp4"
     assert runner.cost.offer.provider == provider
-    assert runner.cost.cost == pytest.approx(offer.price.amount * (5 + 1 / 24), abs=1e-6)
+    assert runner.cost.cost == pytest.approx(
+        max(offer.price.minimum, offer.price.amount * (5 + 1 / 24)), abs=1e-6
+    )
 
 
 @pytest.mark.parametrize(
     ("model", "shortest"),
     [("gemini-omni-flash-1.2", 3), ("seedance-2.5", 4), ("minimax-h3-max", 5),
-     ("minimax-h3-max-turbo", 5), ("grok-imagine-video-1.5-lite", 1)],
+     ("minimax-h3-max-turbo", 5), ("grok-imagine-video-1.5-lite", 1), ("kling-3.0", 3),
+     ("wan-3.0", 2), ("happyhorse-1.0", 3)],
 )  # fmt: skip
 def test_a_clip_shorter_than_a_model_makes_costs_its_shortest(model, shortest):
     """A one-second ask is made at the model's shortest length, and costs that (CP13: the cost

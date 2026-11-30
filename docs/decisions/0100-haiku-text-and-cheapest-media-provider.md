@@ -139,3 +139,22 @@ decision 1; the person's choice of vendor and model, and everything about media,
   100K-token limits kept in Notebook and the long-prompt flag were set for Haiku's price above 100K; they stay.
 - **Not changed:** the coding agent already defaulted to Sonnet 5.5 (ADR-0101); the chat on a person's own plan
   (ADR-0110) starts on the program's own choice.
+
+## Amendment (2026-11-30, owner): eight more picture models
+
+The owner asked whether the top picture models of the day were offered, and after the check said "Yes, add them".
+The Images catalogue gains GPT Image 2.6 Sunburst and Flare, Nano Banana Pro, FLUX.3 (the full model), MAI-Image-2.7,
+MAI-Image-2.7 Flash, Qwen-Image 2.1 and Ideogram 4.6, each with its cheapest offer and one more, as decision 3 says.
+They come after the first five, so the default picture model is unchanged. Nano Banana 2, GPT Image 2.5 Flare and
+FLUX.2 were left out (a newer one of each is offered), Recraft V4.1 because it only makes pictures, and Midjourney
+because none of the three providers sells it. Ids, prices and each request's fields are in
+`docs/spikes/image-models-2026-11.md`. The same day, after "Yes, run it", every offer made, changed and (where it can)
+painted over a picture for real (about $2.40); Runware's FLUX.3 takes no seed and its Ideogram paint-over no size.
+
+## Amendment (2026-11-30, owner): four more video models
+
+The owner asked whether the best video models of the day were offered, and after the check said "Yes, add them". The
+Video catalogue gains Kling 3.0 (Standard), Wan 3.0, HappyHorse 1.0 and LTX-2.5 Fast, each with its cheapest offer and one
+more, after the first five so the default video model is unchanged. Utopai X was left out (no public API; it is MiniMax
+H3 retrained, which is offered), and the 4K, Pro and Prime versions for their price. HappyHorse and LTX-2.5 on WaveSpeed
+always answer with sound. Ids, prices and each request's fields are in `docs/spikes/video-models-2026-11.md`.

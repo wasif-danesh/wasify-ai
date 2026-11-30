@@ -99,8 +99,11 @@ class WaveSpeed:
 class Runware:
     """A fake Runware: the task is taken, `getResponse` says processing once, then the URL."""
 
-    def __init__(self, field: str, file: bytes, ctype: str, cost: float | None = None):
+    def __init__(
+        self, field: str, file: bytes, ctype: str, cost: float | None = None, busy: int = 200
+    ):
         self.field, self.file, self.ctype, self.cost = field, file, ctype, cost
+        self.busy = busy  # the status of the "processing" answer (Runware sends 500, 2026-11-30)
         self.requests: list[httpx.Request] = []
         self.task = ""
         self.asks = 0
@@ -118,7 +121,7 @@ class Runware:
                 self.asks += 1
                 if self.asks == 1:
                     return httpx.Response(
-                        200, json={"data": [{"taskUUID": self.task, "status": "processing"}]}
+                        self.busy, json={"data": [{"taskUUID": self.task, "status": "processing"}]}
                     )
                 url = "https://im.runware.ai/out/file"
                 done = {"taskUUID": self.task, self.field: url}
@@ -237,6 +240,26 @@ async def test_a_picture_on_runware_is_an_image_task_of_the_sides_it_takes():
     assert task["includeCost"] is True and "inputs" not in task
     assert files["image"][1:] == ("image/png", "png")
     assert runner.cost.offer.provider == "runware" and runner.cost.cost == 0.006
+
+
+async def test_runware_answering_500_while_it_works_is_looked_at_again():
+    """The real run of 2026-11-30: Runware answers a look at a task under way with HTTP 500 and
+    `"status": "processing"`; the job goes on and is made, not refused."""
+    rw = Runware("imageURL", a_png(), "image/png", busy=500)
+    keys = await on("images", "runware", "flux-3-klein")
+    async with rw.client() as http:
+        runner = await KeyedMediaRouter(object(), keys, http, 60, 0).resolve(job())
+        files = await runner.run(job(), _progress)
+    assert files["image"][1:] == ("image/png", "png") and rw.asks == 2
+
+
+async def test_runware_refusing_a_look_ends_the_job():
+    rw = Runware("imageURL", a_png(), "image/png", busy=401)
+    keys = await on("images", "runware", "flux-3-klein")
+    async with rw.client() as http:
+        runner = await KeyedMediaRouter(object(), keys, http, 60, 0).resolve(job())
+        with pytest.raises(Exception, match="did not accept the key"):
+            await runner.run(job(), _progress)
 
 
 async def test_the_cost_runware_reports_is_kept_in_place_of_the_list_price():
