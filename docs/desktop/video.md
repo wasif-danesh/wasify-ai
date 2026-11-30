@@ -54,9 +54,12 @@ load. Its picture to video workflow (`wan2.2-14b-i2v`) is written but waits for 
 
 With a Runware, WaveSpeed or fal.ai key (Settings › Cloud keys, under Media), the picker's
 Cloud tab offers Gemini Omni Flash 1.2, Seedance 2.5, MiniMax H3 Max, MiniMax H3 Max Turbo and Grok Imagine Video 1.5
-lite, each once, "from" its lowest price per second with the keys there are. Every offer makes and animates a clip
-(720p, 768p for H3, no sound; the length nearest the one asked that the model takes). Extend runs on Gemini Omni with a
-Runware key, Seedance with a Runware or WaveSpeed key, and H3 with a fal.ai key; Grok does not extend. The Cloud tab's
+lite and, since 2026-11-30, Kling 3.0, Wan 3.0, HappyHorse 1.0 and LTX-2.5 Fast, each once, "from" its lowest price per
+second with the keys there are. Every offer makes and animates a clip (720p, 768p for H3; no sound, except HappyHorse
+and LTX-2.5 on WaveSpeed, which have no switch for it; the length nearest the one asked that the model takes, an even
+one from 6 s for LTX-2.5 on fal.ai). Extend runs on Gemini Omni with a Runware key, Seedance with a Runware or WaveSpeed
+key, H3 with a fal.ai key and HappyHorse with a WaveSpeed key; Grok, Kling, Wan and LTX-2.5 do not extend
+(`docs/spikes/video-models-2026-11.md`; the four were run for real on every offer on 2026-11-30). The Cloud tab's
 `can` says what a model can do with the keys there are, and the Video screen blocks a mode it cannot do before Make. A
 provider that refuses before running (an upload refused counts) hands the job to the next offer; the requests are in
 `services/media-worker/.../cloud_recipes.py`. The clip to extend goes to fal.ai's and WaveSpeed's file stores, and to

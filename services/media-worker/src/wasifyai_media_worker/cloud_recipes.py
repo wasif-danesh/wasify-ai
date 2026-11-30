@@ -139,6 +139,17 @@ Recipe = Callable[[Ask, Offer, Send], Awaitable[tuple[str, dict[str, Any]]]]
 
 
 async def gpt_image_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    return await _gpt_fal(ask, o, send, white_changes=False)
+
+
+async def gpt_image_26_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """GPT Image 2.6 on fal.ai: 2.5's fields, but its mask is white where the change goes (ours)."""
+    return await _gpt_fal(ask, o, send, white_changes=True)
+
+
+async def _gpt_fal(
+    ask: Ask, o: Offer, send: Send, white_changes: bool
+) -> tuple[str, dict[str, Any]]:
     body: dict[str, Any] = {"prompt": ask.prompt, "quality": "high", "output_format": "png"}
     size = fal_size(ask)
     if size:
@@ -149,7 +160,8 @@ async def gpt_image_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, 
     if ask.verb == "inpaint":
         if ask.mask is None:
             raise _bad("The painted area for this job is missing.")
-        body["mask_url"] = await send(mask_as_alpha(ask.mask, ask.pictures[0]), "mask.png")
+        mask = ask.mask if white_changes else mask_as_alpha(ask.mask, ask.pictures[0])
+        body["mask_url"] = await send(mask, "mask.png")
     return o.endpoint_for("edit"), body
 
 
@@ -213,6 +225,109 @@ async def klein_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]
     return o.endpoint_for("edit"), body
 
 
+FLUX3_RATIOS = ("21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7",
+                "2:3", "9:16", "1:2")  # fmt: skip
+
+
+async def flux3_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """The full FLUX.3 on fal.ai: a ratio and a resolution (no width, height or seed; its own
+    default format is JPEG), up to 10 pictures to change or combine."""
+    body: dict[str, Any] = {"prompt": ask.prompt, "resolution": "1k", "output_format": "png"}
+    if ask.verb == "make":
+        body["aspect_ratio"] = aspect(ask, FLUX3_RATIOS)
+        return o.endpoint, body
+    body["image_urls"] = await _all(send, ask.pictures, 10)
+    return o.endpoint_for("edit"), body
+
+
+def mai_fal(edit_most: int = 5) -> Recipe:
+    """MAI-Image-2.7 (and Flash) on fal.ai: a size of at least 768 a side, up to 5 pictures to
+    change or combine; no seed."""
+
+    async def recipe(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+        body: dict[str, Any] = {"prompt": ask.prompt, "output_format": "png"}
+        size = fal_size(ask)
+        if size:
+            least = min(size["width"], size["height"])
+            if least < 768:  # its smallest side; scaled up, the shape kept
+                k = 768 / least
+                size = {s: round(v * k / 16) * 16 for s, v in size.items()}
+            body["image_size"] = size
+        if ask.verb == "make":
+            return o.endpoint, body
+        body["image_urls"] = await _all(send, ask.pictures, edit_most)
+        return o.endpoint_for("edit"), body
+
+    return recipe
+
+
+MAI_RATIOS = ("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "9:21", "4:1", "1:4")
+
+
+async def mai_wavespeed(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """MAI-Image-2.7 (and Flash) on WaveSpeed: a ratio and 1k to make; its edit takes only the words
+    and up to 5 pictures (no size, format or seed)."""
+    if ask.verb == "make":
+        return o.endpoint, {
+            "prompt": ask.prompt, "aspect_ratio": aspect(ask, MAI_RATIOS), "resolution": "1k",
+        }  # fmt: skip
+    return o.endpoint_for("edit"), {
+        "prompt": ask.prompt, "images": await _all(send, ask.pictures, 5),
+    }  # fmt: skip
+
+
+def thirty_two(side: int, least: int = 256) -> int:
+    return max(least, round(side / 32) * 32)
+
+
+async def qwen_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """Qwen-Image-2.1 on fal.ai: a size in multiples of 32, a seed, up to 10 pictures to change or
+    combine."""
+    body: dict[str, Any] = {"prompt": ask.prompt, "output_format": "png"}
+    if ask.width and ask.height:
+        body["image_size"] = {"width": thirty_two(ask.width), "height": thirty_two(ask.height)}
+    if ask.seed is not None:
+        body["seed"] = ask.seed
+    if ask.verb == "make":
+        return o.endpoint, body
+    body["image_urls"] = await _all(send, ask.pictures, 10)
+    return o.endpoint_for("edit"), body
+
+
+def black_changes(mask: bytes) -> bytes:
+    """Ideogram's mask is black where the change goes: ours is white there."""
+    m = Image.open(io.BytesIO(mask)).convert("L").point(lambda v: 255 - v)
+    buf = io.BytesIO()
+    m.save(buf, "PNG")
+    return buf.getvalue()
+
+
+async def ideogram_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """Ideogram 4.6 on fal.ai: a size in multiples of 32 and medium quality to make; its edit takes
+    one picture, up to 4 others to draw from (3 with a mask) and a mask black where it changes."""
+    body: dict[str, Any] = {"prompt": ask.prompt, "quality": "medium"}
+    if ask.seed is not None:
+        body["seed"] = ask.seed
+    if ask.verb == "make":
+        if ask.width and ask.height:
+            body["image_size"] = {"width": thirty_two(ask.width), "height": thirty_two(ask.height)}
+        return o.endpoint, body
+    if not ask.pictures:
+        raise _bad("The picture for this job is missing.")
+    body["image_url"] = await send(ask.pictures[0], "picture0.png")
+    others = ask.pictures[1:]
+    if ask.verb == "inpaint":
+        if ask.mask is None:
+            raise _bad("The painted area for this job is missing.")
+        body["mask_url"] = await send(black_changes(ask.mask), "mask.png")
+        others = others[:3]
+    if others:
+        body["reference_image_urls"] = [
+            await send(p, f"picture{i + 1}.png") for i, p in enumerate(others[:4])
+        ]
+    return o.endpoint_for("edit"), body
+
+
 async def z_image_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
     body: dict[str, Any] = {"prompt": ask.prompt, "output_format": "png"}
     size = fal_size(ask)
@@ -234,10 +349,13 @@ async def z_image_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, An
     return o.endpoint_for("inpaint"), body
 
 
-def runware_image(refs: int, quality: str | None = None, seed: bool = True) -> Recipe:
+def runware_image(
+    refs: int, quality: str | None = None, seed: bool = True, inpaint_sized: bool = True
+) -> Recipe:
     """A Runware `imageInference` task: references for change and combine (up to `refs`), the
     picture and mask for Inpaint (`inputs.seedImage`, `inputs.maskImage`). Some models refuse a
-    seed (`seed=False`: Grok Imagine, CP13)."""
+    seed (`seed=False`: Grok Imagine, CP13; FLUX.3, 2026-11-30). Ideogram's precise-edit refuses a
+    size and keeps the picture's own (`inpaint_sized=False`, 2026-11-30)."""
 
     async def recipe(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
         task: dict[str, Any] = {
@@ -260,7 +378,10 @@ def runware_image(refs: int, quality: str | None = None, seed: bool = True) -> R
                 "seedImage": await send(ask.pictures[0], "picture.png"),
                 "maskImage": await send(ask.mask, "mask.png"),
             }
-            task["strength"] = 1.0  # Runware's default barely changes the painted area (CP13)
+            if inpaint_sized:
+                task["strength"] = 1.0  # Runware's default barely changes the painted area (CP13)
+            else:
+                del task["width"], task["height"]
         return o.endpoint_for(ask.verb), task
 
     return recipe
@@ -389,6 +510,149 @@ async def grok_video_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str,
     return o.endpoint_for(ask.verb), body
 
 
+# ---- the video models added 2026-11-30 (docs/spikes/video-models-2026-11.md) ----------------
+
+# Runware's sizes at 720p for a model that takes no `resolution` without a picture (Kling 3.0: none
+# at all; Wan 3.0: only with a first frame), by ratio
+KLING_RUNWARE = {"16:9": (1280, 720), "1:1": (960, 960), "9:16": (720, 1280)}
+WAN_RUNWARE = KLING_RUNWARE | {"4:3": (1104, 832), "3:4": (832, 1104)}
+FIVE = ("16:9", "9:16", "1:1", "4:3", "3:4")
+
+
+def _sized(task: dict[str, Any], ask: Ask, sizes: dict[str, tuple[int, int]]) -> None:
+    task["width"], task["height"] = sizes[aspect(ask, tuple(sizes))]
+
+
+async def kling_runware(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """Kling 3.0 Standard: no seed and no `resolution`; a size from its three on make (left out
+    with a first frame, which sets it); its sound switch under `providerSettings.klingai`."""
+    task: dict[str, Any] = {
+        "taskType": "videoInference", "positivePrompt": ask.prompt,
+        "duration": seconds_in(ask, 3, 15, 5), "outputFormat": "MP4", "includeCost": True,
+        "providerSettings": {"klingai": {"sound": False}},
+    }  # fmt: skip
+    if ask.verb == "animate":
+        task["inputs"] = {"frameImages": [{"image": await _first(send, ask), "frame": "first"}]}
+    elif ask.verb == "extend":
+        raise _bad("Kling 3.0 does not extend a clip.")
+    else:
+        _sized(task, ask, KLING_RUNWARE)
+    return o.endpoint_for(ask.verb), task
+
+
+async def wan_runware(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """Wan 3.0: `resolution` only with a first frame, else a size; `settings.audio` off."""
+    task: dict[str, Any] = {
+        "taskType": "videoInference", "positivePrompt": ask.prompt,
+        "duration": seconds_in(ask, 2, 30, 5), "outputFormat": "MP4", "includeCost": True,
+        "settings": {"audio": False},
+    }  # fmt: skip
+    if ask.seed is not None:
+        task["seed"] = ask.seed
+    if ask.verb == "animate":
+        task["resolution"] = "720p"
+        task["inputs"] = {"frameImages": [{"image": await _first(send, ask), "frame": "first"}]}
+    elif ask.verb == "extend":
+        raise _bad("Wan 3.0 does not extend a clip on Runware.")
+    else:
+        _sized(task, ask, WAN_RUNWARE)
+    return o.endpoint_for(ask.verb), task
+
+
+async def kling_wavespeed(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """Kling 3.0 Standard: no resolution field (720p) and no seed; `sound` off."""
+    body: dict[str, Any] = {
+        "prompt": ask.prompt, "duration": seconds_in(ask, 3, 15, 5), "sound": False,
+    }  # fmt: skip
+    if ask.verb == "animate":
+        body["image"] = await _first(send, ask)
+    elif ask.verb == "extend":
+        raise _bad("Kling 3.0 does not extend a clip.")
+    else:
+        body["aspect_ratio"] = aspect(ask, ("16:9", "9:16", "1:1"))
+    return o.endpoint_for(ask.verb), body
+
+
+async def wan_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """Wan 3.0: the first frame is `start_image_url`; `audio` off."""
+    body: dict[str, Any] = {
+        "prompt": ask.prompt, "duration": seconds_in(ask, 2, 30, 5), "resolution": "720p",
+        "audio": False,
+    }  # fmt: skip
+    if ask.seed is not None:
+        body["seed"] = ask.seed
+    if ask.verb == "animate":
+        body["start_image_url"] = await _first(send, ask)
+    elif ask.verb == "extend":
+        raise _bad("Wan 3.0 does not extend a clip on fal.ai.")
+    else:
+        body["aspect_ratio"] = aspect(ask, SEVEN[:5])
+    return o.endpoint_for(ask.verb), body
+
+
+async def happyhorse_wavespeed(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """HappyHorse 1.0: always with sound (no switch). Extend's `duration` is the new part, and
+    the answer is the whole clip."""
+    body: dict[str, Any] = {
+        "prompt": ask.prompt, "duration": seconds_in(ask, 3, 15, 5), "resolution": "720p",
+    }  # fmt: skip
+    if ask.seed is not None:
+        body["seed"] = ask.seed
+    if ask.verb == "animate":
+        body["image"] = await _first(send, ask)
+    elif ask.verb == "extend":
+        body["video"] = await _clip(send, ask)
+    else:
+        body["aspect_ratio"] = aspect(ask, FIVE)
+    return o.endpoint_for(ask.verb), body
+
+
+async def happyhorse_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """HappyHorse 1.0 on fal.ai: always with sound; no extend."""
+    body: dict[str, Any] = {
+        "prompt": ask.prompt, "duration": seconds_in(ask, 3, 15, 5), "resolution": "720p",
+    }  # fmt: skip
+    if ask.seed is not None:
+        body["seed"] = ask.seed
+    if ask.verb == "animate":
+        body["image_url"] = await _first(send, ask)
+    elif ask.verb == "extend":
+        raise _bad("HappyHorse does not extend a clip on fal.ai.")
+    else:
+        body["aspect_ratio"] = aspect(ask, FIVE)
+    return o.endpoint_for(ask.verb), body
+
+
+async def ltx_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """LTX-2.5 Fast: an even length from 6 to 20 s at 24 frames a second, no seed, sound off."""
+    body: dict[str, Any] = {
+        "prompt": ask.prompt, "duration": min(20, max(6, 2 * round(seconds_in(ask, 6, 20, 6) / 2))),
+        "resolution": "720p", "fps": 24, "generate_audio": False,
+    }  # fmt: skip
+    if ask.verb == "animate":
+        body["image_url"] = await _first(send, ask)
+    elif ask.verb == "extend":
+        raise _bad("LTX-2.5 does not extend a clip in the cloud.")
+    else:
+        body["aspect_ratio"] = aspect(ask, WIDE)
+    return o.endpoint_for(ask.verb), body
+
+
+async def ltx_wavespeed(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """LTX-2.5 on WaveSpeed: 5 to 20 s, always with sound (no switch)."""
+    body: dict[str, Any] = {
+        "prompt": ask.prompt, "duration": seconds_in(ask, 5, 20, 6), "resolution": "720p",
+        "seed": ask.seed if ask.seed is not None else -1,
+    }  # fmt: skip
+    if ask.verb == "animate":
+        body["image"] = await _first(send, ask)
+    elif ask.verb == "extend":
+        raise _bad("LTX-2.5 does not extend a clip in the cloud.")
+    else:
+        body["aspect_ratio"] = aspect(ask, WIDE)
+    return o.endpoint_for(ask.verb), body
+
+
 # the offers whose Extend answers only the new part, which begins where the clip it was sent ends
 # (CP13: Seedance on Runware; on WaveSpeed it is the same ByteDance model, not yet seen); every
 # other offer answers the clip it was sent, then the new part
@@ -405,6 +669,22 @@ RECIPES: dict[tuple[str, str], Recipe] = {
     ("fal", "flux-3-klein"): klein_fal,
     ("runware", "z-image-turbo"): runware_image(0),
     ("fal", "z-image-turbo"): z_image_fal,
+    ("wavespeed", "gpt-image-2.6-sunburst"): gpt_image_wavespeed,
+    ("fal", "gpt-image-2.6-sunburst"): gpt_image_26_fal,
+    ("wavespeed", "gpt-image-2.6-flare"): gpt_image_wavespeed,
+    ("fal", "gpt-image-2.6-flare"): gpt_image_26_fal,
+    ("runware", "nano-banana-pro"): runware_image(14),
+    ("wavespeed", "nano-banana-pro"): nano_banana_wavespeed,
+    ("runware", "flux-3"): runware_image(10, seed=False),
+    ("fal", "flux-3"): flux3_fal,
+    ("fal", "mai-image-2.7"): mai_fal(),
+    ("wavespeed", "mai-image-2.7"): mai_wavespeed,
+    ("fal", "mai-image-2.7-flash"): mai_fal(),
+    ("wavespeed", "mai-image-2.7-flash"): mai_wavespeed,
+    ("runware", "qwen-image-2.1"): runware_image(10),
+    ("fal", "qwen-image-2.1"): qwen_fal,
+    ("runware", "ideogram-4.6"): runware_image(4, inpaint_sized=False),
+    ("fal", "ideogram-4.6"): ideogram_fal,
     ("runware", "gemini-omni-flash-1.2"): runware_video(3, 15, "720p", "", seed=False, audio=False),
     ("wavespeed", "gemini-omni-flash-1.2"): omni_wavespeed,
     ("runware", "seedance-2.5"): runware_video(4, 30, "720p", "extend"),
@@ -417,4 +697,12 @@ RECIPES: dict[tuple[str, str], Recipe] = {
         1, 15, "720p", seed=False, audio=False
     ),
     ("fal", "grok-imagine-video-1.5-lite"): grok_video_fal,
+    ("runware", "kling-3.0"): kling_runware,
+    ("wavespeed", "kling-3.0"): kling_wavespeed,
+    ("runware", "wan-3.0"): wan_runware,
+    ("fal", "wan-3.0"): wan_fal,
+    ("wavespeed", "happyhorse-1.0"): happyhorse_wavespeed,
+    ("fal", "happyhorse-1.0"): happyhorse_fal,
+    ("fal", "ltx-2.5-fast"): ltx_fal,
+    ("wavespeed", "ltx-2.5-fast"): ltx_wavespeed,
 }

@@ -2348,6 +2348,34 @@ for (const scheme of ["light", "dark"]) {
     });
   }
 
+  // the Images picker's Cloud tab: what it offers with the keys there are (the eight models added on
+  // 2026-11-30 among them); needs Media keys: DESKTOP_SECRET_STORE=keychain, and on a throwaway
+  // DESKTOP_DATA_DIR a copy of secrets.names.json plus an `own_keys` row in system_settings naming them
+  if (scheme === "light" && names.has("images-cloud")) {
+    await attempt("images-cloud", async () => {
+      await open(page, "/images/create");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      await page
+        .getByRole("button", { name: /image model/ })
+        .first()
+        .click();
+      const tabs = page.getByRole("tablist", { name: "Models" });
+      await tabs.getByRole("tab", { name: "Cloud" }).click();
+      await page.waitForTimeout(800);
+      const panel = page.getByRole("dialog");
+      const rows = (await panel.getByRole("listitem").allInnerTexts()).map((x) =>
+        x.replace(/\s+/g, " ").trim(),
+      );
+      for (const r of rows) console.log(`images-cloud: ${r}`);
+      console.log(`images-cloud: ${rows.length} rows`);
+      await shot(page, "images-cloud");
+      await panel.getByRole("listitem").last().scrollIntoViewIfNeeded();
+      await shot(page, "images-cloud-end");
+      await page.keyboard.press("Escape");
+    });
+  }
+
   if (scheme === "light" && names.has("code-plan")) {
     await attempt("code-plan", async () => {
       await open(page, "/code");

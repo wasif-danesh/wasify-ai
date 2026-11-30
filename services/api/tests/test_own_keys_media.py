@@ -224,3 +224,18 @@ async def test_the_cloud_tab_says_what_each_picture_model_can_do_with_the_keys_t
     ]  # fmt: skip
     assert rows["nano-banana-2.1"]["can"] == ["image.generate", "image.edit", "image.reference"]
     assert "z-image-turbo" not in rows  # no WaveSpeed offer
+
+
+def test_every_picture_and_clip_offer_has_a_recipe_in_the_media_worker():
+    """A catalogue line the media worker cannot send would fail only when a person picks it."""
+    from wasifyai_api import own_keys_catalogue as catalogue
+    from wasifyai_media_worker.cloud_recipes import RECIPES
+
+    missing = [
+        (o.provider, m.model)
+        for m in catalogue.CATALOGUE
+        if m.media and m.product in ("images", "video")
+        for o in m.offers
+        if (o.provider, m.model) not in RECIPES
+    ]
+    assert missing == []
