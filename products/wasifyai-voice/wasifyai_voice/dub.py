@@ -31,9 +31,11 @@ from wasifyai_platform_sdk import (
     languages,
     require_context,
 )
+from wasifyai_platform_sdk.made_with import text_model
 from wasifyai_platform_sdk.voice_models import check_language
 
 from wasifyai_voice import audio_input, dubbing
+from wasifyai_voice.made import Tally, made_of
 from wasifyai_voice.runtime import store_for
 from wasifyai_voice.store import NotFound
 from wasifyai_voice.tools import Kit, Refuse, Source, SourceMissing
@@ -239,7 +241,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
                 description=f"The {name} of {source.title}", model_id=model.id, options={},
                 seed=None, parent=source.track_id,
                 edit={"action": "separate", "stem": name, "from": source.kind},
-                load_s=result.load_s, elapsed_s=result.elapsed_s,
+                load_s=result.load_s, elapsed_s=result.elapsed_s, made_with=made_of(result, model),
             )  # fmt: skip
 
         v = await keep("vocals", stems["vocals"].wav, stems["vocals"].seconds)
@@ -318,6 +320,12 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
             await asyncio.to_thread(shutil.rmtree, work, True)
         name = dubbing.language_name(language)
         title = (state.get("title") or "").strip()[:120] or f"{source.title} ({name})"
+        made = speak.tally.record(speak.model, stats["elapsed_s"])
+        translator = await text_model(
+            caps.text, "chat"
+        )  # the text model put the lines into the language
+        if translator is not None:
+            made = made.with_helper("words", *translator)
         made = await kit.keep(
             wav=wav, rate=44100, seconds=_wav_seconds(wav), title=title, mode="dubbed",
             description=f"{source.title}, dubbed into {name}", model_id=speak.model.id, options={},
@@ -329,6 +337,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
             },
             load_s=0.0, elapsed_s=stats["elapsed_s"],
             lyrics="\n".join(s.text for s in lines),
+            made_with=made,
         )  # fmt: skip
         return {**made, "tracks": [made], "fit": stats, "status": "done"}
 
@@ -346,6 +355,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
 
         def __init__(self, model: Any, label: str, call: Any):
             self.model, self.label, self.call = model, label, call
+            self.tally = Tally()  # what each line cost, for the record (ADR-0111)
 
     async def _voice(
         voice_from: str,
@@ -450,12 +460,13 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
         import time
 
         t0 = time.monotonic()
+        tally = speak.tally
         room = dubbing.slots(lines, total)
         placements: list[dubbing.Placement] = []
         sped, over = 0, 0.0
         for i, (line, slot) in enumerate(zip(lines, room, strict=True), 1):
             say(f"Speaking line {i} of {len(lines)}")
-            result = await speak.call(line.text)
+            result = tally.add(await speak.call(line.text))
             path = work / f"line-{i}.wav"
             await asyncio.to_thread(path.write_bytes, result.wav)
             tempo, overflow = dubbing.tempo_for(result.seconds, slot)

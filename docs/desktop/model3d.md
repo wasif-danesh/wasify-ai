@@ -31,3 +31,10 @@ The cut-out is fal.ai's (BiRefNet) when a fal.ai key is there; without one the p
 models cut the picture out themselves. Runware answers a 3D task's file in `outputs.files[0].url` (checked in the real
 run, CP13). Pixal3D is not a cloud model: fal.ai has no model at `fal-ai/pixal3d` (CP13), so it runs only on this
 computer, above.
+
+
+## What made it (ADR-0111, MW3)
+
+A finished model keeps `made_with` (a column added to `models` by `open_tables`): "Pixal3D" and its time on this
+computer, or the cloud model, provider and price (`KeyedModel3d.generate` keeps the offer `on_cheapest` chose). The
+details show Model, Ran on and Took; the price on the desktop and to admins on the web; search finds the model's name.

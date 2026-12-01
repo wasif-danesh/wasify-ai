@@ -234,3 +234,13 @@ async def test_every_other_vendor_is_reached_at_its_own_address(
     assert str(req.url) == url and req.headers["authorization"] == f"Bearer {KEY}"
     body = json.loads(req.content)
     assert body["model"] == model and "temperature" not in body
+
+
+async def test_the_model_that_answers_is_named_for_the_record(monkeypatch, ctx):
+    """ADR-0111: a "words by" helper names the vendor's model on a key; on this computer the
+    local provider is asked (this fake cannot say, so there is none)."""
+    p, keys, _, _, _ = await rig(monkeypatch)
+    assert await p.named(BINDING) is None
+    await with_key(keys)
+    model, title = await p.named(BINDING) or ("", "")
+    assert model == "openai/gpt-6-luna" and title

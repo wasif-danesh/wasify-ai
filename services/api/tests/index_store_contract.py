@@ -50,6 +50,8 @@ async def check_contract(store, tenant: str) -> None:
     assert await store.with_words(tenant, "u1", ["wooden"], None, 10) == []
     assert await store.models("p-img", ["a", "zzz"]) == {"a": "m2"}
     assert await store.models("p-img", []) == {}
+    assert await store.texts("p-img", ["a", "zzz"]) == {"a": "a green frog"}
+    assert await store.texts("p-img", []) == {}
 
     # paging through ids, for the reconciler
     assert await store.ids_after("p-img", None, 10) == ["a", "c"]

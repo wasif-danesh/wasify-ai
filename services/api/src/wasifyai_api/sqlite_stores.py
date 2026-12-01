@@ -319,6 +319,22 @@ class SqliteIndexStore:
                 found.update({r[0]: r[1] for r in rows})
         return found
 
+    async def texts(self, product_id: str, item_ids: list[str]) -> dict[str, str]:
+        await self._ready()
+        found: dict[str, str] = {}
+        async with self._engine.connect() as conn:
+            for chunk in _chunks(item_ids):
+                marks = ",".join(f":i{n}" for n in range(len(chunk)))
+                rows = await conn.execute(
+                    text(
+                        "SELECT item_id, text FROM creation_index "
+                        f"WHERE product_id = :p AND item_id IN ({marks})"
+                    ),
+                    {"p": product_id, **{f"i{n}": v for n, v in enumerate(chunk)}},
+                )
+                found.update({r[0]: r[1] for r in rows})
+        return found
+
     async def ids_after(self, product_id: str, after: str | None, limit: int) -> list[str]:
         await self._ready()
         async with self._engine.connect() as conn:

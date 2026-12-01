@@ -241,6 +241,22 @@ async def test_reconcile_re_embeds_what_another_embedder_made():
     assert report["embedded"] == 1 and next(iter(store.rows.values()))[1] == "new"
 
 
+async def test_reconcile_re_embeds_an_item_whose_words_changed():
+    """An item indexed before its model's name was added to its words (ADR-0111) is found by the
+    name once the indexer has been round."""
+    store = InMemoryIndexStore()
+    index = make_index(store)
+    await fill(index, item(1, "a red teapot"), item(2, "a blue cup"))
+    src = Source("wasifyai-music", "song", [item(1, "a red teapot made with Nano Banana Pro"),
+                                            item(2, "a blue cup")])  # fmt: skip
+    # a source that does not say its listing gives the words saving gave is left as it is
+    assert await index.reconcile([src]) == {"embedded": 0, "removed": 0}
+    src.same_words = True
+    assert await index.reconcile([src]) == {"embedded": 1, "removed": 0}
+    assert [h.item_id for h in await store.with_words("t1", "u1", ["banana"], None, 10)] == ["id-1"]
+    assert await index.reconcile([src]) == {"embedded": 0, "removed": 0}
+
+
 async def test_reconcile_stops_quietly_when_the_embedder_is_down():
     async def broken(texts):
         raise ConnectionError("down")

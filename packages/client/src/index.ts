@@ -46,6 +46,7 @@ export {
   type ImagesApi,
   type ListOptions,
 } from "./images";
+export type { MadeWith, MadeWithHelper } from "./made-with";
 export {
   initialVideoState,
   isVideoResting,

@@ -43,6 +43,12 @@ describe("image flow", () => {
             height: 768,
             prompt: "a cat",
             mode: "image",
+            made_with: {
+              model: "flux2-klein-4b",
+              title: "FLUX.2 klein 4B",
+              where: "local",
+              seconds: 47,
+            },
           },
         }),
       ],
@@ -57,6 +63,7 @@ describe("image flow", () => {
       height: 768,
       prompt: "a cat",
       mode: "image",
+      madeWith: { model: "flux2-klein-4b", title: "FLUX.2 klein 4B", where: "local", seconds: 47 },
     });
     expect(isResting(s)).toBe(true);
   });

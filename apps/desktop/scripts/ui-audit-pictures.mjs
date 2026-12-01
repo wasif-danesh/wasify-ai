@@ -1969,6 +1969,150 @@ for (const scheme of ["light", "dark"]) {
       await shot(page, "library-made-from-this");
     });
   }
+  if (scheme === "light" && names.has("made-with")) {
+    // ADR-0111 MW1: the details of each picture and clip say what made it (Model, Ran on, Took)
+    await attempt("made-with", async () => {
+      for (const [filter, kind] of [
+        [/^Pictures/, "picture"],
+        [/^Videos/, "video"],
+      ]) {
+        await open(page, "/creations");
+        await page.getByRole("button", { name: filter }).click();
+        await page.waitForTimeout(800);
+        const cards = page.getByRole("main").getByRole("link");
+        const count = await cards.count();
+        for (let n = 0; n < count; n++) {
+          await page.getByRole("main").getByRole("link").nth(n).click();
+          const detail = page.getByRole("dialog");
+          await detail.locator("dl").waitFor();
+          await page.waitForTimeout(600);
+          const facts = (await detail.locator("dl").innerText()).replace(/\s*\n\s*/g, " | ");
+          console.log(`made-with: ${kind} ${n + 1}: ${facts}`);
+          await shot(page, `made-with-${kind}-${n + 1}`);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(400);
+        }
+      }
+      // the Images screen's result, when one of them is opened from its recent strip
+      await open(page, "/images/create");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      // (only once Images is set up: a fresh folder shows the setup card instead)
+      const recent = page.locator('[data-slot="recent-strip"] li button');
+      await recent
+        .first()
+        .waitFor({ timeout: 15_000 })
+        .catch(() => console.log("made-with: images result: not shown (Images is not set up)"));
+      if ((await recent.count()) > 0) {
+        await recent.first().click();
+        const line = page.locator('[data-slot="made-with"]').first();
+        await line.waitFor({ timeout: 15_000 });
+        console.log(`made-with: images result: ${await line.innerText()}`);
+        await shot(page, "made-with-images-result");
+      }
+    });
+  }
+  if (scheme === "light" && names.has("made-with-real")) {
+    // ADR-0111 MW1 for real: a picture on this computer, a cloud picture and a cloud clip (paid, the owner's yes),
+    // each result's line and each item's details. WASIFYAI_AUDIT_LOCAL / _CLOUD_IMAGE / _CLOUD_VIDEO name the models.
+    const local = process.env.WASIFYAI_AUDIT_LOCAL ?? "FLUX.2 klein 4B";
+    const cloudImage = process.env.WASIFYAI_AUDIT_CLOUD_IMAGE ?? "Nano Banana Pro";
+    const cloudVideo = process.env.WASIFYAI_AUDIT_CLOUD_VIDEO ?? "Kling 3.0";
+    const choose = async (button, tab, title) => {
+      // the model button in the bar: it shows the chosen model's name, or `button` when none is chosen
+      const trigger = page
+        .locator('button[aria-haspopup="dialog"]')
+        .filter({ has: page.locator("svg.lucide-chevron-down") })
+        .first();
+      await trigger.click();
+      const panel = page.getByRole("dialog", { name: button });
+      await panel.getByRole("tablist", { name: "Models" }).getByRole("tab", { name: tab }).click();
+      await page.waitForTimeout(800);
+      await panel
+        .getByRole("listitem")
+        .filter({ has: page.getByText(title, { exact: true }) })
+        .getByRole("button")
+        .first()
+        .click();
+      await page.waitForTimeout(1500);
+      if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+      console.log(`made-with-real: chose ${title}`);
+    };
+    const result = async (name, label) => {
+      const line = page.locator('[data-slot="made-with"]').first();
+      await line.waitFor({ timeout: 60_000 });
+      await page.waitForTimeout(1500); // the item read back through the route replaces the run's result
+      console.log(`made-with-real: ${label} result: ${await line.innerText()}`);
+      await shot(page, name);
+    };
+    const picture = async (title, tab, prompt, label) => {
+      await open(page, "/images/create");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      await choose(/image model/i, tab, title);
+      await page.getByRole("textbox", { name: /prompt/i }).fill(prompt);
+      const began = Date.now();
+      await page.getByRole("button", { name: "Make the picture" }).click();
+      await untilDone(page, page.locator('[data-slot="stage"][data-state="result"] img'), 900_000);
+      console.log(`made-with-real: ${label} made in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      await result(`made-with-real-${label}`, label);
+    };
+    await attempt("made-with-real", async () => {
+      if (!process.env.WASIFYAI_AUDIT_SKIP_LOCAL) {
+        await picture(
+          local,
+          "On this computer",
+          "A red ceramic teapot on a windowsill, morning light",
+          "local-picture",
+        );
+      }
+      if (!process.env.WASIFYAI_AUDIT_SKIP_CLOUD_IMAGE) {
+        await picture(
+          cloudImage,
+          "Cloud",
+          "A lighthouse on a rocky coast at dusk",
+          "cloud-picture",
+        );
+      }
+      await open(page, "/video/create");
+      await choose(/video model/i, "Cloud", cloudVideo);
+      await page
+        .getByRole("textbox", { name: /video show|prompt|describe/i })
+        .first()
+        .fill("A red fox walking through fresh snow");
+      const began = Date.now();
+      await page.getByRole("button", { name: "Make the video" }).click();
+      await untilDone(
+        page,
+        page.locator('[data-slot="stage"][data-state="result"] video'),
+        1_200_000,
+      );
+      console.log(
+        `made-with-real: cloud-clip made in ${((Date.now() - began) / 1000).toFixed(1)} s`,
+      );
+      await result("made-with-real-cloud-clip", "cloud-clip");
+      for (const [filter, kind] of [
+        [/^Pictures/, "picture"],
+        [/^Videos/, "video"],
+      ]) {
+        await open(page, "/creations");
+        await page.getByRole("button", { name: filter }).click();
+        await page.waitForTimeout(800);
+        const count = await page.getByRole("main").getByRole("link").count();
+        for (let n = 0; n < count; n++) {
+          await page.getByRole("main").getByRole("link").nth(n).click();
+          const detail = page.getByRole("dialog");
+          await detail.locator("dl").waitFor();
+          await page.waitForTimeout(600);
+          const facts = (await detail.locator("dl").innerText()).replace(/\s*\n\s*/g, " | ");
+          console.log(`made-with-real: ${kind} ${n + 1}: ${facts}`);
+          await shot(page, `made-with-real-${kind}-${n + 1}`);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(400);
+        }
+      }
+    });
+  }
   if (names.has("a11y")) {
     // the window's screens against the same rules as the web's e2e/a11y.spec.ts (ADR-0093 U12, decision 4)
     const AxeBuilder = require("@axe-core/playwright").default;

@@ -16,6 +16,7 @@ import { Spinner } from "../components/spinner";
 import { Textarea } from "../components/textarea";
 import { fileNameFor, savedText, useSaveCopy } from "../save";
 import { actions, hint, panel } from "../styles";
+import { MADE_WITH_WORDS } from "../words";
 
 export type ReportsProps = {
   api: MeetingsApi;
@@ -177,6 +178,11 @@ export function Reports({ api, meeting, onChanged }: ReportsProps) {
               ) : r.status === "done" ? (
                 <div className="leading-relaxed">
                   <Markdown text={r.text} />
+                  {r.written_by ? (
+                    <p className={cn(hint, "m-0 mt-2")} data-slot="written-by">
+                      {MADE_WITH_WORDS.writtenBy} {r.written_by.title || r.written_by.model}
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <p className="m-0 text-step--1 text-destructive">

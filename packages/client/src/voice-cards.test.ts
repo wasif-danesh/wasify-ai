@@ -43,4 +43,25 @@ describe("the voice product in My creations", () => {
     });
     expect(lipsync).toMatchObject({ status: "done", text: "Hello there", video_url: "v" });
   });
+
+  it("keeps what made a track, speech or clip, and nothing for an older one (ADR-0111)", () => {
+    const when = "2026-11-30T00:00:00Z";
+    const made = { model: "ace-step-1.5-turbo", title: "ACE-Step 1.5", where: "local" as const };
+    const song = trackFromVoice({
+      id: "k",
+      title: "t",
+      created_at: when,
+      audio_url: "a",
+      made_with: made,
+    });
+    expect(song.made_with).toEqual(made);
+    const speech = speechFromVoice({
+      id: "s",
+      text: "hi",
+      seconds: 1,
+      created_at: when,
+      audio_url: "a",
+    });
+    expect(speech.made_with).toBeNull();
+  });
 });

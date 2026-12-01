@@ -1,22 +1,27 @@
 """Making videos searchable (ADR-0041): the words that are indexed, and the source the platform
 pages through to backfill the index and to clean it up. Only finished clips are indexed."""
 
+from typing import Any
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from wasifyai_platform_sdk import IndexItem, IndexSource, search_text
+from wasifyai_platform_sdk.made_with import search_words
 from wasifyai_platform_sdk.sqlite import is_sqlite, migrate
 
 PRODUCT_ID = "wasifyai-video"
 
 
-def index_text(prompt: str) -> str:
-    """What a clip is found by: the prompt that made it."""
-    return search_text(prompt)
+def index_text(prompt: str, made_with: Any = None) -> str:
+    """What a clip is found by: the prompt that made it, and the name of the model that
+    made it (ADR-0111)."""
+    return search_text(prompt, search_words(made_with))
 
 
 class VideoIndexSource:
     product_id = PRODUCT_ID
     kind = "video"
+    same_words = True  # `page` gives the words saving indexes (ADR-0111)
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -26,7 +31,7 @@ class VideoIndexSource:
             rows = await conn.execute(
                 text(
                     """
-                    SELECT CAST(id AS text) AS id, tenant_id, user_id, prompt
+                    SELECT CAST(id AS text) AS id, tenant_id, user_id, prompt, made_with
                     FROM videos
                     WHERE product_id = :p AND status = 'done'
                       AND (CAST(:a AS text) IS NULL OR CAST(id AS text) > :a)
@@ -36,7 +41,8 @@ class VideoIndexSource:
                 {"p": PRODUCT_ID, "a": after, "n": limit},
             )
             return [
-                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3])) for r in rows
+                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3], r[4]))
+                for r in rows
             ]
 
     async def present(self, item_ids: list[str]) -> set[str]:
@@ -56,6 +62,7 @@ class SqliteVideoIndexSource:
 
     product_id = PRODUCT_ID
     kind = "video"
+    same_words = True  # `page` gives the words saving indexes (ADR-0111)
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -71,7 +78,7 @@ class SqliteVideoIndexSource:
             rows = await conn.execute(
                 text(
                     """
-                    SELECT id, tenant_id, user_id, prompt FROM videos
+                    SELECT id, tenant_id, user_id, prompt, made_with FROM videos
                     WHERE product_id = :p AND status = 'done' AND (:a IS NULL OR id > :a)
                     ORDER BY id LIMIT :n
                     """
@@ -79,7 +86,8 @@ class SqliteVideoIndexSource:
                 {"p": PRODUCT_ID, "a": after, "n": limit},
             )
             return [
-                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3])) for r in rows
+                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3], r[4]))
+                for r in rows
             ]
 
     async def present(self, item_ids: list[str]) -> set[str]:
@@ -106,6 +114,8 @@ class CombinedIndexSource:
 
     def __init__(self, *sources: IndexSource):
         self._sources = sources
+        # the kinds whose listing gives the words saving indexes (ADR-0111): the clips
+        self.same_words = {s.kind for s in sources if getattr(s, "same_words", False) is True}
 
     async def page(self, after: str | None, limit: int) -> list[IndexItem]:
         items = [i for s in self._sources for i in await s.page(after, limit)]

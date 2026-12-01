@@ -69,6 +69,9 @@ class IndexSource(Protocol):
 
     product_id: str
     kind: str
+    # optional `same_words`: True (or the kinds it is true of) when `page` gives the very words the
+    # product indexes on saving, so an item whose words changed is embedded again (ADR-0111);
+    # without it only a missing item or one from another embedder is
 
     async def page(self, after: str | None, limit: int) -> list[IndexItem]: ...
 

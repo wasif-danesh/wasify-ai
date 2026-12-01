@@ -16,6 +16,7 @@ from wasifyai_platform_sdk import (
     copy_to_path,
     parse_ids,
 )
+from wasifyai_platform_sdk.made_with import shown_to
 
 from wasifyai_model3d import files, pictures
 from wasifyai_model3d.runtime import (
@@ -67,6 +68,9 @@ def build_routes(deps: RouteDeps) -> APIRouter:
 
     def model_out(row: dict[str, Any], identity: Identity) -> dict[str, Any]:
         out = {k: v for k, v in row.items() if k not in ("tenant_id", "user_id")}
+        # the price of a cloud run (ADR-0111): the desktop's person pays it; on the web, admins
+        sees = identity.role == "admin" or deps.state.desktop_dir is not None
+        out["made_with"] = shown_to(row.get("made_with"), sees)
         active = manager_for(deps).active(identity)
         out["live"] = bool(active and active["id"] == row["id"])
         return out

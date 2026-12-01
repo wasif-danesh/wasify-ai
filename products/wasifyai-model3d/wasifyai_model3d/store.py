@@ -66,7 +66,8 @@ class Model3dStore:
         object storage and there is none."""
         self.db = db
         self.folder = folder
-        db.open_tables(DDL)
+        # what made each model (ADR-0111), added to a file or schema made before it
+        db.open_tables(DDL, columns=[("models", "made_with", "TEXT")])
         db.exec("INSERT INTO meta VALUES ('schema', ?) ON CONFLICT DO NOTHING", (str(SCHEMA),))
 
     @classmethod
@@ -203,6 +204,10 @@ class Model3dStore:
     def _model(row: Any) -> dict[str, Any]:
         out = dict(row)
         out["recipe"] = json.loads(out["recipe"])
+        try:
+            out["made_with"] = json.loads(out["made_with"]) if out.get("made_with") else None
+        except ValueError:
+            out["made_with"] = None
         return out
 
     def get_model(self, tenant: str, user: str, item: str) -> dict[str, Any]:
@@ -253,7 +258,7 @@ class Model3dStore:
 
     def finish_model(
         self, item: str, status: str, *, error: str | None = None, elapsed_s: float | None = None,
-        peak_gb: float | None = None, glb_bytes: int | None = None,
+        peak_gb: float | None = None, glb_bytes: int | None = None, made_with: Any = None,
     ) -> None:  # fmt: skip
         # only what is still being made: a late failure does not undo a model that finished
         self._exec(
@@ -262,6 +267,9 @@ class Model3dStore:
             "finished_at = ? WHERE id = ? AND status = 'working'",
             (status, error, elapsed_s, peak_gb, glb_bytes, status, now(), item),
         )
+        if made_with is not None:
+            record = made_with if isinstance(made_with, dict) else made_with.to_json()
+            self._exec("UPDATE models SET made_with = ? WHERE id = ?", (json.dumps(record), item))
 
     def rename_model(self, tenant: str, user: str, item: str, title: str) -> dict[str, Any]:
         n = self._exec(

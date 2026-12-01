@@ -67,3 +67,37 @@ def test_a_meetings_folder_is_inside_the_store_and_needs_an_id(tmp_path):
     assert store.folder_of("local", "me", row["id"]).is_relative_to(tmp_path / "files")
     with pytest.raises(ValueError):
         store.folder_of("local", "me", "../../etc")
+
+
+def test_a_meeting_keeps_what_wrote_it_down(tmp_path):
+    """ADR-0111: the speech model, and the speaker model as a helper; older rows have none."""
+    store = MeetingStore.in_folder(tmp_path)
+    row = store.add("t", "u", title="Stand-up", source_name="standup.m4a")
+    made = {"model": "parakeet", "title": "Parakeet", "where": "local", "seconds": 3.0,
+            "helpers": [{"role": "speakers", "model": "sortformer-4spk-v2.1"}]}  # fmt: skip
+    store.finish(
+        row["id"], seconds=10, model_id="parakeet", speakers=[], lines=[], text="hi",
+        timings={}, elapsed_s=3, made_with=made,
+    )  # fmt: skip
+    assert store.get("t", "u", row["id"])["made_with"] == made
+    (listed,) = store.list_meetings("t", "u", None, 10)
+    assert listed["made_with"]["title"] == "Parakeet"
+    older = store.add("t", "u", title="Old", source_name="old.m4a")
+    assert store.get("t", "u", older["id"])["made_with"] is None
+
+
+def test_a_report_keeps_the_text_model_that_wrote_it(tmp_path):
+    """ADR-0111: "Written by" under a report, when the provider could say which model it was."""
+    from wasifyai_meetings.reports import report_out
+
+    store = MeetingStore.in_folder(tmp_path)
+    row = store.add("t", "u", title="Stand-up", source_name="standup.m4a")
+    one = store.add_report("t", "u", row["id"], "summary", "Summary")
+    two = store.add_report("t", "u", row["id"], "tasks", "Tasks")
+    store.finish_report(one["id"], "Done.", ("claude-sonnet-5-5", "Claude Sonnet 5.5"))
+    store.finish_report(two["id"], "Also done.")
+    by = {r["id"]: report_out(r)["written_by"] for r in store.reports_of("t", "u", row["id"])}
+    assert by == {
+        one["id"]: {"model": "claude-sonnet-5-5", "title": "Claude Sonnet 5.5"},
+        two["id"]: None,
+    }

@@ -18,6 +18,7 @@ from wasifyai_platform_sdk import (
     JobResult,
     object_key,
 )
+from wasifyai_platform_sdk.made_with import local
 
 CONFIG: Any = {"configurable": {"thread_id": "th-1"}}
 
@@ -40,7 +41,7 @@ class Story:
         intr = self.state.get("__interrupt__")
         return intr[0].value if intr else {}
 
-    async def finish_job(self, status="completed", ext="png"):
+    async def finish_job(self, status="completed", ext="png", made_with=None):
         """What the media worker does: store the file, report the result."""
         job = self.rig.sink.submitted[-1]
         assert self.waiting == {"kind": "job", "job_id": job.job_id}
@@ -51,6 +52,7 @@ class Story:
                 job_id=job.job_id,
                 status="completed",
                 outputs={"image": JobOutput(key=rel, content_type="image/png", size=4)},
+                made_with=made_with,
             )
         else:
             result = JobResult(
@@ -509,6 +511,24 @@ async def test_a_model_with_a_prompt_writer_gets_the_written_caption_and_keeps_t
     assert "a fox" in rig.asked()[0]  # the person's words went to the writer
     await s.finish_job()
     assert s.images.images[0].prompt == "a fox"  # the person's words are what is kept
+
+
+async def test_the_text_model_that_wrote_the_caption_is_in_the_record(tmp_path, ctx):
+    """ADR-0111: "words by" the text model that wrote the caption, when its provider can say."""
+    rig = make_rig(tmp_path, models=WRITER, enhance=["Here it is: " + CAPTION])
+    _binding, provider = rig.caps.text._bound["enhance"]
+
+    async def named(_binding):
+        return ("claude-sonnet-5-5", "Claude Sonnet 5.5")
+
+    provider.named = named
+    s = await Story(rig).start({"mode": "text", "prompt": "a fox", "size": "wide"})
+    await s.finish_job(made_with=local(30.0))
+    made = s.images.images[0].made_with
+    assert made is not None
+    assert made["helpers"] == [
+        {"role": "words", "model": "claude-sonnet-5-5", "title": "Claude Sonnet 5.5"}
+    ]
 
 
 async def test_a_prompt_writer_that_cannot_write_a_caption_refuses_before_any_job(tmp_path, ctx):

@@ -96,6 +96,9 @@ async def test_each_speaking_model_speaks_on_each_offer(model, provider, endpoin
         named = body.get("voice") or body.get("voice_id") or body.get("voice_setting", {})
         assert voice.default_voice in (named, getattr(named, "get", lambda _: None)("voice_id"))
     assert res.wav[:4] == b"RIFF" and res.model_id == endpoint
+    made = res.made_with  # what made it, for the Library (ADR-0111)
+    assert (made.where, made.provider, made.model) == ("cloud", provider, model)
+    assert made.title and made.cost is not None and made.cost_from == "list"
 
 
 async def test_speaking_has_each_models_own_voices():

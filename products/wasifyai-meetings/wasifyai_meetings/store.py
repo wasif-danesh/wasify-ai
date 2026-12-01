@@ -114,7 +114,10 @@ class MeetingStore:
         """The store on `db`. `folder` is where the recordings are on the desktop."""
         self.db = db
         self.folder = folder
-        db.open_tables(DDL)
+        # what wrote it down (ADR-0111), added to a file or schema made before it
+        db.open_tables(
+            DDL, columns=[("meetings", "made_with", "TEXT"), ("reports", "written_by", "TEXT")]
+        )
         db.exec("INSERT INTO meta VALUES ('schema', ?) ON CONFLICT DO NOTHING", (str(SCHEMA),))
 
     @classmethod
@@ -158,6 +161,11 @@ class MeetingStore:
         out = dict(row)
         for k in _JSON:
             out[k] = json.loads(out[k]) if out.get(k) else ({} if k == "timings" else [])
+        if "made_with" in out:
+            try:
+                out["made_with"] = json.loads(out["made_with"]) if out["made_with"] else None
+            except ValueError:
+                out["made_with"] = None
         return out
 
     # ---- meetings -------------------------------------------------------------------------------
@@ -197,7 +205,8 @@ class MeetingStore:
         """Newest first; without the lines and the full text (`text` is cut to a preview)."""
         cols = (
             "id, title, source_name, source, status, stage, progress, error, language, model_id, "
-            "seconds, speakers, substr(text, 1, 240) AS text, elapsed_s, created_at, finished_at"
+            "seconds, speakers, substr(text, 1, 240) AS text, elapsed_s, created_at, finished_at, "
+            "made_with"
         )
         if ids:
             marks = ",".join("?" * len(ids))
@@ -216,6 +225,7 @@ class MeetingStore:
         for r in rows:
             d = dict(r)
             d["speakers"] = json.loads(d["speakers"] or "[]")
+            d["made_with"] = json.loads(d["made_with"]) if d.get("made_with") else None
             out.append(d)
         return out
 
@@ -228,16 +238,36 @@ class MeetingStore:
     def finish(
         self, item: str, *, seconds: float, model_id: str, speakers: list[dict[str, Any]],
         lines: list[dict[str, Any]], text: str, timings: dict[str, float], elapsed_s: float,
+        made_with: Any = None,
     ) -> None:  # fmt: skip
+        record = None if made_with is None else json.dumps(
+            made_with if isinstance(made_with, dict) else made_with.to_json()
+        )  # fmt: skip
         self.db.exec(
             "UPDATE meetings SET status = 'done', stage = '', progress = 1, error = NULL, "
             "seconds = ?, model_id = ?, speakers = ?, lines = ?, text = ?, timings = ?, "
-            "elapsed_s = ?, finished_at = ? WHERE id = ? AND status = 'working'",
+            "elapsed_s = ?, made_with = ?, finished_at = ? WHERE id = ? AND status = 'working'",
             (
                 seconds, model_id, json.dumps(speakers), json.dumps(lines), text,
-                json.dumps(timings), elapsed_s, now(), item,
+                json.dumps(timings), elapsed_s, record, now(), item,
             ),
         )  # fmt: skip
+
+    def fill_made_with(self, titles: dict[str, str]) -> int:
+        """Once, for meetings written down before there was a record (ADR-0111): one whose speech
+        model is one of this computer's (`titles`) gets a record of it, no price or time."""
+        filled = 0
+        for model_id, title in titles.items():
+            record = json.dumps({"model": model_id, "title": title, "where": "local"})
+            filled += (
+                self.db.exec(
+                    "UPDATE meetings SET made_with = ? "
+                    "WHERE made_with IS NULL AND status = 'done' AND model_id = ?",
+                    (record, model_id),
+                )
+                or 0
+            )
+        return filled
 
     def fail(self, item: str, error: str, status: str = "failed") -> None:
         assert status in ("failed", "cancelled")
@@ -461,7 +491,10 @@ class MeetingStore:
             "ORDER BY created_at",
             (item, tenant, user),
         )
-        return [dict(r) for r in rows]
+        out = [dict(r) for r in rows]
+        for r in out:
+            r["written_by"] = json.loads(r["written_by"]) if r.get("written_by") else None
+        return out
 
     def report_stage(self, rid: str, stage: str, progress: float) -> None:
         self.db.exec(
@@ -469,11 +502,13 @@ class MeetingStore:
             (stage[:120], max(0.0, min(progress, 1.0)), rid),
         )
 
-    def finish_report(self, rid: str, text: str) -> None:
+    def finish_report(self, rid: str, text: str, written_by: tuple[str, str] | None = None) -> None:
+        """`written_by`: the text model's (id, name), when its provider could say (ADR-0111)."""
+        by = json.dumps({"model": written_by[0], "title": written_by[1]}) if written_by else None
         self.db.exec(
             "UPDATE reports SET status = 'done', stage = '', progress = 1, error = NULL, text = ?, "
-            "finished_at = ? WHERE id = ? AND status = 'working'",
-            (text, now(), rid),
+            "written_by = ?, finished_at = ? WHERE id = ? AND status = 'working'",
+            (text, by, now(), rid),
         )
 
     def fail_report(self, rid: str, error: str, status: str = "failed") -> None:

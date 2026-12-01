@@ -1,3 +1,4 @@
+import type { MadeWith } from "./made-with";
 import type { ParsedEvent } from "./sse";
 import { HttpError, type Transport, errorMessage } from "./transport";
 
@@ -150,6 +151,8 @@ export type Clip = {
   updated_at: string;
   video_url: string;
   picture_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type AddedPicture = { id: string; width: number; height: number; url: string };
@@ -218,6 +221,8 @@ export type Track = {
   created_at: string;
   updated_at: string;
   audio_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type Speech = {
@@ -234,6 +239,8 @@ export type Speech = {
   elapsed_s: number;
   created_at: string;
   audio_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type TranscriptSegment = { start: number; end: number; text: string };
@@ -249,6 +256,8 @@ export type Transcript = {
   elapsed_s: number;
   created_at: string;
   updated_at: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type TranscriptFormat = "txt" | "srt" | "vtt";

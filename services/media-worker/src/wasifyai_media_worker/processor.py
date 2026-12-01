@@ -26,6 +26,7 @@ from wasifyai_platform_sdk import (
     tracing,
 )
 from wasifyai_platform_sdk.jobs import progress_event
+from wasifyai_platform_sdk.made_with import MadeWith, cloud, local
 from wasifyai_platform_sdk.offers import Priced, cost_event
 from wasifyai_platform_sdk.usage import record_safely
 from websockets.exceptions import WebSocketException
@@ -170,6 +171,23 @@ def _gpu(runner: "Runner | None", elapsed: float) -> float:
     return elapsed if _local(runner) else 0.0
 
 
+def made_with_of(runner: "Runner | None", elapsed: float) -> MadeWith:
+    """What made a finished job, as far as the worker knows (ADR-0111): on this computer, how long
+    (the graph adds the model it chose); in the cloud, the model, the offer it ran on and its price
+    (`OfferRunner.cost`), or the backend's name for a cloud runner with no offers."""
+    if _local(runner):
+        return local(elapsed)
+    used = getattr(runner, "cost", None)
+    return cloud(
+        used if isinstance(used, Priced) else None,
+        str(getattr(runner, "model", "") or ""),
+        str(getattr(runner, "title", "") or ""),
+        elapsed,
+        charged=bool(getattr(runner, "charged", False)),
+        provider=_name(runner) or "",
+    )
+
+
 class JobProcessor:
     def __init__(
         self,
@@ -258,6 +276,7 @@ class JobProcessor:
                 status="completed",
                 outputs=outputs,
                 gpu_seconds=round(elapsed, 2) if _local(runner) else 0.0,
+                made_with=made_with_of(runner, elapsed),
             )
         except _Stopped:
             result = self._failed(job, "cancelled", STOPPED, _gpu(runner, elapsed), retryable=False)

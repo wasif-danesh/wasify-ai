@@ -16,7 +16,7 @@ from typing import Any
 
 from wasifyai_platform_sdk.sqlstore import PostgresStoreDb, SqliteStoreDb, StoreDb
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 _SPEECHES = """
 CREATE TABLE speeches(
@@ -83,8 +83,11 @@ CREATE TABLE pictures(
   id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, key TEXT NOT NULL,
   width INTEGER NOT NULL, height INTEGER NOT NULL, created_at TEXT NOT NULL);
 """
+# what version 7 adds: what made each speech, transcript, song and clip (ADR-0111), as JSON
+_MADE_TABLES = ("speeches", "transcripts", "tracks", "clips")
+_V7_UPGRADE = "".join(f"ALTER TABLE {t} ADD COLUMN made_with TEXT;" for t in _MADE_TABLES)
 _SCHEMA = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);" + (
-    _SPEECHES + _TRANSCRIPTS + _VOICES + _TRACKS + _CLIPS + _ANALYSES
+    _SPEECHES + _TRANSCRIPTS + _VOICES + _TRACKS + _CLIPS + _ANALYSES + _V7_UPGRADE
 )
 # what version 2 adds to a version 1 file: how a speech was made, and saved voices
 _V2_UPGRADE = (
@@ -98,6 +101,23 @@ _V4_UPGRADE = (
     "ALTER TABLE tracks ADD COLUMN parent_id TEXT;"
     "ALTER TABLE tracks ADD COLUMN edit TEXT NOT NULL DEFAULT '{}';"
 )
+
+
+def _made_out(d: dict[str, Any]) -> None:
+    """The stored record read back as a dict, or None for an item from before it was kept."""
+    raw = d.get("made_with")
+    try:
+        d["made_with"] = json.loads(raw) if raw else None
+    except ValueError:
+        d["made_with"] = None
+
+
+def _made_in(made_with: Any) -> str | None:
+    if made_with is None:
+        return None
+    if isinstance(made_with, dict):
+        return json.dumps(made_with)
+    return json.dumps(made_with.to_json())
 
 
 class NotFound(Exception):
@@ -187,6 +207,11 @@ class VoiceStore:
                     db.executescript("BEGIN;" + _CLIPS + "COMMIT;")
                 if version < 6:  # version 6 keeps what was found in a song (ADR-0090)
                     db.executescript("BEGIN;" + _ANALYSES + "COMMIT;")
+                if version < 7:
+                    for t in _MADE_TABLES:
+                        cols = {r[1] for r in db.execute(f"PRAGMA table_info({t})")}
+                        if "made_with" not in cols:
+                            db.execute(f"ALTER TABLE {t} ADD COLUMN made_with TEXT")
                 if version < SCHEMA_VERSION:
                     db.execute(
                         "UPDATE meta SET value = ? WHERE key = 'schema'", (str(SCHEMA_VERSION),)
@@ -208,18 +233,37 @@ class VoiceStore:
                 conn.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
                 for ddl in (_SPEECHES, _TRANSCRIPTS, _VOICES, _TRACKS, _CLIPS, _ANALYSES):
                     conn.execute(ddl)
+                for t in _MADE_TABLES:
+                    conn.execute(f"ALTER TABLE {t} ADD COLUMN made_with TEXT")
                 conn.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
                 return
             row = conn.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
         version = int(row["value"]) if row else 0
         if version > SCHEMA_VERSION or version < 1:
             raise RuntimeError("the voice tables were made by a newer version of this app")
-        if version < 6:
+        if version < SCHEMA_VERSION:
             with self.db.transaction() as conn:
-                conn.execute(_ANALYSES)
+                if version < 6:
+                    conn.execute(_ANALYSES)
+                for t in _MADE_TABLES:
+                    conn.execute(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS made_with TEXT")
                 conn.execute(
                     "UPDATE meta SET value = ? WHERE key = 'schema'", (str(SCHEMA_VERSION),)
                 )
+
+    def fill_made_with(self, titles: dict[str, str]) -> int:
+        """Once, for items made before there was a record (ADR-0111): a speech, transcript, song or
+        clip whose model is one of this computer's (`titles`, from `models.yaml`) gets a record of
+        it, with no price or time. Nothing else is guessed. Returns how many were filled."""
+        filled = 0
+        for model_id, title in titles.items():
+            record = json.dumps({"model": model_id, "title": title, "where": "local"})
+            for t in _MADE_TABLES:
+                filled += self.db.exec(
+                    f"UPDATE {t} SET made_with = ? WHERE made_with IS NULL AND model_id = ?",
+                    (record, model_id),
+                )
+        return filled
 
     @contextmanager
     def _connect(self) -> Iterator[Any]:
@@ -232,6 +276,7 @@ class VoiceStore:
     def _speech(r: Any) -> dict[str, Any]:
         d = dict(r)
         d["options"] = json.loads(d["options"])
+        _made_out(d)
         return d
 
     def add_speech(
@@ -239,6 +284,7 @@ class VoiceStore:
         options: dict[str, Any], seconds: float, sample_rate: int, audio_key: str,
         load_s: float, elapsed_s: float, speech_id: str | None = None,
         mode: str = "speak", saved_voice_id: str | None = None,
+        made_with: Any = None,
     ) -> dict[str, Any]:  # fmt: skip
         sid = speech_id or new_id()
         with self._connect() as db:
@@ -250,6 +296,10 @@ class VoiceStore:
                 (sid, tenant, user, mode, saved_voice_id, text, model_id, voice,
                  json.dumps(options), seconds, sample_rate, audio_key, load_s, elapsed_s, now()),
             )  # fmt: skip
+            if made_with is not None:
+                db.execute(
+                    "UPDATE speeches SET made_with = ? WHERE id = ?", (_made_in(made_with), sid)
+                )
         return self.get_speech(tenant, user, sid)
 
     def get_speech(self, tenant: str, user: str, sid: str) -> dict[str, Any]:
@@ -286,6 +336,7 @@ class VoiceStore:
     def _transcript(r: Any, *, body: bool = True) -> dict[str, Any]:
         d = dict(r)
         d["segments"] = json.loads(d["segments"])
+        _made_out(d)
         if not body:
             d.pop("segments")
             d.pop("text")
@@ -295,6 +346,7 @@ class VoiceStore:
         self, tenant: str, user: str, *, title: str, source_name: str, model_id: str, text: str,
         segments: list[dict[str, Any]], seconds: float, elapsed_s: float,
         transcript_id: str | None = None,
+        made_with: Any = None,
     ) -> dict[str, Any]:  # fmt: skip
         tid, stamp = transcript_id or new_id(), now()
         with self._connect() as db:
@@ -305,6 +357,11 @@ class VoiceStore:
                 (tid, tenant, user, title, source_name, model_id, text, json.dumps(segments),
                  seconds, elapsed_s, stamp, stamp),
             )  # fmt: skip
+            if made_with is not None:
+                db.execute(
+                    "UPDATE transcripts SET made_with = ? WHERE id = ?",
+                    (_made_in(made_with), tid),
+                )
         return self.get_transcript(tenant, user, tid)
 
     def get_transcript(self, tenant: str, user: str, tid: str) -> dict[str, Any]:
@@ -426,6 +483,7 @@ class VoiceStore:
         d["instrumental"] = bool(d["instrumental"])
         d["favourite"] = bool(d["favourite"])
         d["edit"] = json.loads(d["edit"])
+        _made_out(d)
         return d
 
     def add_track(
@@ -434,6 +492,7 @@ class VoiceStore:
         seconds: float, sample_rate: int, audio_key: str, load_s: float, elapsed_s: float,
         track_id: str | None = None, parent_id: str | None = None,
         edit: dict[str, Any] | None = None,
+        made_with: Any = None,
     ) -> dict[str, Any]:  # fmt: skip
         tid, stamp = track_id or new_id(), now()
         with self._connect() as db:
@@ -446,6 +505,10 @@ class VoiceStore:
                  json.dumps(options), seed, seconds, sample_rate, audio_key, load_s, elapsed_s,
                  stamp, stamp, parent_id, json.dumps(edit or {})),
             )  # fmt: skip
+            if made_with is not None:
+                db.execute(
+                    "UPDATE tracks SET made_with = ? WHERE id = ?", (_made_in(made_with), tid)
+                )
         return self.get_track(tenant, user, tid)
 
     def get_track(self, tenant: str, user: str, tid: str) -> dict[str, Any]:
@@ -564,6 +627,7 @@ class VoiceStore:
         d["voice"] = json.loads(d["voice"])
         d.pop("consent", None)  # a column of older versions, no longer used
         d["favourite"] = bool(d["favourite"])
+        _made_out(d)
         return d
 
     def add_clip(
@@ -571,6 +635,7 @@ class VoiceStore:
         video_key: str, voice: dict[str, Any], script: str, seconds: float, fps: int,
         width: int, height: int, load_s: float, elapsed_s: float,
         clip_id: str | None = None,
+        made_with: Any = None,
     ) -> dict[str, Any]:  # fmt: skip
         cid, stamp = clip_id or new_id(), now()
         with self._connect() as db:
@@ -581,6 +646,10 @@ class VoiceStore:
                 (cid, tenant, user, title, model_id, picture_key, video_key, json.dumps(voice),
                  script, seconds, fps, width, height, load_s, elapsed_s, stamp, stamp),
             )  # fmt: skip
+            if made_with is not None:
+                db.execute(
+                    "UPDATE clips SET made_with = ? WHERE id = ?", (_made_in(made_with), cid)
+                )
         return self.get_clip(tenant, user, cid)
 
     def get_clip(self, tenant: str, user: str, cid: str) -> dict[str, Any]:

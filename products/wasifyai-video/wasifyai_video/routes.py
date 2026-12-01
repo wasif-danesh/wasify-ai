@@ -25,6 +25,7 @@ from wasifyai_platform_sdk import (
     write_to_path,
 )
 from wasifyai_platform_sdk.filenames import shown_stem
+from wasifyai_platform_sdk.made_with import shown_to
 
 from wasifyai_video import prompts
 from wasifyai_video.builder.routes import build_builder_routes
@@ -60,6 +61,9 @@ class VideoSummary(BaseModel):
     # what it was made from: the clip it carries on (mode "extend") or the picture it animates
     # (mode "image"), or null
     source_id: str | None = None
+    # what made it (ADR-0111): model, where it ran, the price (admins only) and the time; null on
+    # items made before there was one
+    made_with: dict | None = None
 
 
 class Exported(BaseModel):
@@ -110,7 +114,12 @@ def build_routes(deps: RouteDeps, store: VideoStore | None = None) -> APIRouter:
     def videos() -> VideoStore:
         return store or video_store(deps.engine)
 
-    async def summary(video: VideoRecord) -> VideoSummary:
+    def sees_prices(identity: Identity) -> bool:
+        """The price of a cloud run (ADR-0111): the desktop's person pays it; on the web the
+        service does, and only an admin sees it."""
+        return identity.role == "admin" or deps.state.desktop_dir is not None
+
+    async def summary(video: VideoRecord, identity: Identity) -> VideoSummary:
         assert deps.storage is not None, "object storage is not configured"
         assert video.created_at is not None
         done = video.status == "done" and video.video_key and video.poster_key
@@ -123,6 +132,7 @@ def build_routes(deps: RouteDeps, store: VideoStore | None = None) -> APIRouter:
                 await deps.storage.url(video.poster_key) if done and video.poster_key else None
             ),
             source_id=video.source_id,
+            made_with=shown_to(video.made_with, sees_prices(identity)),
         )  # fmt: skip
 
     @router.get("/videos", response_model=VideoPage)
@@ -138,14 +148,14 @@ def build_routes(deps: RouteDeps, store: VideoStore | None = None) -> APIRouter:
         if wanted is not None:
             found = [await videos().get(identity.tenant_id, identity.user_id, i) for i in wanted]
             with deps.acting_as(identity, PRODUCT_ID):
-                got = [await summary(v) for v in found if v is not None]
+                got = [await summary(v, identity) for v in found if v is not None]
             return VideoPage(videos=got, next_before=None)
         rows = await videos().list(
             identity.tenant_id, identity.user_id, limit + 1, before, status, source_id=source
         )
         page, more = rows[:limit], len(rows) > limit
         with deps.acting_as(identity, PRODUCT_ID):
-            items = [await summary(v) for v in page]
+            items = [await summary(v, identity) for v in page]
         return VideoPage(videos=items, next_before=page[-1].created_at if more and page else None)
 
     @router.post("/videos/import", response_model=VideoSummary, status_code=201)
@@ -211,7 +221,7 @@ def build_routes(deps: RouteDeps, store: VideoStore | None = None) -> APIRouter:
         made = await videos().get(identity.tenant_id, identity.user_id, video_id)
         assert made is not None
         with deps.acting_as(identity, PRODUCT_ID):
-            return await summary(made)
+            return await summary(made, identity)
 
     @router.get("/videos/{video_id}", response_model=VideoSummary)
     async def get_video(video_id: str, identity: Identity = Depends(deps.identity)) -> VideoSummary:
@@ -219,7 +229,7 @@ def build_routes(deps: RouteDeps, store: VideoStore | None = None) -> APIRouter:
         if video is None:  # also what another user's clip looks like: no existence leak
             raise HTTPException(404, "video not found")
         with deps.acting_as(identity, PRODUCT_ID):
-            return await summary(video)
+            return await summary(video, identity)
 
     @router.post("/videos/{video_id}/export", response_model=Exported)
     async def export_video(

@@ -1,3 +1,4 @@
+import type { MadeWith } from "./made-with";
 // Meetings (ADR-0108): a recording, its transcript and its speakers as one meeting. Stage MT1 makes a
 // meeting from a file: the speakers are told apart on this computer and the words are written down with
 // the chosen speech-to-text model, in the background. The same engine routes serve the desktop window;
@@ -87,6 +88,8 @@ export type MeetingReport = {
   text: string;
   created_at: string;
   finished_at: string | null;
+  /** the text model that wrote it, when it could be told (ADR-0111) */
+  written_by?: { model: string; title?: string } | null;
 };
 
 export type MeetingLine = { start: number; end: number; speaker: string; text: string };
@@ -115,6 +118,8 @@ export type MeetingSummary = {
   finished_at: string | null;
   /** being made right now */
   live: boolean;
+  /** what wrote it down (ADR-0111); absent on meetings from before */
+  made_with?: MadeWith | null;
 };
 
 export type Meeting = MeetingSummary & {

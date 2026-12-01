@@ -1,5 +1,6 @@
 // Turns the image run's event stream into UI state. Pure: no fetch, no React, so it is tested against
 // recorded event sequences. See products/wasifyai-image/README.md for the contract.
+import { type MadeWith, madeWithOf } from "./made-with";
 import type { ParsedEvent } from "./sse";
 
 export type Mode = "text" | "image";
@@ -30,7 +31,8 @@ export type ImageResult = {
   width: number;
   height: number;
   prompt: string;
-  mode: ImageMode;
+  mode: ImageMode /** the model, where it ran, the price (admins only on the web) and the time (ADR-0111) */;
+  madeWith?: MadeWith | null;
 };
 
 export type FlowError = { code: string; message: string; retryable: boolean };
@@ -118,6 +120,7 @@ function applyEvent(state: FlowState, name: string, d: Data): FlowState {
           width: num(out.width) ?? 0,
           height: num(out.height) ?? 0,
           prompt: str(out.prompt),
+          madeWith: madeWithOf(out.made_with),
           mode: modeOf(out.mode),
         },
       };

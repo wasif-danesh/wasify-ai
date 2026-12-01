@@ -45,3 +45,26 @@ export const AVOID: Record<string, string> = {
   asset: "picture, video, song…",
   Takes: "how many",
 };
+
+/** The details' "made with" rows (ADR-0111): what made an item, where it ran and how long it took. */
+export const MADE_WITH_WORDS = {
+  model: "Model",
+  ranOn: "Ran on",
+  took: "Took",
+  thisComputer: "This computer",
+  listPrice: "(list price)",
+  /** "Make it again" of a picture made by a model that is not in use now */
+  againTitle: "Made with another model",
+  againNote: (model: string, where: string) =>
+    `This picture was made with ${model} on ${where}. To make it the same way, choose ${model} with the model button.`,
+  /** under a meeting's report: "Written by Claude Sonnet 5.5" */
+  writtenBy: "Written by",
+  /** "MiniMax Music 3 · words by Claude Sonnet 5.5" */
+  helper: {
+    words: "words by",
+    /** a talking video's speech, made first */
+    voice: "voice by",
+    /** a meeting's speakers, told apart on this computer */
+    speakers: "speakers by",
+  } as Record<string, string>,
+} as const;

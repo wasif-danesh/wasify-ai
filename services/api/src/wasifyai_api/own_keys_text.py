@@ -42,6 +42,18 @@ class KeyedTextProvider:
     async def _route(self) -> KeyRoute | None:
         return await self._keys.route(PRODUCT)
 
+    async def named(self, binding: Any) -> tuple[str, str] | None:
+        """The vendor's model while the product runs on a key, else the one chosen on this
+        computer: for the record of what made an item (ADR-0111)."""
+        route = await self._route()
+        if route is not None:
+            from wasifyai_api.own_keys_catalogue import find
+
+            m = find("chat", route.provider.id, route.model)
+            return (route.model, route.title or (m.title if m else route.model))
+        ask = getattr(self._local, "named", None)
+        return await ask(binding) if ask is not None else None
+
     def _anthropic(self, route: KeyRoute) -> AnthropicText | None:
         if route.provider.id != "anthropic":
             return None

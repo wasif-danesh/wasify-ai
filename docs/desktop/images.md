@@ -15,6 +15,7 @@ without one the graph draws it, so the recipe always holds the seed that made th
 | Postgres columns | migration `0017_image_recipes` |
 | SQLite columns on an older file | migration 1 of the image store (`SQLITE_MIGRATIONS`, `columns=`), run by the SDK's `migrate` (stage J1) |
 | "Make it again" | text images with a recipe only: an edit's source picture is deleted once the image is saved |
+| What made it (ADR-0111, MW1) | `made_with` on each picture (migration `0028_made_with`; migration 2 of the SQLite store), filled from the job's record and, for a model on this computer, the model chosen and its name from `models.yaml`; shown as Model, Ran on and Took in the details and as one line under the result. The price is sent on the desktop and, on the web, to admins only (`sees_prices` in `routes.py`). An Ideogram caption's text model is a "words by" helper (MW3); a picture from before gets a record once at start from its run's cloud cost or the model its recipe names (MW4); "Make it again" says which model made it when another is in use |
 
 The graph asks for a capability, not a model. Since ADR-0097 the recipe also keeps the model the person chose
 (`model`, the product's first when it was left out), so "Make it again" uses the same one. The same seed gives the

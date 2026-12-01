@@ -24,6 +24,7 @@ from wasifyai_platform_sdk import (
 )
 
 from wasifyai_voice import audiobook
+from wasifyai_voice.made import Tally
 from wasifyai_voice.runtime import store_for
 from wasifyai_voice.store import NotFound
 from wasifyai_voice.tools import Kit, Refuse
@@ -114,6 +115,7 @@ def build_book(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Ref
         made: list[dict[str, Any]] = []
         spoken: list[tuple[bytes, float]] = []
         t0 = time.monotonic()
+        tally = Tally()  # what made the book, with the price of each piece (ADR-0111)
         total = len(chapters)
         rate = 0
         try:
@@ -122,9 +124,10 @@ def build_book(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Ref
                 if read_titles:
                     pieces.insert(0, audiobook.Piece(chapter.title.rstrip(".") + ".", 1.0))
                 parts: list[tuple[bytes, float]] = []
+                ch, ch_t0 = Tally(), time.monotonic()  # this chapter's record
                 for j, piece in enumerate(pieces, 1):
                     say(f"Chapter {n} of {total}, part {j} of {len(pieces)}")
-                    result = await call(piece.text)
+                    result = tally.add(ch.add(await call(piece.text)))
                     rate = result.sample_rate
                     parts.append((result.wav, piece.pause_s))
                 wav, seconds = await asyncio.to_thread(audiobook.join_wavs, parts)
@@ -138,6 +141,7 @@ def build_book(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Ref
                         "chapter_title": chapter.title, "voice": label, "pieces": len(pieces),
                     },
                     load_s=0.0, elapsed_s=time.monotonic() - t0, lyrics=chapter.text,
+                    made_with=ch.record(model, time.monotonic() - ch_t0),
                 )  # fmt: skip
                 made.append(track | {"chapter": n})
                 if whole:
@@ -162,6 +166,7 @@ def build_book(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Ref
                 edit={"action": "audiobook", "book": title, "of": total, "voice": label},
                 load_s=0.0, elapsed_s=time.monotonic() - t0,
                 lyrics="\n\n".join(c.title for c in chapters),
+                made_with=tally.record(model, time.monotonic() - t0),
             )  # fmt: skip
         return {
             "tracks": made, "book": book, "chapters": total, "title": title,

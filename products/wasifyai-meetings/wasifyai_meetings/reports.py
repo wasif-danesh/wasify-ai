@@ -22,6 +22,7 @@ from wasifyai_platform_sdk import (
     reset_context,
     set_context,
 )
+from wasifyai_platform_sdk.made_with import text_model
 
 from wasifyai_meetings.store import MeetingStore, NotFound
 
@@ -255,7 +256,8 @@ class ReportJobs:
                 ))  # fmt: skip
             if not text:
                 raise RunError("empty_reply", "The chat model wrote nothing. Try again.")
-            store.finish_report(rid, text)
+            caps = self._deps.state.caps[self._product]
+            store.finish_report(rid, text, await text_model(caps.text, "chat"))
             self._written.add(rid)  # a next report may start while this one is indexed
             caps = self._deps.state.caps[self._product]
             await caps.record_usage("meetings.report", 1, "reports", template=template.id[:16])
@@ -274,7 +276,7 @@ class ReportJobs:
 
 def report_out(r: dict[str, Any]) -> dict[str, Any]:
     keys = ("id", "meeting_id", "template", "title", "status", "stage", "progress", "error",
-            "text", "created_at", "finished_at")  # fmt: skip
+            "text", "created_at", "finished_at", "written_by")  # fmt: skip
     return {k: r.get(k) for k in keys}
 
 

@@ -38,6 +38,7 @@ from wasifyai_platform_sdk import (
     require_context,
     upload_store,
 )
+from wasifyai_platform_sdk.made_with import shown_to
 
 from wasifyai_video.index import index_text
 from wasifyai_video.schemas import (
@@ -135,6 +136,8 @@ class VideoState(TypedDict, total=False):
     video_id: str
     job_id: str
     result_key: str
+    # what made it (ADR-0111): the job's record, with the model chosen here for a local run
+    made_with: dict[str, Any] | None
     video_key: str
     poster_key: str
     video_url: str
@@ -462,11 +465,15 @@ def build_video_graph(
             message = exc.result.error.message if exc.result.error else FAILED
             await fail_clip(state, message)
             raise
+        made: VideoState = {}
+        if result.made_with is not None:
+            made_with = result.made_with.with_model(*caps.video.chosen(state.get("model")))
+            made["made_with"] = made_with.to_json()
         if "extended" in result.outputs:  # a cloud model's Extend: the clip it was given, then more
-            return {"result_key": result.outputs["extended"].key, "result_whole": True}
+            return {**made, "result_key": result.outputs["extended"].key, "result_whole": True}
         if "continued" in result.outputs:  # a cloud model's Extend: the new part alone (CP13)
-            return {"result_key": result.outputs["continued"].key, "result_after": True}
-        return {"result_key": result.outputs["video"].key}
+            return {**made, "result_key": result.outputs["continued"].key, "result_after": True}
+        return {**made, "result_key": result.outputs["video"].key}
 
     # ---- finish -------------------------------------------------------------------------
 
@@ -500,13 +507,18 @@ def build_video_graph(
             width, height, poster = await poster_of(await caps.storage.get(video_key))
             poster_key = f"{video_id}/poster.jpg"
             await caps.storage.put(poster_key, poster, "image/jpeg")
-            await videos.finish(ctx.tenant_id, video_id, width, height, video_key, poster_key)
+            await videos.finish(
+                ctx.tenant_id, video_id, width, height, video_key, poster_key,
+                made_with=state.get("made_with") or None,
+            )  # fmt: skip
         except (PosterError, JoinError):
             await fail_clip(state)
             raise RunError("video_failed", FAILED, retryable=True) from None
         await discard_upload(state.get("image_key"))  # the user's original is not kept
         await discard_temp(state.get("temp_key"))
-        await caps.index_creation("video", video_id, index_text(state["prompt"]))  # ADR-0041
+        await caps.index_creation(
+            "video", video_id, index_text(state["prompt"], state.get("made_with"))
+        )  # ADR-0041
         await caps.record_usage(
             VIDEO_CREATED,
             1,
@@ -523,6 +535,8 @@ def build_video_graph(
             "width": width,
             "height": height,
             "status": "done",
+            # the result shows it as the details do: the price to admins only (ADR-0111)
+            "made_with": shown_to(state.get("made_with"), ctx.role == "admin"),
         }
 
     g = StateGraph(VideoState)

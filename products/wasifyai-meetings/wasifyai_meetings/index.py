@@ -6,9 +6,11 @@ import asyncio
 import json
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 from wasifyai_platform_sdk import IndexItem, search_text
+from wasifyai_platform_sdk.made_with import search_words
 
 from wasifyai_meetings.runtime import INDEX_CHARS, KIND, PRODUCT_ID
 
@@ -21,9 +23,9 @@ def meetings_db(engine: AsyncEngine) -> Path | None:
     return path if path.is_file() else None
 
 
-def _words(title: str, speakers: str, text: str) -> str:
+def _words(title: str, speakers: str, text: str, made: Any = None) -> str:
     names = ", ".join(s.get("name", "") for s in json.loads(speakers or "[]"))
-    return search_text(title, names, (text or "")[:INDEX_CHARS])
+    return search_text(title, names, search_words(made), (text or "")[:INDEX_CHARS])
 
 
 class MeetingsIndexSource:
@@ -43,13 +45,13 @@ class MeetingsIndexSource:
             return []
         try:
             rows = db.execute(
-                "SELECT id, tenant_id, user_id, title, speakers, text FROM meetings "
+                "SELECT id, tenant_id, user_id, title, speakers, text, made_with FROM meetings "
                 "WHERE status = 'done' AND (? IS NULL OR id > ?) ORDER BY id LIMIT ?",
                 (after, after, limit),
             ).fetchall()
             return [
-                IndexItem(t, PRODUCT_ID, u, KIND, i, _words(title, speakers, text))
-                for i, t, u, title, speakers, text in rows
+                IndexItem(t, PRODUCT_ID, u, KIND, i, _words(title, speakers, text, made))
+                for i, t, u, title, speakers, text, made in rows
             ]
         finally:
             db.close()

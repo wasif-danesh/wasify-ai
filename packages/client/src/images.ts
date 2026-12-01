@@ -2,6 +2,7 @@
 // list, search, open, favourite, save a copy, delete. The same routes serve the web app and the
 // desktop window; only the transport differs.
 import type { ImageMode } from "./image-flow";
+import type { MadeWith } from "./made-with";
 import { HttpError, type Transport, errorMessage } from "./transport";
 
 export const IMAGE_PRODUCT_ID = "wasifyai-image";
@@ -26,6 +27,8 @@ export type ImageRecipe = {
   steps?: number;
   /** the width and height were the person's own, not the named shape's */
   own_size?: boolean;
+  /** which of the product's models on this computer made it (ADR-0097); absent for a cloud model */
+  model?: string;
 };
 
 export type ImageSummary = {
@@ -42,6 +45,8 @@ export type ImageSummary = {
   favourite: boolean;
   /** the picture of the library this one was made from (Edit, Inpaint, Reference), or null (ADR-0093, U8) */
   source_id?: string | null;
+  /** the model, where it ran, the price and the time (ADR-0111); null on images made before */
+  made_with?: MadeWith | null;
 };
 
 export type ImagePage = { images: ImageSummary[]; next_before: string | null };

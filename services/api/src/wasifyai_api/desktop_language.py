@@ -458,6 +458,13 @@ class LocalTextProvider:
         self._language = language
         self._usage = usage
 
+    async def named(self, binding: Any) -> tuple[str, str] | None:
+        """The chosen model, for the record of what made an item (ADR-0111)."""
+        chosen = self._language.selected
+        if chosen is None:
+            return None
+        return (chosen.model or chosen.name, chosen.name)
+
     async def stream(
         self,
         capability: str,
