@@ -8,11 +8,13 @@ web's are in the `voice` schema of the main Postgres database."""
 import asyncio
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from wasifyai_platform_sdk import IndexItem, search_text
+from wasifyai_platform_sdk.made_with import search_words
 
 PRODUCT_ID = "wasifyai-voice"
 TRANSCRIPT_CHARS = 2000
@@ -26,9 +28,18 @@ def voice_db(engine: AsyncEngine) -> Path | None:
     return path if path.is_file() else None
 
 
+def _item(item_id: str, tenant: str, user: str, kind: str, words: str, made: Any) -> IndexItem:
+    """One item's words, then the name of the model that made it (ADR-0111), as saving gives."""
+    return IndexItem(
+        tenant, PRODUCT_ID, user, kind, item_id, search_text(words, search_words(made))
+    )
+
+
 class VoiceIndexSource:
     product_id = PRODUCT_ID
     kind = "speech"  # and "transcript", "voice", "track", "lipsync": items carry their own kind
+    # speeches are listed with the words saving indexes (ADR-0111); the other kinds are not
+    same_words = frozenset({"speech"})
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -43,20 +54,21 @@ class VoiceIndexSource:
             return []
         try:
             rows = db.execute(
-                "SELECT id, tenant_id, user_id, 'speech', text FROM speeches "
+                "SELECT id, tenant_id, user_id, 'speech', text, made_with FROM speeches "
                 "WHERE (? IS NULL OR id > ?) "
                 "UNION ALL SELECT id, tenant_id, user_id, 'transcript', "
-                "title || '. ' || substr(text, 1, ?) FROM transcripts WHERE (? IS NULL OR id > ?) "
+                "title || '. ' || substr(text, 1, ?), made_with FROM transcripts "
+                "WHERE (? IS NULL OR id > ?) "
                 "UNION ALL SELECT id, tenant_id, user_id, 'voice', "
                 "name || '. ' || CASE WHEN description = '' THEN 'cloned voice' "
-                "ELSE description END "
+                "ELSE description END, NULL "
                 "FROM voices WHERE (? IS NULL OR id > ?) "
                 "UNION ALL SELECT id, tenant_id, user_id, 'track', "
                 "title || '. ' || description || CASE WHEN lyrics = '' THEN '' ELSE '. ' || "
-                "substr(lyrics, 1, ?) END FROM tracks WHERE (? IS NULL OR id > ?) "
+                "substr(lyrics, 1, ?) END, made_with FROM tracks WHERE (? IS NULL OR id > ?) "
                 "UNION ALL SELECT id, tenant_id, user_id, 'lipsync', "
-                "title || CASE WHEN script = '' THEN '' ELSE '. ' || substr(script, 1, ?) END "
-                "FROM clips WHERE (? IS NULL OR id > ?) "
+                "title || CASE WHEN script = '' THEN '' ELSE '. ' || substr(script, 1, ?) END, "
+                "made_with FROM clips WHERE (? IS NULL OR id > ?) "
                 "ORDER BY id LIMIT ?",
                 (
                     after,
@@ -75,7 +87,7 @@ class VoiceIndexSource:
                     limit,
                 ),
             ).fetchall()
-            return [IndexItem(t, PRODUCT_ID, u, k, i, search_text(x)) for i, t, u, k, x in rows]
+            return [_item(*r) for r in rows]
         finally:
             db.close()
 
@@ -114,6 +126,8 @@ class PgVoiceIndexSource:
 
     product_id = PRODUCT_ID
     kind = "speech"
+    # speeches are listed with the words saving indexes (ADR-0111); the other kinds are not
+    same_words = frozenset({"speech"})
 
     def __init__(self, engine: AsyncEngine, schema: str = "voice"):
         self._engine = engine
@@ -122,21 +136,23 @@ class PgVoiceIndexSource:
     async def page(self, after: str | None, limit: int) -> list[IndexItem]:
         s = self._s
         sql = text(
-            f"SELECT id, tenant_id, user_id, 'speech' AS kind, text AS body FROM {s}.speeches "
+            f"SELECT id, tenant_id, user_id, 'speech' AS kind, text AS body, made_with "
+            f"FROM {s}.speeches "
             "WHERE (CAST(:a AS text) IS NULL OR id > :a) "
             f"UNION ALL SELECT id, tenant_id, user_id, 'transcript', "
-            f"title || '. ' || substr(text, 1, :n) FROM {s}.transcripts "
+            f"title || '. ' || substr(text, 1, :n), made_with FROM {s}.transcripts "
             "WHERE (CAST(:a AS text) IS NULL OR id > :a) "
             "UNION ALL SELECT id, tenant_id, user_id, 'voice', "
             "name || '. ' || CASE WHEN description = '' THEN 'cloned voice' "
-            f"ELSE description END FROM {s}.voices WHERE (CAST(:a AS text) IS NULL OR id > :a) "
+            f"ELSE description END, NULL FROM {s}.voices "
+            "WHERE (CAST(:a AS text) IS NULL OR id > :a) "
             "UNION ALL SELECT id, tenant_id, user_id, 'track', "
             "title || '. ' || description || CASE WHEN lyrics = '' THEN '' "
-            f"ELSE '. ' || substr(lyrics, 1, :n) END FROM {s}.tracks "
+            f"ELSE '. ' || substr(lyrics, 1, :n) END, made_with FROM {s}.tracks "
             "WHERE (CAST(:a AS text) IS NULL OR id > :a) "
             "UNION ALL SELECT id, tenant_id, user_id, 'lipsync', "
-            "title || CASE WHEN script = '' THEN '' ELSE '. ' || substr(script, 1, :n) END "
-            f"FROM {s}.clips WHERE (CAST(:a AS text) IS NULL OR id > :a) "
+            "title || CASE WHEN script = '' THEN '' ELSE '. ' || substr(script, 1, :n) END, "
+            f"made_with FROM {s}.clips WHERE (CAST(:a AS text) IS NULL OR id > :a) "
             "ORDER BY id LIMIT :limit"
         )
         try:
@@ -146,7 +162,7 @@ class PgVoiceIndexSource:
                 ).all()
         except ProgrammingError:  # the schema does not exist yet
             return []
-        return [IndexItem(t, PRODUCT_ID, u, k, i, search_text(x)) for i, t, u, k, x in rows]
+        return [_item(*r) for r in rows]
 
     async def present(self, item_ids: list[str]) -> set[str]:
         if not item_ids:

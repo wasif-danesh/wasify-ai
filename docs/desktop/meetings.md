@@ -86,3 +86,11 @@ after it at the first question. Details and measurements: `docs/spikes/meetings-
 
 From a file only; written down with speakers by the cloud model an admin chose. Rows in Postgres,
 recordings in storage, no voiceprints. Details: `docs/spikes/meetings-mt6.md`.
+
+
+## What made it (ADR-0111, MW3)
+
+A meeting keeps `made_with`: the speech model that wrote it down and, when the speakers were told apart on this
+computer, Sortformer as a helper ("speakers by"). On the web the cloud model's calls are added up with their prices. A
+report keeps the text model that wrote it when its provider can say (`written_by`, shown as "Written by ..." under the
+report). Older meetings whose model is one of this computer's get a record once at start (MW4).

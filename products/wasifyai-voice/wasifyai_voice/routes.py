@@ -35,6 +35,7 @@ from wasifyai_platform_sdk import (
 )
 from wasifyai_platform_sdk.context import reset_context
 from wasifyai_platform_sdk.filenames import shown_name, shown_stem
+from wasifyai_platform_sdk.made_with import search_words, shown_to
 from wasifyai_platform_sdk.uploads import UploadError
 from wasifyai_platform_sdk.voice_models import (
     MAX_DESCRIPTION_CHARS,
@@ -50,6 +51,7 @@ from wasifyai_voice import (
     read_aloud,
     reference,
 )
+from wasifyai_voice.made import made_of
 from wasifyai_voice.runtime import PRODUCT_ID, NotAvailable, engine_for, store_for
 from wasifyai_voice.store import NotFound, VoiceStore, new_id
 
@@ -158,13 +160,20 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         except NotAvailable as e:
             raise HTTPException(503, str(e)) from None
 
+    def priced(item: dict[str, Any], identity: Identity) -> dict[str, Any]:
+        """The item with its record as this person may see it (ADR-0111): the price of a cloud run
+        on the desktop, where the person pays it, and on the web to an admin only."""
+        if "made_with" not in item:
+            return item
+        sees = identity.role == "admin" or deps.state.desktop_dir is not None
+        return item | {"made_with": shown_to(item["made_with"], sees)}
+
     async def speech_out(s: dict[str, Any], identity: Identity) -> dict[str, Any]:
         assert deps.storage is not None, "object storage is not configured"
         with deps.acting_as(identity, PRODUCT_ID):
             url = await deps.storage.url(s["audio_key"])
-        return {k: v for k, v in s.items() if k not in ("tenant_id", "user_id", "audio_key")} | {
-            "audio_url": url
-        }
+        kept = {k: v for k, v in s.items() if k not in ("tenant_id", "user_id", "audio_key")}
+        return priced(kept, identity) | {"audio_url": url}
 
     # ---- the models ------------------------------------------------------------------------
 
@@ -283,16 +292,18 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         assert deps.storage is not None, "object storage is not configured"
         with deps.acting_as(identity, PRODUCT_ID):
             url = await deps.storage.url(t["audio_key"])
-        return {k: v for k, v in t.items() if k not in ("tenant_id", "user_id", "audio_key")} | {
-            "audio_url": url
-        }
+        kept = {k: v for k, v in t.items() if k not in ("tenant_id", "user_id", "audio_key")}
+        return priced(kept, identity) | {"audio_url": url}
 
     async def reindex_track(identity: Identity, t: dict[str, Any]) -> None:
         index = deps.state.creation_index
         if index is None:
             return
         try:
-            text = search_text(t["title"], t["description"], t["lyrics"][:TRANSCRIPT_INDEX_CHARS])
+            text = search_text(
+                t["title"], t["description"], t["lyrics"][:TRANSCRIPT_INDEX_CHARS],
+                search_words(t.get("made_with")),
+            )  # fmt: skip
             await index.index(
                 identity.tenant_id, PRODUCT_ID, identity.user_id, "track", t["id"], text
             )
@@ -497,7 +508,7 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
                 await deps.storage.url(c["picture_key"]),
             )
         hidden = ("tenant_id", "user_id", "video_key", "picture_key")
-        return {k: v for k, v in c.items() if k not in hidden} | {
+        return priced({k: v for k, v in c.items() if k not in hidden}, identity) | {
             "video_url": video,
             "picture_url": picture,
         }
@@ -846,15 +857,17 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         if index is None:
             return
         try:
-            text = search_text(t["title"], t["text"][:TRANSCRIPT_INDEX_CHARS])
+            text = search_text(
+                t["title"], t["text"][:TRANSCRIPT_INDEX_CHARS], search_words(t.get("made_with"))
+            )
             await index.index(
                 identity.tenant_id, PRODUCT_ID, identity.user_id, "transcript", t["id"], text
             )
         except Exception:  # the periodic check will catch up
             log.warning("the transcript could not be added to search", exc_info=True)
 
-    def brief(t: dict[str, Any]) -> dict[str, Any]:
-        return {k: v for k, v in t.items() if k not in ("tenant_id", "user_id")}
+    def brief(t: dict[str, Any], identity: Identity) -> dict[str, Any]:
+        return priced({k: v for k, v in t.items() if k not in ("tenant_id", "user_id")}, identity)
 
     @router.post("/transcripts", status_code=201)
     async def create_transcript(
@@ -898,9 +911,10 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
             segments=[{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text}
                       for s in result.segments],
             seconds=round(result.seconds, 2), elapsed_s=round(result.elapsed_s, 2),
+            made_with=made_of(result, chosen),
         )  # fmt: skip
         await reindex(identity, saved)
-        return brief(saved)
+        return brief(saved, identity)
 
     @router.get("/transcripts")
     async def list_transcripts(
@@ -912,7 +926,9 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         rows = await asyncio.to_thread(
             vstore().list_transcripts, identity.tenant_id, identity.user_id, wanted, limit
         )
-        return {"items": [brief(t) | {"segments": [], "text": t["text"][:240]} for t in rows]}
+        return {
+            "items": [brief(t, identity) | {"segments": [], "text": t["text"][:240]} for t in rows]
+        }
 
     @router.get("/transcripts/{tid}")
     async def get_transcript(
@@ -922,7 +938,8 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
             return brief(
                 await asyncio.to_thread(
                     vstore().get_transcript, identity.tenant_id, identity.user_id, tid
-                )
+                ),
+                identity,
             )
         except NotFound:
             raise HTTPException(404, "transcript not found") from None
@@ -962,7 +979,7 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         except NotFound:
             raise HTTPException(404, "transcript not found") from None
         await reindex(identity, saved)
-        return brief(saved)
+        return brief(saved, identity)
 
     @router.delete("/transcripts/{tid}", status_code=204)
     async def delete_transcript(tid: str, identity: Identity = Depends(deps.identity)) -> Response:

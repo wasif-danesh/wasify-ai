@@ -20,6 +20,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field
 from wasifyai_contracts import JobProgressEvent
 
+from wasifyai_platform_sdk.made_with import MadeWith
 from wasifyai_platform_sdk.tracing import carrier
 
 
@@ -84,6 +85,9 @@ class JobResult(BaseModel):
     outputs: dict[str, JobOutput] = Field(default_factory=dict)
     error: JobError | None = None
     gpu_seconds: float = 0.0
+    # what made it (ADR-0111): where it ran, how long, and a cloud run's model, provider and price;
+    # None from a worker older than the record, or for a failed job
+    made_with: MadeWith | None = None
     # the job's span (`traceparent`): the run's next stretch continues the same trace from it
     trace: dict[str, str] = Field(default_factory=dict)
 

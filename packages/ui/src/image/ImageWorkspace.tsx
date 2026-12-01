@@ -6,6 +6,7 @@ import {
   type ImageSummary,
   type ImagesApi,
   type LoraChoice,
+  type MadeWith,
   type RunClient,
   type StyleChoice,
   type StylesApi,
@@ -23,18 +24,20 @@ import { PromptField } from "../components/create";
 import { EnhanceButton } from "../components/enhance-button";
 import { Experts } from "../components/experts";
 import { MakeScreen } from "../components/make-screen";
+import { Notice } from "../components/notice";
 import { PictureInput } from "../components/picture-input";
 import { type RecentItem, RecentStrip } from "../components/recent-strip";
 import { Slider } from "../components/slider";
 import { Spinner } from "../components/spinner";
 import { Stage, type StageState } from "../components/stage";
+import { madeWithLine } from "../creations/made-with";
 import { takeDraft } from "../draft";
 import { IMAGE_PRODUCT, useImageFlow } from "../hooks/use-image-flow";
 import { usePicture } from "../hooks/use-picture";
 import { usePictureEvents } from "../hooks/use-picture-events";
 import { extensionOf, fileNameFor, savedText, useSaveCopy } from "../save";
 import { PageHeader } from "../window-bar";
-import { appearsHere, makeLabel, makingLabel } from "../words";
+import { MADE_WITH_WORDS, appearsHere, makeLabel, makingLabel } from "../words";
 import { MAX_PROMPT, SIZES } from "./ImageForm";
 import { MaskPainter, type MaskPainterHandle } from "./MaskPainter";
 import { StylesSection } from "./style-picker/StylesSection";
@@ -102,6 +105,8 @@ export type WorkspacePreset = {
   /** Advanced: sampling steps, and a size of one's own */
   steps?: number | null;
   own?: { width: number; height: number } | null;
+  /** what made the picture it came from (ADR-0111): told when another model is in use now */
+  madeWith?: MadeWith | null;
 };
 
 const MAX_PICTURES = 4;
@@ -132,7 +137,18 @@ export function presetOf(image: ImageSummary): WorkspacePreset | null {
     styles: r.styles ?? [],
     steps: r.steps ?? null,
     own: r.own_size ? { width: r.width, height: r.height } : null,
+    madeWith: image.made_with ?? null,
   };
+}
+
+/** The model that made a picture loaded with "Make it again", when it is not the one in use now:
+ * a cloud model or another model of this computer, which the person chooses with the model button
+ * (it is never switched for them). */
+export function madeByAnother(preset: WorkspacePreset | null | undefined, model?: string | null) {
+  const made = preset?.madeWith;
+  if (!made || !(made.title || made.model)) return null;
+  if (made.where === "local" && (!model || made.model === model)) return null;
+  return made;
 }
 
 export type ImageWorkspaceProps = {
@@ -249,6 +265,7 @@ export function ImageWorkspace({
   const [sending, setSending] = useState(false); // the painted area is being uploaded
   // a recipe sent here, or the words typed in the chat box before a quick start (ADR-0093 U9)
   const [prompt, setPrompt] = useState(() => preset?.prompt ?? takeDraft());
+  const againBy = madeByAnother(preset, model);
   const [size, setSize] = useState<string>(preset?.size ?? "square");
   const [seed, setSeed] = useState<number | null>(preset?.seed ?? null);
   const [styles, setStyles] = useState<LoraChoice[]>(preset?.loras ?? []);
@@ -620,6 +637,11 @@ export function ImageWorkspace({
                       {shown.favourite ? " · favourite" : ""}
                     </span>
                   </div>
+                  {shown.made_with ? (
+                    <span className="text-xs" data-slot="made-with">
+                      {madeWithLine(shown.made_with)}
+                    </span>
+                  ) : null}
                   {recipeOpen ? <RecipeList image={shown} /> : null}
                   {saved ? <output className="text-sm">{saved}</output> : null}
                   {problem ? (
@@ -668,6 +690,16 @@ export function ImageWorkspace({
         ask={
           <>
             {notices}
+            {againBy ? (
+              <Notice title={MADE_WITH_WORDS.againTitle}>
+                {MADE_WITH_WORDS.againNote(
+                  againBy.title || againBy.model || "",
+                  againBy.where === "local"
+                    ? MADE_WITH_WORDS.thisComputer
+                    : againBy.provider_title || againBy.provider || "",
+                )}
+              </Notice>
+            ) : null}
 
             {mode !== "text" ? (
               <PictureInput

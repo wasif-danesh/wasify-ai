@@ -33,6 +33,8 @@ from wasifyai_platform_sdk import (
     search_text,
 )
 from wasifyai_platform_sdk.context import RunContext, reset_context, set_context
+from wasifyai_platform_sdk.made_with import MadeWith, add_up, local, search_words
+from wasifyai_platform_sdk.made_with import cloud as cloud_record
 from wasifyai_platform_sdk.route_usage import RouteUsage
 from wasifyai_platform_sdk.storage import object_key
 from wasifyai_platform_sdk.voice_models import check_language
@@ -52,6 +54,7 @@ PRODUCT_ID = "wasifyai-meetings"
 KIND = "meeting"
 # the speaker model, as the product's `models.yaml` lists it (fetched in Models, after a click)
 SPEAKER_MODEL = "sortformer-4spk-v2.1"
+SPEAKER_TITLE = "Sortformer 4spk v2.1"  # how the record names it (ADR-0111)
 SPEAKER_FILE = ("meetings", "diar_streaming_sortformer_4spk-v2.1.onnx")
 # the voiceprint model (MT3): knows a named person again in later meetings; optional
 VOICEPRINT_MODEL = "eres2net-voxceleb"
@@ -252,7 +255,8 @@ def words_of(row: dict[str, Any], reports: list[dict[str, Any]] | None = None) -
         for r in reports or []
         if r.get("status") == "done"
     )
-    return search_text(row["title"], "A meeting.", names, written, said)
+    made = search_words(row.get("made_with"))  # the model that wrote it down (ADR-0111)
+    return search_text(row["title"], "A meeting.", names, made, written, said)
 
 
 async def add_to_search(state: Any, identity: Identity, row: dict[str, Any]) -> None:
@@ -368,6 +372,7 @@ class MeetingJobs:
     def __init__(self, deps: RouteDeps):
         self._deps = deps
         self._jobs: dict[tuple[str, str], tuple[str, asyncio.Task[None], threading.Event]] = {}
+        self._cloud_calls: dict[str, list[MadeWith]] = {}  # each meeting's priced calls (ADR-0111)
 
     def _slot(self, identity: Identity | None) -> tuple[str, str]:
         if web_of(self._deps.state) is None or identity is None:
@@ -529,10 +534,11 @@ class MeetingJobs:
                 segments, turns, words = parts["all"]
                 speakers, lines = merge(segments, turns, words)
             text = plain_text(lines, speakers)
+            elapsed = round(time.monotonic() - t0, 2)
             store.finish(
                 item, seconds=round(seconds, 2), model_id=chosen.id, speakers=speakers,
-                lines=lines, text=text, timings=timings,
-                elapsed_s=round(time.monotonic() - t0, 2),
+                lines=lines, text=text, timings=timings, elapsed_s=elapsed,
+                made_with=self._made(item, chosen, elapsed, cloud),
             )  # fmt: skip
             done = store.get(identity.tenant_id, identity.user_id, item)
             await self._prints(identity, done, folder, recorded)
@@ -590,6 +596,26 @@ class MeetingJobs:
         except Exception:
             log.warning("the voiceprints of a meeting could not be made", exc_info=True)
 
+    def _made(self, item: str, chosen: Any, seconds: float, cloud: bool) -> MadeWith:
+        """What wrote the meeting down (ADR-0111): the speech model, and on this computer the model
+        that told the speakers apart; a cloud model's calls with their prices added up."""
+        calls = self._cloud_calls.pop(item, [])
+        made = add_up(calls, seconds)
+        if made is None:
+            made = (
+                cloud_record(None, chosen.id, chosen.title, seconds)
+                if is_cloud(chosen)
+                else local(seconds, chosen.id, chosen.title)
+            )
+        if not cloud:  # the speakers were told apart here
+            made = made.with_helper("speakers", SPEAKER_MODEL, SPEAKER_TITLE)
+        return made
+
+    def _note(self, item: str, result: Any) -> None:
+        made = getattr(result, "made_with", None)
+        if isinstance(made, MadeWith):
+            self._cloud_calls.setdefault(item, []).append(made)
+
     async def _one_side(
         self, item: str, wav: Path, seconds: float, chosen: Any, options: dict[str, Any],
         stop: threading.Event, base: float, share: float, timings: dict[str, float],
@@ -619,7 +645,7 @@ class MeetingJobs:
         store.set_stage(item, writing, base)
         t = time.monotonic()
         segments, words = await self._write_down(
-            wav, pieces(diar.turns, seconds), chosen, options,
+            item, wav, pieces(diar.turns, seconds), chosen, options,
             lambda f: store.set_stage(item, writing, base + span * f),
         )  # fmt: skip
         timings["words_s"] = round(timings.get("words_s", 0) + time.monotonic() - t, 2)
@@ -640,6 +666,7 @@ class MeetingJobs:
         t = time.monotonic()
         data = await asyncio.to_thread(wav.read_bytes)
         result = await self._deps.state.audio.transcribe(chosen, data, options | {"diarize": True})
+        self._note(item, result)
         del data
         timings["words_s"] = round(time.monotonic() - t, 2)
         if stop.is_set():
@@ -648,8 +675,8 @@ class MeetingJobs:
         return list(result.segments), turns_of(words), words
 
     async def _write_down(
-        self, wav: Path, cuts: list[tuple[float, float]], chosen: Any, options: dict[str, Any],
-        progress: Any,
+        self, item: str, wav: Path, cuts: list[tuple[float, float]], chosen: Any,
+        options: dict[str, Any], progress: Any,
     ) -> tuple[list[TranscriptSegment], list[TranscriptSegment]]:  # fmt: skip
         """(segments, words) of the whole recording, written down a piece at a time (the speech
         model takes a few minutes at once), with their times in the whole recording. `words` is
@@ -661,6 +688,7 @@ class MeetingJobs:
             for i, (a, b) in enumerate(cuts):
                 data = await asyncio.to_thread(wav_bytes, audio_file.samples, a, b)
                 result = await self._deps.state.audio.transcribe(chosen, data, options)
+                self._note(item, result)
                 del data
                 out += [
                     TranscriptSegment(round(s.start + a, 3), round(s.end + a, 3), s.text)

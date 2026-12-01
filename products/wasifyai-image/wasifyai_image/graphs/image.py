@@ -37,6 +37,7 @@ from wasifyai_platform_sdk import (
     require_context,
     upload_store,
 )
+from wasifyai_platform_sdk.made_with import shown_to, text_model
 
 from wasifyai_image.caption import write_caption
 from wasifyai_image.images import (
@@ -81,12 +82,16 @@ class ImageState(TypedDict, total=False):
     model: str
     # what the job is sent instead of the prompt: a prompt writer's caption (Ideogram 4)
     job_prompt: str
+    # the text model that wrote it, as (id, name): a helper in the record (ADR-0111)
+    caption_by: list[str]
     # the picture of the library the change starts from, when the person chose one there
     # (not a file they added)
     source_id: str
     # job and result
     job_id: str
     result_key: str
+    # what made it (ADR-0111): the job's record, with the model chosen here for a local run
+    made_with: dict[str, Any] | None
     image_id: str
     image_key_final: str
     image_url: str
@@ -464,6 +469,9 @@ def build_image_graph(
                     "Please try again, or choose another image model.",
                 )
             out["job_prompt"] = caption
+            named = await text_model(caps.text, "enhance")
+            if named is not None:
+                out["caption_by"] = list(named)
         return out
 
     def after_check(state: ImageState) -> str:
@@ -529,7 +537,14 @@ def build_image_graph(
             # Nothing was made: do not keep the user's pictures around.
             await discard_all(state)
             raise
-        return {"result_key": result.outputs["image"].key}
+        out: ImageState = {"result_key": result.outputs["image"].key}
+        if result.made_with is not None:
+            made = result.made_with.with_model(*caps.image.chosen(state.get("model")))
+            by = state.get("caption_by")
+            if by:  # the caption it was made from was written by a text model
+                made = made.with_helper("words", by[0], by[1])
+            out["made_with"] = made.to_json()
+        return out
 
     # ---- finish -------------------------------------------------------------------------
 
@@ -561,10 +576,13 @@ def build_image_graph(
                 thumb_key=thumb_key,
                 recipe=recipe_of(state, width, height),
                 source_id=state.get("source_id") or None,
+                made_with=state.get("made_with") or None,
             )
         )
         await discard_all(state)  # the user's originals are not kept
-        await caps.index_creation("image", image_id, index_text(state["prompt"]))  # ADR-0041
+        await caps.index_creation(
+            "image", image_id, index_text(state["prompt"], state.get("made_with"))
+        )  # ADR-0041
         await caps.record_usage(IMAGE_CREATED, 1, "images", image_id=image_id, mode=state["mode"])
         return {
             "image_id": image_id,
@@ -574,6 +592,8 @@ def build_image_graph(
             "width": width,
             "height": height,
             "status": "done",
+            # the result shows it as the details do: the price to admins only (ADR-0111)
+            "made_with": shown_to(state.get("made_with"), ctx.role == "admin"),
         }
 
     g = StateGraph(ImageState)

@@ -39,6 +39,9 @@ async def test_each_model_on_runware_takes_the_picture_inside_the_task(tmp_path,
     assert engine.ready() and engine.state()["keyed"] is True
     res = await engine.generate(a_cutout(tmp_path), tmp_path / "m.glb", seed=3)
     assert res.ok and (tmp_path / "m.glb").read_bytes() == GLB
+    made = res.made_with  # what made it, for the Library (ADR-0111)
+    assert (made.where, made.provider, made.model) == ("cloud", "runware", model)
+    assert made.cost is not None and made.title
     (task,) = [t for t in rw.tasks() if t["taskType"] == "3dInference"]
     trellis = model == "trellis-2"
     assert task["model"] == air and task["outputFormat"] == "GLB"

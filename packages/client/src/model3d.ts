@@ -1,3 +1,4 @@
+import type { MadeWith } from "./made-with";
 // 3D models (ADR-0080): the component (set up on request, with the size shown first), the picture a
 // model is made from and its checks, and the models themselves. The same engine routes serve the
 // desktop window; only the transport differs. A finished model is a creation of its own kind.
@@ -95,6 +96,8 @@ export type Model3d = {
   finished_at: string | null;
   /** it is the one running now */
   live: boolean;
+  /** what made it (ADR-0111); absent on models from before */
+  made_with?: MadeWith | null;
 };
 
 export type MakeRequest = {

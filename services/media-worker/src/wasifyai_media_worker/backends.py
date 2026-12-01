@@ -587,6 +587,11 @@ class OfferRunner:
         self._poll = poll_s
         self.backend = self._choices[0].provider if self._choices else "cloud"
         self.cost: Priced[CloudChoice] | None = None
+        self.charged = False  # `cost` is what the provider said it charged, not the list price
+
+    @property
+    def title(self) -> str:
+        return self._title
 
     def _check_looks(self, job: JobRequest) -> None:
         """A look is used on a cloud model only when it was taught on one, for this model
@@ -640,6 +645,7 @@ class OfferRunner:
         charged = getattr(ran[-1], "charged", None) if ran else None
         # what the provider said it cost, when it says (Runware: `includeCost`), else the list price
         self.cost = replace(used, cost=charged) if charged else used
+        self.charged = bool(charged)
         return made
 
 

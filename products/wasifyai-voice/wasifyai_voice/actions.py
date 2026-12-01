@@ -38,6 +38,7 @@ from wasifyai_platform_sdk.actions import (
 )
 from wasifyai_platform_sdk.actions.helpers import need_deps, save_copy
 from wasifyai_platform_sdk.folders import PathRefused
+from wasifyai_platform_sdk.made_with import search_words
 from wasifyai_platform_sdk.media_upload import process_audio
 from wasifyai_platform_sdk.uploads import UploadError
 from wasifyai_platform_sdk.voice_models import (
@@ -47,6 +48,7 @@ from wasifyai_platform_sdk.voice_models import (
 )
 
 from wasifyai_voice import audio_input, audiobook, dubbing, export, lyric_timing, reference
+from wasifyai_voice.made import made_of
 from wasifyai_voice.runtime import PRODUCT_ID, NotAvailable, engine_for, store_for
 from wasifyai_voice.store import NotFound, VoiceStore, new_id
 
@@ -426,12 +428,17 @@ async def _transcribe(p: TranscribeIn, ctx: ActionContext) -> Outcome:
         segments=[{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text}
                   for s in result.segments],
         seconds=round(result.seconds, 2), elapsed_s=round(result.elapsed_s, 2),
+        made_with=made_of(result, chosen),
     )  # fmt: skip
     await _reindex(
         ctx,
         "transcript",
         saved["id"],
-        search_text(saved["title"], saved["text"][:TRANSCRIPT_INDEX_CHARS]),
+        search_text(
+            saved["title"],
+            saved["text"][:TRANSCRIPT_INDEX_CHARS],
+            search_words(saved["made_with"]),
+        ),  # fmt: skip
     )
     text = saved["text"]
     return Outcome.ok(

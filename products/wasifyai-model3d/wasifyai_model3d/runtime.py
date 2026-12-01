@@ -24,6 +24,7 @@ from wasifyai_platform_sdk import (
     set_context,
 )
 from wasifyai_platform_sdk.context import reset_context
+from wasifyai_platform_sdk.made_with import MadeWith, local, search_words
 
 from wasifyai_model3d import pictures
 from wasifyai_model3d.blobs import LocalBlobs
@@ -127,7 +128,19 @@ async def add_to_search(state: Any, identity: Identity, item_id: str, text: str)
 
 
 def words_of(row: dict[str, Any]) -> str:
-    return ". ".join(x for x in (row["title"], row["prompt"]) if x and x.strip())
+    """Its title and words, then the name of the model that made it (ADR-0111)."""
+    return search_text(row["title"], row["prompt"], search_words(row.get("made_with")))
+
+
+# the 3D maker that runs on this computer (ADR-0080); a cloud run names its own model
+LOCAL_MODEL, LOCAL_TITLE = "pixal3d-cpp-sv", "Pixal3D"
+
+
+def made_of(res: Any) -> MadeWith:
+    made = getattr(res, "made_with", None)
+    if isinstance(made, MadeWith):
+        return made
+    return local(res.seconds, LOCAL_MODEL, LOCAL_TITLE)
 
 
 def manager_for(deps: RouteDeps) -> "JobManager":
@@ -281,7 +294,7 @@ class JobManager:
             raise Refused("not_checked", "The picture is still being looked at.")
         if any(c["level"] == "stop" for c in source["checks"]):
             raise Refused("unusable", "That picture cannot be made into a model. Try another.")
-        recipe = {"detail": detail, "seed": seed, "engine": "pixal3d-cpp-sv", "resolution": 1024}
+        recipe = {"detail": detail, "seed": seed, "engine": LOCAL_MODEL, "resolution": 1024}
         row = store.add_model(
             identity.tenant_id, identity.user_id, title=title.strip() or "3D model",
             prompt=prompt.strip(), input_id=input_id, detail=detail, seed=seed, recipe=recipe,
@@ -345,8 +358,13 @@ class JobManager:
                 await asyncio.to_thread((folder / "thumb.jpg").write_bytes, thumb)
                 size = (await asyncio.to_thread(glb.stat)).st_size
             # the files are in their home now: only then is the model done
+            made = made_of(res)
             store.finish_model(
-                item, "done", elapsed_s=res.seconds, peak_gb=res.peak_gb, glb_bytes=size
+                item, "done", elapsed_s=res.seconds, peak_gb=res.peak_gb, glb_bytes=size,
+                made_with=made,
+            )  # fmt: skip
+            await add_to_search(
+                self._deps.state, identity, item, words_of(row | {"made_with": made.to_json()})
             )
             await RouteUsage(self._deps.state, PRODUCT_ID).record(
                 identity, EV_MODEL, 1, "models", detail=row["detail"], seconds=res.seconds

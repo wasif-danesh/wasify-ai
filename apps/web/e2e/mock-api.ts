@@ -25,6 +25,18 @@ export const IMAGES = [
   thumb_url: svg(a as string, b as string),
   recipe: { v: 1, mode: "text", prompt, size: "square", width: 1024, height: 1024, seed: 1000 + n },
   favourite,
+  // what made it (ADR-0111), as the service sends it to a person who is not an admin: no price
+  made_with:
+    n === 0
+      ? {
+          model: "nano-banana-pro",
+          title: "Nano Banana Pro",
+          where: "cloud",
+          provider: "runware",
+          provider_title: "Runware",
+          seconds: 21,
+        }
+      : null,
 }));
 
 /** The tasks the mocked service has a ready model for: every voice screen is offered. */

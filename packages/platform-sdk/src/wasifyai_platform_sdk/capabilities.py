@@ -135,6 +135,16 @@ class TextCapabilities:
         binding, provider = self._get(name)
         return await provider.embed(f"text.{name}", binding, texts)
 
+    async def named(self, name: str) -> tuple[str, str] | None:
+        """The (id, name) of the model that answers `text.<name>` now, for the record of what made
+        an item (ADR-0111); None when the provider cannot say (an alias on the web's gateway)."""
+        try:
+            binding, provider = self._get(name)
+            ask = getattr(provider, "named", None)
+            return await ask(binding) if ask is not None else None
+        except Exception:  # the record is a nicety: it never fails a run
+            return None
+
 
 class MediaCapabilities:
     """`caps.image` / `caps.video`: generate() enqueues a job, returns a handle."""
@@ -146,6 +156,7 @@ class MediaCapabilities:
         product: str = "",
         models: dict[str, dict[str, tuple[CapabilityBinding, MediaProvider]]] | None = None,
         settings: dict[str, dict[str, Any]] | None = None,
+        titles: dict[str, str] | None = None,
     ):
         self._family = family
         self._bound = bound  # the first model's, or the product's own when it lists no models
@@ -153,6 +164,7 @@ class MediaCapabilities:
         # model id -> verb -> binding (ADR-0097); a request names one with `model=`
         self._models = models or {}
         self._settings = settings or {}  # model id -> its `settings` in product.yaml
+        self._titles = titles or {}  # model id -> its name in the product's models.yaml
 
     def models(self) -> dict[str, list[str]]:
         """Each model this product offers in this family, with the verbs it can do."""
@@ -164,6 +176,17 @@ class MediaCapabilities:
         if model is None:
             model = next(iter(self._models), None)
         return self._settings.get(model or "", {}).get(name, default)
+
+    def chosen(self, model: str | None) -> tuple[str, str]:
+        """The id and name of the model a request runs on (`model`, or the first when it names
+        none), for the "made with" record (ADR-0111); empty when the product's own bindings answer
+        and no model is named."""
+        if model is None:
+            first = next(iter(self._models), None)
+            if first is None or self._models[first] is not self._bound:
+                return "", ""
+            model = first
+        return model, self._titles.get(model, model)
 
     async def generate(self, **inputs: Any) -> JobHandle:
         return await self._run("generate", inputs)

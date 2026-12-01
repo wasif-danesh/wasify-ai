@@ -477,7 +477,8 @@ def test_a_model_is_renamed_and_found_by_its_new_name(rig):
     wait(rig, f"/models/{started['id']}", lambda m: m["status"] == "done")
     renamed = rig.patch(f"{BASE}/models/{started['id']}", json={"title": "Green frog"}).json()
     assert renamed["title"] == "Green frog"
-    assert rig.app_state.creation_index.items[started["id"]][1] == "Green frog. a frog mug"
+    # the model that made it is searched too (ADR-0111)
+    assert rig.app_state.creation_index.items[started["id"]][1] == "Green frog. a frog mug. Pixal3D"
     assert rig.patch(f"{BASE}/models/{started['id']}", json={"title": ""}).status_code == 422
 
 
@@ -692,3 +693,12 @@ def test_a_copy_gets_a_safe_readable_name():
     assert files.file_stem("Frog mug! <3>") == "frog-mug-3"
     assert files.file_stem("") == "model" and len(files.file_stem("x" * 200)) <= 48
     assert json.dumps(files.file_stem("মগ")) == '"model"'  # no letters we can use: a plain name
+
+
+def test_a_model_keeps_what_made_it(rig):
+    """ADR-0111: the model on this computer, its time, and its name in search."""
+    started = make(rig, ready_picture(rig)["id"], title="Frog", prompt="a frog mug").json()
+    done = wait(rig, f"/models/{started['id']}", lambda m: m["status"] == "done")
+    made = done["made_with"]
+    assert (made["model"], made["title"], made["where"]) == ("pixal3d-cpp-sv", "Pixal3D", "local")
+    assert "Pixal3D" in rig.app_state.creation_index.items[started["id"]][1]

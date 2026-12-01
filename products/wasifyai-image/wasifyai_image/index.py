@@ -1,22 +1,27 @@
 """Making images searchable (ADR-0041): the words that are indexed, and the source the platform
 pages through to backfill the index and to clean it up."""
 
+from typing import Any
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from wasifyai_platform_sdk import IndexItem, IndexSource, search_text
+from wasifyai_platform_sdk.made_with import search_words
 from wasifyai_platform_sdk.sqlite import is_sqlite, migrate
 
 PRODUCT_ID = "wasifyai-image"
 
 
-def index_text(prompt: str) -> str:
-    """What an image is found by: the prompt that made it."""
-    return search_text(prompt)
+def index_text(prompt: str, made_with: Any = None) -> str:
+    """What an image is found by: the prompt that made it, and the name of the model that
+    made it (ADR-0111)."""
+    return search_text(prompt, search_words(made_with))
 
 
 class ImageIndexSource:
     product_id = PRODUCT_ID
     kind = "image"
+    same_words = True  # `page` gives the words saving indexes (ADR-0111)
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -26,7 +31,7 @@ class ImageIndexSource:
             rows = await conn.execute(
                 text(
                     """
-                    SELECT CAST(id AS text) AS id, tenant_id, user_id, prompt
+                    SELECT CAST(id AS text) AS id, tenant_id, user_id, prompt, made_with
                     FROM images
                     WHERE product_id = :p AND (CAST(:a AS text) IS NULL OR CAST(id AS text) > :a)
                     ORDER BY CAST(id AS text) LIMIT :n
@@ -35,7 +40,8 @@ class ImageIndexSource:
                 {"p": PRODUCT_ID, "a": after, "n": limit},
             )
             return [
-                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3])) for r in rows
+                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3], r[4]))
+                for r in rows
             ]
 
     async def present(self, item_ids: list[str]) -> set[str]:
@@ -52,6 +58,7 @@ class SqliteImageIndexSource:
 
     product_id = PRODUCT_ID
     kind = "image"
+    same_words = True  # `page` gives the words saving indexes (ADR-0111)
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -67,7 +74,7 @@ class SqliteImageIndexSource:
             rows = await conn.execute(
                 text(
                     """
-                    SELECT id, tenant_id, user_id, prompt FROM images
+                    SELECT id, tenant_id, user_id, prompt, made_with FROM images
                     WHERE product_id = :p AND (:a IS NULL OR id > :a)
                     ORDER BY id LIMIT :n
                     """
@@ -75,7 +82,8 @@ class SqliteImageIndexSource:
                 {"p": PRODUCT_ID, "a": after, "n": limit},
             )
             return [
-                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3])) for r in rows
+                IndexItem(r[1], PRODUCT_ID, r[2], self.kind, r[0], index_text(r[3], r[4]))
+                for r in rows
             ]
 
     async def present(self, item_ids: list[str]) -> set[str]:

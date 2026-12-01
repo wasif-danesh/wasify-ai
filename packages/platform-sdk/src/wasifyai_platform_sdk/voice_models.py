@@ -913,6 +913,9 @@ class SpeechResult:
     load_s: float  # time spent before the model answered (0 when it was already loaded)
     elapsed_s: float
     displaced: str | None = None  # whose model was unloaded to make room (read aloud, ADR-0083)
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -924,6 +927,9 @@ class MusicResult:
     seed: int | None
     load_s: float
     elapsed_s: float
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -940,6 +946,9 @@ class SeparateResult:
     model_id: str
     load_s: float
     elapsed_s: float
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -952,6 +961,9 @@ class LipSyncResult:
     model_id: str
     load_s: float
     elapsed_s: float
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -975,6 +987,9 @@ class TranscriptResult:
     # each word with its time, when the model gives them (Parakeet does): Meetings gives each word
     # to whoever spoke at that moment (ADR-0108)
     words: tuple[TranscriptSegment, ...] = ()
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 class SpeechEngine(Protocol):

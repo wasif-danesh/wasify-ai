@@ -46,6 +46,7 @@ class RunResult:
     output: Path | None = None
     log_tail: str = ""
     lines: list[str] = field(default_factory=list)
+    made_with: Any = None  # a cloud run's model, provider and price (ADR-0111)
 
 
 # ---- progress, read from what the engine prints ------------------------------------------------

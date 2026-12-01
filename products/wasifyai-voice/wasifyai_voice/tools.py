@@ -27,8 +27,10 @@ from wasifyai_platform_sdk import (
     check_speech_edit,
     require_context,
 )
+from wasifyai_platform_sdk.made_with import MadeWith
 
 from wasifyai_voice import audio_input
+from wasifyai_voice.made import index_words, made_of, made_out
 from wasifyai_voice.runtime import store_for
 from wasifyai_voice.store import NotFound, new_id
 from wasifyai_voice.usage import TOOLS, metered
@@ -112,6 +114,7 @@ def build_tools(
         *, wav: bytes, rate: int, seconds: float, title: str, mode: str, description: str,
         model_id: str, options: dict[str, Any], seed: int | None, parent: str | None,
         edit: dict[str, Any], load_s: float, elapsed_s: float, lyrics: str = "",
+        made_with: MadeWith | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         """One result as a track in the library, searchable, with its usage recorded."""
         assert caps.storage is not None, "storage is required"
@@ -124,9 +127,11 @@ def build_tools(
             lyrics=lyrics, instrumental=False, model_id=model_id, options=options, seed=seed,
             seconds=round(seconds, 2), sample_rate=rate, audio_key=key,
             load_s=round(load_s, 2), elapsed_s=round(elapsed_s, 2), track_id=track_id,
-            parent_id=parent, edit=edit,
+            parent_id=parent, edit=edit, made_with=made_with,
         )  # fmt: skip
-        await caps.index_creation("track", track_id, f"{title}. {description}. {lyrics[:2000]}")
+        await caps.index_creation(
+            "track", track_id, index_words(f"{title}. {description}. {lyrics[:2000]}", made_with)
+        )
         await caps.record_usage(
             TRACK_CREATED, 1, "tracks", track_id=track_id, model=model_id, mode=mode,
             seconds=round(seconds, 2),
@@ -192,6 +197,7 @@ def build_tools(
                     edit={"action": "separate", "stem": stem.name, "from": source.kind},
                     load_s=result.load_s,
                     elapsed_s=result.elapsed_s,
+                    made_with=made_of(result, model),
                 )
                 | {"stem": stem.name}
             )
@@ -266,7 +272,7 @@ def build_tools(
                 "action": "convert", "voice_id": voice["id"], "voice": name,
                 "from": source.kind,
             },
-            load_s=result.load_s, elapsed_s=result.elapsed_s,
+            load_s=result.load_s, elapsed_s=result.elapsed_s, made_with=made_of(result, model),
         )  # fmt: skip
         return {
             **made, "tracks": [made], "status": "done", "load_s": round(result.load_s, 2),
@@ -313,7 +319,7 @@ def build_tools(
                 "action": "speech_edit", "old_text": req.old_text, "new_text": req.new_text,
                 "instruction": req.instruction, "from": source.kind,
             },
-            load_s=result.load_s, elapsed_s=result.elapsed_s,
+            load_s=result.load_s, elapsed_s=result.elapsed_s, made_with=made_of(result, model),
         )  # fmt: skip
         return {
             **made, "tracks": [made], "status": "done", "load_s": round(result.load_s, 2),
@@ -348,6 +354,7 @@ def build_tools(
                 write({"type": "node", "node": "speak", "status": "started", "label": "Speaking"})
                 say = {"text": text, "model": speaker, "voice": voice_id, "options": options}
                 spoken = await eng.speak(speaker, text, voice_id, options)
+                say["made"] = made_of(spoken, speaker)
             except VoiceRequestError as e:
                 return refuse_with(e.code, e.message)
             except VoiceEngineError as e:
@@ -393,6 +400,7 @@ def build_tools(
                 if path is not None:
                     await asyncio.to_thread(path.unlink, True)
         speech_id = None
+        said: MadeWith | None = say["made"] if say is not None else None
         if say is not None:  # the speech is kept, as any speech made here is
             speech_id = new_id()
             key = f"speech/{speech_id}.wav"
@@ -401,9 +409,9 @@ def build_tools(
                 ctx.tenant_id, ctx.user_id, text=say["text"], model_id=say["model"].id,
                 voice=say["voice"], options=say["options"], seconds=round(seconds, 2),
                 sample_rate=say["model"].sample_rate, audio_key=key, load_s=0, elapsed_s=0,
-                speech_id=speech_id,
+                speech_id=speech_id, made_with=said,
             )  # fmt: skip
-            await caps.index_creation("speech", speech_id, say["text"])
+            await caps.index_creation("speech", speech_id, index_words(say["text"], said))
         clip_id = new_id()
         video_key = f"lipsync/{clip_id}.mp4"
         await caps.storage.put(video_key, result.mp4, "video/mp4")
@@ -417,16 +425,20 @@ def build_tools(
             if speech_id
             else {"kind": source.kind, "id": source.id}
         )
+        made = made_of(result, model)
+        if said is not None:  # the speech it says was made first, by its own model
+            made = made.with_helper("voice", said.model, said.title)
         store.add_clip(
             ctx.tenant_id, ctx.user_id, title=title, model_id=model.id, picture_key=picture["key"],
             video_key=video_key, voice=voice_ref, script=script, seconds=round(result.seconds, 2),
             fps=result.fps, width=result.width, height=result.height,
             load_s=round(result.load_s, 2), elapsed_s=round(result.elapsed_s, 2), clip_id=clip_id,
+            made_with=made,
         )  # fmt: skip
         store.delete_picture(
             ctx.tenant_id, ctx.user_id, picture["id"]
         )  # it belongs to the clip now
-        await caps.index_creation("lipsync", clip_id, f"{title}. {script}")
+        await caps.index_creation("lipsync", clip_id, index_words(f"{title}. {script}", made))
         await caps.record_usage(
             CLIP_CREATED, 1, "clips", clip_id=clip_id, model=model.id,
             seconds=round(result.seconds, 2),
@@ -434,7 +446,8 @@ def build_tools(
         return {
             "clip_id": clip_id, "title": title, "video_url": await caps.storage.url(video_key),
             "seconds": round(result.seconds, 2), "elapsed_s": round(result.elapsed_s, 2),
-            "load_s": round(result.load_s, 2), "status": "done",
+            "load_s": round(result.load_s, 2),
+            "made_with": made_out(made, ctx.role == "admin"), "status": "done",
         }  # fmt: skip
 
     kit = Kit(

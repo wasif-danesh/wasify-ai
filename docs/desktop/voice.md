@@ -229,3 +229,15 @@ or a cloned one.
 
 Not built: chapter markers inside the whole-book file, MP3 or M4A in one go (save each track in Your music), reading
 from the notebooks' sources, several voices in one book, and pronunciation notes.
+
+
+## What made it (ADR-0111, MW2)
+
+Each speech, transcript, song (and sound, edit, part, dub, chapter) and talking video keeps `made_with` (voice store
+version 7: a `made_with` column on `speeches`, `transcripts`, `tracks` and `clips`, on SQLite and in the `voice` schema on
+Postgres). A run on this computer names its model and the time it took (`made_of` in `wasifyai_voice/made.py`); a cloud
+run on the person's key names the catalogue's model, the provider and the list price (`KeyedSpeechEngine._made`). A dub or
+an audiobook adds up the price of every line or piece (`Tally`); a dub names the text model that translated it ("words
+by"), a talking video made from words the speech model ("voice by"). The routes send the price on the desktop and, on
+the web, to admins only (`priced` in `routes.py`); the Library details show Model, Ran on and Took. Search finds an item
+by its model's name. Older items whose model is one of this computer's get a record once at start (MW4).

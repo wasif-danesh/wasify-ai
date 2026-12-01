@@ -46,6 +46,7 @@ describe("video flow", () => {
             seconds: 2,
             prompt: "a fox",
             mode: "text",
+            made_with: { where: "cloud", model: "kling-3.0", provider: "runware", cost: 0.42 },
           },
         }),
       ],
@@ -61,6 +62,7 @@ describe("video flow", () => {
       seconds: 2,
       prompt: "a fox",
       mode: "text",
+      madeWith: { where: "cloud", model: "kling-3.0", provider: "runware", cost: 0.42 },
     });
     expect(isVideoResting(s)).toBe(true);
     expect(s.lastSeq).toBeGreaterThan(0);

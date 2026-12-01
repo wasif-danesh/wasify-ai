@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from wasifyai_platform_sdk import Identity, RouteDeps
 from wasifyai_platform_sdk.filenames import shown_name
+from wasifyai_platform_sdk.made_with import shown_to
 
 from wasifyai_meetings import asking, audio, people, reports
 from wasifyai_meetings.runtime import (
@@ -118,8 +119,13 @@ def build_routes(deps: RouteDeps) -> APIRouter:
         status = 409 if e.code in ("busy", "not_ready", "runtime_missing", "model_missing") else 422
         return HTTPException(status, {"code": e.code, "message": e.message})
 
-    def brief(row: dict[str, Any]) -> dict[str, Any]:
+    def brief(row: dict[str, Any], identity: Identity | None = None) -> dict[str, Any]:
         out = {k: v for k, v in row.items() if k not in ("tenant_id", "user_id")}
+        # the price of a cloud run (ADR-0111): the desktop's person pays it; on the web, admins
+        sees = identity is not None and (
+            identity.role == "admin" or deps.state.desktop_dir is not None
+        )
+        out["made_with"] = shown_to(row.get("made_with"), sees)
         out["live"] = manager_for(deps).making(row["id"])
         return out
 
@@ -179,7 +185,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
         except Refused as e:
             incoming.unlink(missing_ok=True)
             raise refuse(e) from None
-        return brief(row)
+        return brief(row, identity)
 
     @router.post("/meetings/recorded", status_code=201)
     async def make_from_recording(
@@ -201,7 +207,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
             )  # fmt: skip
         except Refused as e:  # the recording stays, to be made into a meeting later
             raise refuse(e) from None
-        return brief(row)
+        return brief(row, identity)
 
     @router.delete("/recordings/{name}", status_code=204)
     async def discard_recording(name: str, identity: Identity = Depends(deps.identity)) -> Response:
@@ -227,8 +233,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
         rows = await asyncio.to_thread(
             store.list_meetings, identity.tenant_id, identity.user_id, wanted, limit
         )
-        jobs = manager_for(deps)
-        return {"items": [r | {"live": jobs.making(r["id"])} for r in rows]}
+        return {"items": [brief(r, identity) for r in rows]}
 
     def full(identity: Identity, row: dict[str, Any]) -> dict[str, Any]:
         """A meeting with who its speakers may be (MT3) and its reports (MT4)."""
@@ -238,7 +243,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
         row["reports"] = [reports.report_out(r) for r in store.reports_of(t, u, row["id"])]
         row["notebooks"] = store.in_notebooks(t, u, row["id"])  # MT5
         row["questions"] = [asking.question_out(q) for q in store.questions_of(t, u, row["id"])]
-        return brief(row)
+        return brief(row, identity)
 
     async def full_async(identity: Identity, row: dict[str, Any]) -> dict[str, Any]:
         return await asyncio.to_thread(full, identity, row)
@@ -315,7 +320,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
             raise HTTPException(404, "meeting not found") from None
         if row["status"] == "done":
             await add_to_search(deps.state, identity, row)
-        return brief(row)
+        return brief(row, identity)
 
     @router.patch("/meetings/{item}/speakers/{key}")
     async def name_speaker(
@@ -562,7 +567,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
         guard()
         get_or_404(identity, item)
         await manager_for(deps).cancel(item)
-        return brief(get_or_404(identity, item))
+        return brief(get_or_404(identity, item), identity)
 
     @router.delete("/meetings/{item}", status_code=204)
     async def remove_meeting(item: str, identity: Identity = Depends(deps.identity)) -> Response:

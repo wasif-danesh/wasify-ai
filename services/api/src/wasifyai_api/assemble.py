@@ -487,6 +487,8 @@ async def _shared(
         for pid, make in reg.index_sources().items()
         if pid in enabled(list(reg.products()))
     }
+    if not injected and s.products_dir is not None:  # older items' records, once (ADR-0111)
+        r.background.append(asyncio.create_task(_fill_older(db, s.products_dir, s)))
     if not injected and index_sources:
         r.background.append(
             asyncio.create_task(
@@ -508,6 +510,20 @@ async def _shared(
         s.service_styles = ServiceStyles(settings_store, store.backing)
     s.heartbeat_s = given.heartbeat_s
     return r
+
+
+async def _fill_older(db: Any, products_dir: Path, state: Any) -> None:
+    """What made the items kept before there was a record (ADR-0111, MW4), once, after the start
+    (the stores open first); search then finds their model's name as it goes round."""
+    from wasifyai_api.made_with_backfill import fill_older
+
+    await asyncio.sleep(5)
+    try:
+        filled = await fill_older(db, products_dir, state)
+        if any(filled.values()):
+            log.info("older items given a record: %s", filled)
+    except Exception:
+        log.warning("older items could not be given a record", exc_info=True)
 
 
 def _creation_index(

@@ -21,7 +21,7 @@ import io
 import math
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -43,6 +43,7 @@ from wasifyai_platform_sdk import (
 )
 from wasifyai_platform_sdk.cloud_queues import fetch_file, queue_for
 from wasifyai_platform_sdk.fal import FalError, FalQueue, data_uri
+from wasifyai_platform_sdk.made_with import cloud
 from wasifyai_platform_sdk.offers import Priced, cost_event, no_offer, order, run_cheapest
 from wasifyai_platform_sdk.usage import UsageRecorder, record_safely
 from wasifyai_platform_sdk.voice_models import VoiceModel
@@ -456,10 +457,10 @@ class KeyedSpeechEngine:
 
         (data, ext), used = await self._cheapest(route, "voice", {"characters": len(text)}, attempt)
         wav = await self._wav(data, ext, used)
-        return SpeechResult(
+        return self._made(SpeechResult(
             wav, _wav_rate(wav) or model.sample_rate, _wav_seconds(wav), used.offer.endpoint,
             chosen, 0.0, time.monotonic() - t0,
-        )  # fmt: skip
+        ), "voice", route, used)  # fmt: skip
 
     # ---- the voice tools on a cloud model (ADR-0100, CP7) --------------------------------------
 
@@ -475,6 +476,19 @@ class KeyedSpeechEngine:
             if hold is not None:
                 hold.update(result)
             return data, ".wav" if "wav" in ctype else ".mp3"
+
+    @staticmethod
+    def _made[R](result: R, product: str, route: KeyRoute, used: Priced[KeyChoice]) -> R:
+        """The result with what made it (ADR-0111): the catalogue's model and name, the provider
+        that ran it and the list price it was chosen by."""
+        from wasifyai_api.own_keys_catalogue import media_model
+
+        m = media_model(product, route.model)
+        record = cloud(
+            used, m.model if m else route.model, m.title if m else route.model,
+            getattr(result, "elapsed_s", None),
+        )  # fmt: skip
+        return replace(result, made_with=record)  # type: ignore[type-var]
 
     async def _cheapest[T](
         self, route: KeyRoute, product: str, job: dict[str, Any],
@@ -596,10 +610,10 @@ class KeyedSpeechEngine:
             job = {"characters": len(text), "task": "clone"}
             (data, ext), used = await self._cheapest(route, "voiceclone", job, attempt, ("clone",))
         wav = await self._wav(data, ext, used)
-        return SpeechResult(
+        return self._made(SpeechResult(
             wav, _wav_rate(wav) or model.sample_rate, _wav_seconds(wav), used.offer.endpoint,
             None, 0.0, time.monotonic() - t0,
-        )  # fmt: skip
+        ), "voiceclone", route, used)  # fmt: skip
 
     async def design(
         self, model: VoiceModel, text: str, description: str, options: dict[str, Any]
@@ -624,10 +638,10 @@ class KeyedSpeechEngine:
             job = {"characters": len(text), "task": "design"}
             (data, ext), used = await self._cheapest(route, "voiceclone", job, attempt, ("design",))
         wav = await self._wav(data, ext, used)
-        return SpeechResult(
+        return self._made(SpeechResult(
             wav, _wav_rate(wav) or model.sample_rate, _wav_seconds(wav), used.offer.endpoint,
             None, 0.0, time.monotonic() - t0,
-        )  # fmt: skip
+        ), "voiceclone", route, used)  # fmt: skip
 
     async def transcribe(
         self, model: VoiceModel, wav: bytes, options: dict[str, Any], *, beside: bool = False
@@ -654,13 +668,18 @@ class KeyedSpeechEngine:
             route, "transcribe", {"seconds": max(_wav_seconds(wav), 1.0)}, attempt
         )
         text, segments, seconds = transcript_of(result)
-        return TranscriptResult(
-            text,
-            segments,
-            seconds or _wav_seconds(wav),
-            used.offer.endpoint,
-            time.monotonic() - t0,
-            words=words_of(result) if diarize else (),
+        return self._made(
+            TranscriptResult(
+                text,
+                segments,
+                seconds or _wav_seconds(wav),
+                used.offer.endpoint,
+                time.monotonic() - t0,
+                words=words_of(result) if diarize else (),
+            ),
+            "transcribe",
+            route,
+            used,
         )
 
     async def convert(
@@ -687,10 +706,10 @@ class KeyedSpeechEngine:
             route, "voicechange", {"seconds": req.source_seconds}, attempt
         )
         wav = await self._wav(data, ext, used)
-        return SpeechResult(
+        return self._made(SpeechResult(
             wav, _wav_rate(wav) or model.sample_rate, _wav_seconds(wav), used.offer.endpoint,
             None, 0.0, time.monotonic() - t0,
-        )  # fmt: skip
+        ), "voicechange", route, used)  # fmt: skip
 
     async def _route(self, product: str) -> KeyRoute:
         route = await self._keys.route(product)
@@ -718,12 +737,12 @@ class KeyedSpeechEngine:
 
         (data, ctype, result), used = await self._cheapest(route, product, music_job(req), attempt)
         wav = await self._wav(data, ".wav" if "wav" in ctype else ".mp3", used)
-        return MusicResult(
+        return self._made(MusicResult(
             wav, _wav_rate(wav) or model.sample_rate, _wav_seconds(wav),
             used.offer.endpoint_for(verb),
             result.get("seed") if isinstance(result.get("seed"), int) else None, 0.0,
             time.monotonic() - t0,
-        )  # fmt: skip
+        ), product, route, used)  # fmt: skip
 
     async def music_edit(
         self, model: VoiceModel, req: MusicEditRequest, source: Path
@@ -743,10 +762,10 @@ class KeyedSpeechEngine:
 
         (data, ext), used = await self._cheapest(route, "musicedit", edit_job(req), attempt)
         wav = await self._wav(data, ext, used)
-        return MusicResult(
+        return self._made(MusicResult(
             wav, _wav_rate(wav) or model.sample_rate, _wav_seconds(wav), used.offer.endpoint,
             None, 0.0, time.monotonic() - t0,
-        )  # fmt: skip
+        ), "musicedit", route, used)  # fmt: skip
 
     async def separate(
         self, model: VoiceModel, req: SeparateRequest, source: Path
@@ -793,7 +812,8 @@ class KeyedSpeechEngine:
             raise VoiceEngineError(
                 "engine_failed", f"{used.choice.provider.title} sent no parts back."
             )
-        return SeparateResult(tuple(stems), used.offer.endpoint, 0.0, time.monotonic() - t0)
+        made = SeparateResult(tuple(stems), used.offer.endpoint, 0.0, time.monotonic() - t0)
+        return self._made(made, "split", route, used)
 
     async def lipsync(
         self, model: VoiceModel, req: LipSyncRequest, picture: Path, voice: Path
@@ -840,10 +860,10 @@ class KeyedSpeechEngine:
         width, height = _video_size(mp4)
         if not (width and height):
             raise VoiceEngineError("engine_failed", f"{name} sent a video this app cannot read.")
-        return LipSyncResult(
+        return self._made(LipSyncResult(
             mp4, req.voice_seconds, LIPSYNC_FPS, width, height, used.offer.endpoint, 0.0,
             time.monotonic() - t0,
-        )  # fmt: skip
+        ), "lipsync", route, used)  # fmt: skip
 
 
 RUNWARE_3D = "3dInference"  # Runware's task for a model from pictures (CP13: its name)
@@ -1027,8 +1047,17 @@ class KeyedModel3d:
                 got, _, _ = await queue.make(c.offer.endpoint, body, field, GLB, told)
                 return got
 
+        priced: list[Priced[KeyChoice]] = []
+
         async def run() -> bytes:
-            got, _ = await on_cheapest(route, "model3d", {}, attempt, self._usage)
+            got, used = await on_cheapest(route, "model3d", {}, attempt, self._usage)
+            priced.append(used)
             return got
 
-        return await self._done(run(), out_glb, t0, route.provider.title)
+        res = await self._done(run(), out_glb, t0, route.provider.title)
+        if res.ok and priced:  # what made it, for the Library (ADR-0111)
+            from wasifyai_api.own_keys_catalogue import media_model
+
+            m = media_model("model3d", model_id)
+            res.made_with = cloud(priced[0], model_id, m.title if m else model_id, res.seconds)
+        return res
