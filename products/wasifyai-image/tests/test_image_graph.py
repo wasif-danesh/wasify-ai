@@ -521,7 +521,7 @@ async def test_the_text_model_that_wrote_the_caption_is_in_the_record(tmp_path, 
     async def named(_binding):
         return ("claude-sonnet-5-5", "Claude Sonnet 5.5")
 
-    provider.named = named
+    provider.named = named  # pyright: ignore[reportAttributeAccessIssue]
     s = await Story(rig).start({"mode": "text", "prompt": "a fox", "size": "wide"})
     await s.finish_job(made_with=local(30.0))
     made = s.images.images[0].made_with

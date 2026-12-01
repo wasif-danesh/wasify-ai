@@ -78,7 +78,8 @@ async def test_older_pictures_and_clips_get_what_is_known_and_nothing_else(tmp_p
         "where": "local",
     }
     assert images["unknown"] is None and images["kept"] == {"x": 1}
-    assert (await made(db, "videos"))["clip"]["title"] == "Kling 3.0"
+    clip = (await made(db, "videos"))["clip"]
+    assert clip is not None and clip["title"] == "Kling 3.0"
     again = await fill_older(db, PRODUCTS, state)
     assert again["images"] == 0 and again["videos"] == 0
     await db.dispose()
