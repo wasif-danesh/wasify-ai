@@ -748,7 +748,7 @@ describe("Creative Studio", () => {
       story: 'Too short. Mira found the key. "It fits," said Mira.',
       cast: [{ name: "Mira", voice: "v-m" }],
     });
-  });
+  }, 20_000); // about 90 keystrokes typed one by one: slow on a busy CI runner
 
   it("makes a Sing shot sing, and shows its sung clip with the still it came from", async () => {
     const sung = { ...take("c", "clip-1", { kind: "lipsync", mode: "sing" }) };
