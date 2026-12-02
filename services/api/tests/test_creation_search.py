@@ -199,6 +199,7 @@ class Source:
     def __init__(self, product: str, kind: str, items: list[IndexItem]):
         self.product_id, self.kind = product, kind
         self.items = sorted(items, key=lambda i: i.item_id)
+        self.same_words: bool | frozenset[str] = False
 
     async def page(self, after, limit):
         return [i for i in self.items if after is None or i.item_id > after][:limit]
