@@ -256,7 +256,7 @@ def _token(sub, email, verified):
         "iss": "wasifyai-web",
         "aud": "wasifyai-api",
         "iat": now,
-        "exp": now + 300,
+        "exp": now + 3600,  # made at import; the whole suite must run before it ends
         "sub": sub,
         "email": email,
         "email_verified": verified,
