@@ -3,7 +3,7 @@
 Question from ADR-0090: before 24 days are spent, do the beat tools, the plan writer, the stills, the clips, sung lip sync and the cut
 hold up? Run on this Mac (M5 Pro, 64 GB) through a real desktop engine on a throwaway data folder, with the real models. No product code
 changed. Pictures: `docs/spikes/creative-cs0/`. Videos: `docs/listening/samples/creative-cs0-*.mp4`. Scripts and plans (not in the repo):
-`~/Projects/wasifyai-spikes/cs0/`.
+`~/Projects/wasify-ai-spikes/cs0/`.
 
 ## Result: go (owner, 2026-10-31, after watching: "It works as a fast, honest draft")
 

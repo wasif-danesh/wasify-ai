@@ -3,7 +3,7 @@
 Question: can a finished clip be continued, so that "Extend video" can be built (the menu item is "Soon" because the video product has no
 workflow for it)? Built by hand in ComfyUI on this Mac (M5 Pro, 64 GB; ComfyUI 0.40.0, the version the app pins; the shared LTX-Video
 0.9.5 files); no product code. Pictures: `docs/spikes/video-extend-vx0/`; joined clips: `docs/listening/samples/video-extend-fox-*.mp4`.
-Scripts (not in the repo): `~/Projects/wasifyai-spikes/vx0/` (`ext.py` builds the graphs, `join.py` joins and measures the seam).
+Scripts (not in the repo): `~/Projects/wasify-ai-spikes/vx0/` (`ext.py` builds the graphs, `join.py` joins and measures the seam).
 
 ## What was tried
 

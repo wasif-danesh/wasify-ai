@@ -5,7 +5,7 @@ through Playwright 1.64.1**. The Tauri window on macOS is a WKWebView (Safari's 
 Plan: `docs/chat-ui-migration-plan.md`, stage CU0. Decision tested: ADR-0082 (chat on assistant-ui and streamdown).
 Nothing in the repo was changed except this file. Where a finding contradicts or adds to an ADR it is listed under "What this changes".
 
-Scratch folder (outside the repo, kept): `~/Projects/wasifyai-spikes/cu0/`. It holds the fake engine (`engine/server.mjs`,
+Scratch folder (outside the repo, kept): `~/Projects/wasify-ai-spikes/cu0/`. It holds the fake engine (`engine/server.mjs`,
 speaks our SSE contract, `Last-Event-ID` replay, a message tree, stored parts, interrupt and resume, a loopback "tracker" that
 records every request a page makes), prototype A (`shared/runtime-a.ts`, `tree-chat.ts`, `convert.ts`), prototype B
 (`shared/runtime-b.ts`), the Vite and Next apps, `v012/` (the same prototype on 0.12.28), and every test script in `tests/`.

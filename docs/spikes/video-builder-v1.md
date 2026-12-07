@@ -1,7 +1,7 @@
 # Video Builder V1a and V1b: the component and the sandboxed render (ADR-0077)
 
 Date: 2026-10-20, the owner's MacBook Pro (Apple M5 Pro, 64 GB). Built and measured in one session; the plan is
-`docs/motion-graphics-build-plan.md`. Scratch work (outside the repo): `~/Projects/wasifyai-spikes/v1b/`, 574 MB
+`docs/motion-graphics-build-plan.md`. Scratch work (outside the repo): `~/Projects/wasify-ai-spikes/v1b/`, 574 MB
 (the installed component for the real tests, the first launcher experiments, renders). It can be deleted;
 nothing in the repo depends on it. The owner approved the dependency list on 2026-10-20.
 

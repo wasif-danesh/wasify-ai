@@ -4,7 +4,7 @@ ADR-0069 stage M1, after the conformance tests. Claude Code 2.1.302, Codex 0.163
 installs as spike S1) drove the built MCP server through `wasify-mcp` (the Rust launcher, debug build) against a
 desktop engine on a temporary data folder with the stub image engine. The model behind each client was S1's scripted
 fake (no credentials), told which tools to call; a small "approver" played the person in the window, answering the
-card after 3 s (the tour) or 30 s (the late approval). The harness is `~/Projects/wasifyai-spikes/m1` (outside the
+card after 3 s (the tour) or 30 s (the late approval). The harness is `~/Projects/wasify-ai-spikes/m1` (outside the
 repository; S1's fake model with wider id matching, the three run scripts, the logs).
 
 ## What each client did

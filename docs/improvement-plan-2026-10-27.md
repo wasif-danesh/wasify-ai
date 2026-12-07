@@ -241,7 +241,7 @@ that is accepted (approvals are in the window anyway).
 ### 5.3 The launcher (`apps/desktop/src-tauri/src/bin/wasify_mcp.rs`)
 
 About 300 lines of Rust, built with the shell and placed beside it in the bundle; the Python prototype in
-`~/Projects/wasifyai-spikes/s1/launcher.py` is the reference. It is **not a byte pipe**; what it must do, each found by
+`~/Projects/wasify-ai-spikes/s1/launcher.py` is the reference. It is **not a byte pipe**; what it must do, each found by
 running the three clients:
 
 1. Open `engine.json` with `O_NOFOLLOW`, check on the **open descriptor**: regular file, owned by this user, mode 0600, the

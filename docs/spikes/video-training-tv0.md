@@ -1,7 +1,7 @@
 # TV0: can the app's video model be taught on this Mac? (measured 2026-10-26)
 
 Date: 2026-10-26. Machine: MacBook Pro M5 Pro, 64 GB, macOS (Darwin 27.0.0). Plan: ADR-0073, "Amendment: video training", decision 7
-(the spike TV0). Scratch folder (outside the repo): `~/Projects/wasifyai-spikes/tv0/` (scripts, logs, clips, LoRAs, pictures). The scripts and the main pictures are kept here in `docs/spikes/video-training-tv0/`.
+(the spike TV0). Scratch folder (outside the repo): `~/Projects/wasify-ai-spikes/tv0/` (scripts, logs, clips, LoRAs, pictures). The scripts and the main pictures are kept here in `docs/spikes/video-training-tv0/`.
 
 **Read this first.** The question was whether the video model the app already uses, **LTX-Video 2B 0.9.5**, can be taught a look or a motion on
 this computer: with what, how fast, in how much memory, whether it learns, and whether the result works in the app's own video engine.
