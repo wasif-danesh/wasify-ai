@@ -21,6 +21,7 @@ import { images } from "../images";
 import { runningJobs } from "../jobs";
 import { ROUTES } from "../menu";
 import { type Route, newNotebook, openChat, openNotebook } from "../router";
+import { videos } from "../videos";
 
 /** Where each quick start goes in this window. */
 const START: Record<Exclude<QuickStartId, "notebook">, Route> = {
@@ -58,12 +59,15 @@ export function HomePage({
   conversationId,
   onAdopt,
   onOpenEntry,
+  onOpenInLibrary,
 }: {
   go: (r: Route) => void;
   conversationId: string | null;
   onAdopt: (id: string) => void;
   /** open a recent creation in the Library */
   onOpenEntry?: (entry: CreationEntry) => void;
+  /** open one creation in the Library, by its Library kind (`song` for a track) */
+  onOpenInLibrary?: (kind: string, id: string) => void;
 }) {
   // the main chat may also answer on the person's own plan (ADR-0110): its button has a Your plan tab
   const choices = useChoicesFor("chat", ASSISTANT_TASK);
@@ -111,6 +115,7 @@ export function HomePage({
       external={externalApi}
       images={images}
       tracks={(id) => voiceApi.track(id)}
+      videos={(id) => videos.get(id)}
       voice={voiceApi}
       getSpeechModel={(id, onProgress) => getSpeechModel(modelsApi, id, onProgress)}
       conversationId={conversationId}
@@ -135,9 +140,10 @@ export function HomePage({
       onOpenEntry={onOpenEntry}
       onOpenLibrary={() => go("creations")}
       onOpenCreation={(kind, id) => {
-        if (kind === "image") go("library");
-        else if (kind === "notebook") openNotebook(id);
-        else if (kind === "track") go("tracks");
+        // a notebook opens itself; anything else opens in the Library, on that item
+        if (kind === "notebook") openNotebook(id);
+        else if (onOpenInLibrary) onOpenInLibrary(kind === "track" ? "song" : kind, id);
+        else go("creations");
       }}
     />
   );

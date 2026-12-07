@@ -80,7 +80,10 @@ def test_a_proposals_result_names_its_action_for_the_window_and_speaks_to_the_mo
         status="ok", action_id="image.generate", text="Made.", output={"image_id": "i"}
     )
     out = outcome_of(PROPOSE, ok)
-    assert out.status == "ok" and out.text == "Made. The person can see it in the chat."
+    # the model is told the id of what was made, so "now make it move" can use it (CE3)
+    assert out.status == "ok" and out.text == (
+        "Made. (image_id i; use it to work on the result.) The person can see it in the chat."
+    )
     assert out.output == {"action_id": "image.generate", "message": "Made.", "image_id": "i"}
     assert outcome_of("search_creations", ok).text == "Made."
     refused = ActionResult(status="refused", action_id="speech.speak", text="No.", code="c")
@@ -183,6 +186,18 @@ async def test_a_proposal_leaves_an_audit_entry_and_a_usage_event(tmp_path, ctx)
     ]
 
 
+async def test_an_actions_id_opens_the_screen_it_is_done_on(tmp_path, ctx):
+    rig = Rig(
+        tmp_path,
+        [{"tool_calls": [{"name": "open_screen", "arguments": {"screen_id": "speech.speak"}}]},
+         {"text": "There."}],
+        FakeHost(),
+    )  # fmt: skip
+    _, events = await rig.turn("open text to speech")
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["status"] == "ok" and result["output"]["screen"] == "voice.speak"
+
+
 async def test_how_to_and_open_screen_read_the_apps_own_files(tmp_path, ctx):
     rig = Rig(
         tmp_path,
@@ -229,6 +244,33 @@ async def test_an_unknown_action_or_a_bad_field_is_told_in_words_so_the_model_ca
     assert results[1]["status"] == "refused"
     words = rig.model.chats[1]["messages"][-1]["content"]
     assert "'prompt' is required" in words and "'size'" in words
+
+
+async def test_an_action_called_straight_by_its_id_is_taken_as_its_proposal(tmp_path, ctx):
+    """A model often calls `image.generate(prompt)` as if it were a tool; the chat takes it as the
+    proposal it meant, so the card still asks. A name that is neither stays an error."""
+    rig = Rig(
+        tmp_path,
+        [{"tool_calls": [
+            {"name": "image.generate", "arguments": {"prompt": "a fox"}}]},
+         {"text": "Done."}],
+        FakeHost(),
+    )  # fmt: skip
+    await rig.turn_with({"text": "draw a fox", "approvals": True})
+    ask = await rig.paused()
+    assert ask and ask["action_id"] == "image.generate"
+    assert next(f for f in ask["fields"] if f["name"] == "prompt")["value"] == "a fox"
+
+
+def test_only_a_name_shaped_like_an_action_id_becomes_a_proposal():
+    from wasifyai_assistant.tools import as_tool_call
+
+    assert as_tool_call("library.list", {"kind": "image"}) == (
+        PROPOSE, {"action_id": "library.list", "params": {"kind": "image"}}
+    )  # fmt: skip
+    assert as_tool_call("how_to", {"question": "q"}) == ("how_to", {"question": "q"})
+    assert as_tool_call("make_picture", {}) == ("make_picture", {})
+    assert as_tool_call("rm -rf .x", {}) == ("rm -rf .x", {})
 
 
 async def test_the_card_is_the_default_and_the_person_can_edit_it_before_running(tmp_path, ctx):
@@ -576,3 +618,31 @@ async def test_docked_a_refused_change_tells_the_model_nothing_changed(tmp_path,
     said = rig.model.chats[1]["messages"][-1]["content"]
     assert said.startswith("Nothing was changed:") and "Do not say it is done" in said
     assert told["changes"] == []
+
+
+def test_the_model_is_told_the_ids_of_what_an_action_made_unless_its_sentence_says_them():
+    from wasifyai_assistant.tools import ids_said
+
+    made = {"video_id": "v1", "product_id": "wasifyai-video", "job_id": "j", "seconds": 5}
+    assert ids_said(made) == " (video_id v1; use it to work on the result.)"
+    assert (
+        ids_said({"kind": "image", "id": "p1"}) == " (image id p1; use it to work on the result.)"
+    )
+    assert ids_said({"seconds": 5}) == ""
+    kept = ActionResult(
+        status="ok", action_id="library.keep_attachment",
+        text='In the library as "Beach" (image id p1).', output={"kind": "image", "id": "p1"},
+    )  # fmt: skip
+    assert outcome_of(PROPOSE, kept).text == kept.text  # said once, not twice
+
+
+def test_a_guide_says_its_action_can_be_proposed_now():
+    """CE7: a small model that looked a guide up tended to explain the screen's steps instead of
+    doing what it was asked; the guide now says how to do it from the chat."""
+    from wasifyai_assistant.tools import do_now
+
+    line = do_now("image.edit", ("image_id", "prompt"), None)
+    assert line.startswith("From the chat: propose_action image.edit(image_id, prompt).")
+    assert "propose it now" in line
+    assert do_now("image.edit", ("image_id",), {"image.generate"}) == ""  # not served here
+    assert do_now("job.cancel", (), None) == ""  # jobs have tools of their own

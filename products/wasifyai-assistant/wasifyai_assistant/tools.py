@@ -7,6 +7,7 @@ they said it may run), `open_screen` offers a button, and the searches and the w
 they were. Only the tools listed here exist: adding one is a code change that is reviewed."""
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
@@ -22,7 +23,7 @@ from wasifyai_platform_sdk.actions import (
 from wasifyai_platform_sdk.actions.model import ID_PATTERN
 
 from wasifyai_assistant import help as guides
-from wasifyai_assistant.features import where_of, where_of_screen
+from wasifyai_assistant.features import NOT_PROPOSED, where_of, where_of_screen
 
 ORIGIN = "assistant"
 # the person said the assistant may make things in this chat without a card (ADR-0071 decision 5)
@@ -295,6 +296,19 @@ def parse_arguments(raw: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+ACTION_ID = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+
+
+def as_tool_call(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """A model often calls an action of its list straight by its id (`library.list(kind)`) instead
+    of through `propose_action`: such a call is taken as the proposal it meant, so the action's own
+    checks, card and asking still apply. A name that is no tool and no action id is left as it is
+    (and answered "There is no tool called …")."""
+    if name in TOOL_NAMES or not ACTION_ID.fullmatch(name):
+        return name, arguments
+    return PROPOSE, {"action_id": name, "params": arguments}
+
+
 def _text(arguments: dict[str, Any], key: str, limit: int) -> str:
     return str(arguments.get(key) or "").strip()[:limit]
 
@@ -357,13 +371,39 @@ def outcome_of(name: str, result: ActionResult) -> ToolOutcome:
     return ToolOutcome("error", {}, result.text)  # error, needs_setup, needs_approval
 
 
+# output ids that are not of something to work on next
+_NOT_ITEMS = {"product_id", "job_id", "run_id", "approval_id", "action_id"}
+
+
+def ids_said(output: dict[str, Any]) -> str:
+    """The ids an action's output names, in words the model can use for a follow-up ("now make it
+    move"): " (image_id 7a1e…)". Every `make` action names what it made by an `…_id` field; the
+    library's own `{kind, id}` is said as `{kind} id`. Empty when there is none
+    (docs/chat-does-everything-plan.md, CE3)."""
+    said = [
+        f"{k} {v}"
+        for k, v in output.items()
+        if k.endswith("_id") and k not in _NOT_ITEMS and isinstance(v, str) and v
+    ]
+    kind, ident = output.get("kind"), output.get("id")
+    if not said and isinstance(kind, str) and isinstance(ident, str) and kind and ident:
+        said.append(f"{kind} id {ident}")
+    if not said:
+        return ""
+    return f" ({', '.join(said)}; use it to work on the result.)"
+
+
 def _proposal_outcome(result: ActionResult) -> ToolOutcome:
     """What a proposed action came to. The window keys its card on `action_id`; the model gets
     the action's own sentence, and the step that is missing when there is one."""
     base: dict[str, Any] = {"action_id": result.action_id, "message": result.text}
     if result.status == "ok":
         return ToolOutcome(
-            "ok", {**base, **result.output}, result.text + SEEN_IN_CHAT.get(result.action_id, "")
+            "ok",
+            {**base, **result.output},
+            result.text
+            + (ids_said(result.output) if not _names_its_ids(result) else "")
+            + SEEN_IN_CHAT.get(result.action_id, ""),
         )
     if result.status == "needs_setup":
         setup = result.setup
@@ -372,6 +412,16 @@ def _proposal_outcome(result: ActionResult) -> ToolOutcome:
     if result.status == "refused":
         return ToolOutcome("refused", {**base, **(result.output or {})}, result.text)
     return ToolOutcome("error", base, result.text)
+
+
+def _names_its_ids(result: ActionResult) -> bool:
+    """The action's own sentence already gives every id (library.keep_attachment does)."""
+    ids = [
+        v
+        for k, v in result.output.items()
+        if (k.endswith("_id") and k not in _NOT_ITEMS) or k == "id"
+    ]
+    return bool(ids) and all(isinstance(v, str) and v in result.text for v in ids)
 
 
 TAINTED = (
@@ -476,8 +526,10 @@ async def how_to(
     if not found:
         return ToolOutcome("ok", {"guides": []}, NO_GUIDE)
     rows = guides.as_rows(found)
+    needs = guides.fields_of(row["action"] for row in rows)
     for row in rows:
         row["where"] = where_of(row["action"])
+        row["do_now"] = do_now(row["action"], needs.get(row["action"], ()), served)
         state = await ready(row["action"]) if ready else None
         row["status"] = status_line(state)
         if state is not None:
@@ -485,12 +537,27 @@ async def how_to(
             row["step"] = state.step
             row["setup_screen"] = state.ui
     text = "\n\n".join(
-        (f"Where: {r['where']}\n" if r["where"] else "")
+        (f"{r['do_now']}\n" if r["do_now"] else "")
+        + (f"Where: {r['where']}\n" if r["where"] else "")
         + r["text"]
         + (f"\n{r['status']}" if r["status"] else "")
         for r in rows
     )
     return ToolOutcome("ok", {"guides": rows}, text)
+
+
+def do_now(action_id: str, fields: Collection[str], served: Collection[str] | None) -> str:
+    """The line that puts a guide's action within reach (docs/chat-does-everything-plan.md, CE7):
+    a small model that looked a guide up tended to explain the steps of the screen instead of
+    doing what it was asked. "" for an action the chat does not propose."""
+    if action_id.split(".", 1)[0] in NOT_PROPOSED or (
+        served is not None and action_id not in served
+    ):
+        return ""
+    return (
+        f"From the chat: propose_action {action_id}({', '.join(fields)}). If the person asked "
+        "you to do this, propose it now; give the steps only when they asked how."
+    )
 
 
 def open_screen(screen_id: str, served: Collection[str] | None) -> ToolOutcome:
@@ -533,6 +600,8 @@ def card_fields(action: Action, params: dict[str, Any]) -> list[dict[str, Any]]:
     fields: list[dict[str, Any]] = []
     for name, raw in (schema.get("properties") or {}).items():
         spec = _spec(raw if isinstance(raw, dict) else {})
+        if "$ref" in spec or "allOf" in spec:
+            continue  # a rectangle is not typed in a field; it is kept as proposed
         choices = spec.get("enum")
         kind = (
             "choice"
@@ -613,6 +682,7 @@ def card_of(
     }
     if action is None:
         return {"title": action_id, "summary": summary, "params": shown, "action_id": action_id}
+    box = region_of(params.get("region"))
     badges = [BADGES[f] for f in action.flags if f in BADGES]
     if action.effect == "destroy":
         badges.append("deletes something")
@@ -629,7 +699,21 @@ def card_of(
         "estimate": estimate,
         "pauses_chat": pauses_chat,
         "provenance": provenance,
+        **({"region": box} if box else {}),
     }
+
+
+def region_of(value: Any) -> dict[str, float] | None:
+    """A rectangle on a picture (`image.inpaint`'s region: four shares from 0 to 1), for the
+    card to draw on the picture (CE6), or None when it is not one."""
+    keys = ("left", "top", "width", "height")
+    if not isinstance(value, dict) or set(value) != set(keys):
+        return None
+    try:
+        box = {k: float(value[k]) for k in keys}
+    except (TypeError, ValueError):
+        return None
+    return box if all(0 <= v <= 1 for v in box.values()) else None
 
 
 # ---- running a tool -----------------------------------------------------------------------------
@@ -663,7 +747,12 @@ async def call_tool(
 
         return await how_to(params["question"], served, ready)
     if name == "open_screen":
-        return open_screen(params["screen_id"], served)
+        # an action's id (`image.edit`) names the screen it is done on (`images.edit`)
+        screen_id = params["screen_id"]
+        action = executor.registry.get(screen_id)
+        if action is not None and action.ui and screen_id not in guides.screens(served):
+            screen_id = action.ui
+        return open_screen(screen_id, served)
     if name == EXTERNAL_TOOLS:
         return await external_tools(params["query"], executor)
     if name in (PROPOSE, CALL_EXTERNAL):

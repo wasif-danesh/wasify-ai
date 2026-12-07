@@ -44,6 +44,7 @@ async def test_a_picture_is_fitted_and_sent_as_an_image_part(tmp_path, ctx):
     assert state["status"] == "done"
     content = rig.model.chats[0]["messages"][1]["content"]
     assert content[0]["type"] == "text" and content[1]["type"] == "image_url"
+    assert f'the picture "red.png" (attachment id {pic})' in content[0]["text"]
     url = content[1]["image_url"]["url"]
     assert url.startswith("data:image/jpeg;base64,")
     import base64
@@ -95,18 +96,24 @@ async def test_old_documents_are_left_out_when_the_budget_is_used_and_the_messag
     assert sum(len(t) for t in texts) < TOTAL_DOC_CHARS + 2000
 
 
-async def test_a_picture_for_a_model_that_cannot_see_is_refused_in_words_and_nothing_is_stored(
+async def test_a_picture_for_a_model_that_cannot_see_is_named_by_its_id_and_not_shown(
     tmp_path, ctx
 ):
+    """A model without sight is still given the picture's id, so it can keep it in the library and
+    change it or make it move (docs/chat-does-everything-plan.md, CE1); the picture itself is not
+    sent to it."""
     host = FakeHost()
     host.can_see = lambda: False  # type: ignore[attr-defined]
-    rig = Rig(tmp_path, [{"text": "x"}], host)
+    rig = Rig(tmp_path, [{"text": "I will keep it first."}], host)
     pic = await rig.attach("image", png(100, 100))
-    state, _ = await rig.turn_with({"text": "look", "attachments": [{"id": pic, "name": "p.png"}]})
-    assert state["status"] == "refused" and state["refusal"]["code"] == "no_vision"
-    assert "cannot look at pictures" in state["refusal"]["message"]
-    assert await rig.store.recent("t1", "u1", 5) == []  # no empty conversation was made
-    assert pic in {r.id for r in rig.uploads.rows.values()}  # the upload is untouched
+    state, _ = await rig.turn_with(
+        {"text": "make the sky a sunset", "attachments": [{"id": pic, "name": "beach.png"}]}
+    )
+    assert state["status"] == "done"
+    content = rig.model.chats[0]["messages"][1]["content"]
+    assert isinstance(content, str)  # no image part
+    assert f'the picture "beach.png" (attachment id {pic})' in content
+    assert "You cannot look at it." in content
 
 
 async def test_a_missing_or_foreign_attachment_too_many_and_an_empty_message_are_refused(
@@ -178,3 +185,167 @@ async def test_a_message_with_only_a_file_is_named_after_the_file(tmp_path, ctx)
     rows = await rig.store.messages("t1", "u1", state["conversation_id"])
     assert [p["type"] for p in rows[0].parts] == ["attachment"]  # no empty text part was stored
     assert "Launch is on Friday." in str(rig.model.chats[0]["messages"][1]["content"])
+
+
+async def test_a_proposal_that_names_an_attachment_keeps_it_first_and_asks_with_the_library_id(
+    tmp_path, ctx
+):
+    """The model proposes the change straight away, naming the picture by its file name: the chat
+    keeps the picture in the library first (no card for that), and the card for the change shows
+    the library id (docs/chat-does-everything-plan.md, CE1)."""
+    from pydantic import BaseModel
+    from wasifyai_platform_sdk.actions import (
+        Action,
+        ActionExecutor,
+        ActionRegistry,
+        CallBinding,
+        Outcome,
+        builtin_actions,
+    )
+
+    kept: list[str] = []
+
+    class In(BaseModel):
+        attachment_id: str
+        title: str = ""
+
+    class Out(BaseModel):
+        kind: str
+        id: str
+        title: str
+
+    async def keep(p: In, _ctx) -> Outcome:
+        kept.append(p.attachment_id)
+        return Outcome.ok({"kind": "image", "id": "lib-1", "title": "beach"}, "Kept as lib-1.")
+
+    fake_keep = Action(
+        id="library.keep_attachment", title="Keep", summary="Keep.", description="Keep.",
+        input=In, output=Out, effect="make", product="wasifyai-assistant", bind=CallBinding(keep),
+        surfaces=("assistant",), ui_exempt="test",
+    )  # fmt: skip
+
+    class ChangeIn(BaseModel):
+        image_id: str
+        prompt: str
+
+    async def change(p: ChangeIn, _ctx) -> Outcome:
+        return Outcome.ok({"image_id": "lib-2"}, "Changed.")
+
+    fake_change = Action(
+        id="test.change", title="Change", summary="Change.", description="Change.",
+        input=ChangeIn, output=ChangeIn, effect="make", product="wasifyai-image",
+        bind=CallBinding(change), surfaces=("assistant",), ui_exempt="test",
+    )  # fmt: skip
+    host = FakeHost()
+    edit = {"action_id": "test.change", "params": {"image_id": "beach.png", "prompt": "a sunset"}}
+    rig = Rig(tmp_path, [{"tool_calls": [{"name": "propose_action", "arguments": edit}]}], host)
+    rig.caps.extras["actions"] = ActionExecutor(
+        ActionRegistry([*builtin_actions(), fake_keep, fake_change]), host
+    )
+    pic = await rig.attach("image", png(100, 100))
+    await rig.turn_with(
+        {
+            "text": "make the sky a sunset",
+            "approvals": True,
+            "attachments": [{"id": pic, "name": "beach.png"}],
+        }
+    )
+    ask = await rig.paused()
+    assert kept == [pic]  # kept without a card of its own
+    assert ask and ask["kind"] == "confirm_action" and ask["action_id"] == "test.change"
+    assert "lib-1" in str(ask) and "beach.png" not in str(ask.get("params", ""))
+    assert host.runs == []  # the change waits for the person
+
+
+async def test_an_area_named_in_words_is_found_before_the_card_and_drawn_on_it(tmp_path, ctx):
+    """The model proposes image.inpaint with `area: "the sky"`: the chat asks image.find_area
+    first (no card for that) and the card carries the rectangle, which the card draws on the
+    picture; the rectangle is not a field typed in, and is kept when a field is changed (CE6)."""
+    from pydantic import BaseModel
+    from wasifyai_assistant.tools import card_fields
+    from wasifyai_platform_sdk.actions import (
+        Action,
+        ActionExecutor,
+        ActionRegistry,
+        CallBinding,
+        Outcome,
+        builtin_actions,
+    )
+
+    asked: list[tuple[str, str]] = []
+    sky = {"left": 0.0, "top": 0.0, "width": 1.0, "height": 0.4}
+
+    class FindIn(BaseModel):
+        image_id: str
+        area: str
+
+    class FindOut(BaseModel):
+        image_id: str
+        area: str
+        region: dict
+
+    async def find(p: FindIn, _ctx) -> Outcome:
+        asked.append((p.image_id, p.area))
+        return Outcome.ok({"image_id": p.image_id, "area": p.area, "region": sky}, "Found.")
+
+    class Box(BaseModel):
+        left: float
+        top: float
+        width: float
+        height: float
+
+    class InpaintIn(BaseModel):
+        image_id: str
+        prompt: str
+        area: str = ""
+        region: Box | None = None
+
+    async def inpaint(p: InpaintIn, _ctx) -> Outcome:
+        return Outcome.ok({"image_id": "lib-2"}, "Changed.")
+
+    fake_find = Action(
+        id="image.find_area", title="Find", summary="Find.", description="Find.", input=FindIn,
+        output=FindOut, effect="read", product="wasifyai-image", bind=CallBinding(find),
+        surfaces=("assistant",), ui_exempt="test",
+    )  # fmt: skip
+    fake_inpaint = Action(
+        id="image.inpaint", title="Change part", summary="Change.", description="Change.",
+        input=InpaintIn, output=InpaintIn, effect="make", product="wasifyai-image",
+        bind=CallBinding(inpaint), surfaces=("assistant",), ui_exempt="test",
+    )  # fmt: skip
+    host = FakeHost()
+    call = {
+        "action_id": "image.inpaint",
+        "params": {"image_id": "lib-1", "prompt": "a sunset sky", "area": "the sky"},
+    }
+    rig = Rig(tmp_path, [{"tool_calls": [{"name": "propose_action", "arguments": call}]}], host)
+    rig.caps.extras["actions"] = ActionExecutor(
+        ActionRegistry([*builtin_actions(), fake_find, fake_inpaint]), host
+    )
+    await rig.turn_with({"text": "make the sky a sunset", "approvals": True})
+    ask = await rig.paused()
+    assert asked == [("lib-1", "the sky")]  # found without a card of its own
+    assert ask and ask["action_id"] == "image.inpaint"
+    assert ask["region"] == sky and ask["params"]["image_id"] == "lib-1"
+    assert "region" not in {f["name"] for f in card_fields(fake_inpaint, ask["params"])}
+
+
+async def test_an_area_is_looked_for_only_when_words_name_it():
+    from wasifyai_assistant.locating import area_found
+
+    calls: list[str] = []
+
+    async def find(image_id: str, area: str):
+        calls.append(area)
+        return {"left": 0.1, "top": 0.1, "width": 0.2, "height": 0.2} if area == "sofa" else None
+
+    box = {"left": 0.5, "top": 0.5, "width": 0.1, "height": 0.1}
+    given = {"image_id": "i", "prompt": "p", "area": "sofa", "region": box}
+    assert await area_found("image.inpaint", given, find) is given
+    assert await area_found("image.edit", {"image_id": "i", "area": "sofa"}, find) == {
+        "image_id": "i", "area": "sofa",
+    }  # fmt: skip
+    missing = {"image_id": "i", "prompt": "p", "area": "dragon"}
+    assert await area_found("image.inpaint", missing, find) is missing
+    got = await area_found("image.inpaint", {"image_id": "i", "area": "sofa"}, find)
+    assert got["region"]["left"] == 0.1 and calls == ["dragon", "sofa"]

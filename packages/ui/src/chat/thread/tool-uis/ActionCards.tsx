@@ -22,12 +22,51 @@ const CREATION_KEYS: Record<string, string> = {
   notebook_id: "notebook",
 };
 
-function creationOf(output: Record<string, unknown> | undefined): [string, string] | null {
+/** The creation an action's output names: by its id key (`image_id`), as the library's own `{kind, id}`
+ * (`library.keep_attachment`), or by its `wasify://creation/<kind>/<id>` address. */
+export function creationOf(output: Record<string, unknown> | undefined): [string, string] | null {
   for (const [key, kind] of Object.entries(CREATION_KEYS)) {
     const id = output?.[key];
     if (typeof id === "string" && id) return [kind, id];
   }
-  return null;
+  const kind = output?.kind;
+  const id = output?.id;
+  if (typeof kind === "string" && kind && typeof id === "string" && id) return [kind, id];
+  // every made thing also says its address (lip sync's `clip_id` is a `lipsync`)
+  const at = typeof output?.uri === "string" ? CREATION_URI.exec(output.uri) : null;
+  return at?.[1] && at[2] ? [at[1], at[2]] : null;
+}
+
+const CREATION_URI = /^wasify:\/\/creation\/([a-z0-9_]+)\/([A-Za-z0-9-]+)$/;
+
+/** What a person often asks next about a result, by its kind (docs/chat-does-everything-plan.md, CE3). The chat was
+ * told the result's id, so "that picture" is found. */
+export const FOLLOW_UPS: Record<string, { label: string; ask: string }[]> = {
+  image: [
+    { label: "Make it move", ask: "Make that picture move." },
+    { label: "Make a 3D model", ask: "Turn that picture into a 3D model." },
+  ],
+  video: [{ label: "Make it longer", ask: "Make that clip longer." }],
+  track: [{ label: "Split the voice out", ask: "Split that song into voice and music." }],
+  speech: [{ label: "Write it out", ask: "Write out what that recording says." }],
+  // a set `train.make_set` made that is ready to teach from (CE5)
+  set: [{ label: "Teach it", ask: "Teach it from that set." }],
+};
+
+/** The follow-up buttons under a result. */
+export function FollowUps({ kind }: { kind: string }) {
+  const { onAsk } = useThreadEnv();
+  const asks = FOLLOW_UPS[kind];
+  if (!onAsk || !asks?.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {asks.map((a) => (
+        <Button key={a.label} type="button" size="sm" variant="ghost" onClick={() => onAsk(a.ask)}>
+          {a.label}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 /** What a proposed action came to, for an action without a card of its own (speech, video, a notebook ...). */
@@ -56,6 +95,11 @@ export function ActionResultCard({
   const change = tool.status === "ok" ? undoOfTool?.(tool.id) : null;
   const setup = typeof out.setup === "string" ? out.setup : "";
   const screen = typeof out.screen === "string" ? out.screen : "";
+  const readySet =
+    tool.status === "ok" &&
+    typeof out.set_id === "string" &&
+    typeof out.what === "string" &&
+    !out.missing;
   return (
     <div className="grid max-w-md gap-2 rounded-lg border p-3 text-sm">
       <p className="flex items-start gap-2">
@@ -98,6 +142,8 @@ export function ActionResultCard({
           </Button>
         ) : null}
       </div>
+      {made ? <FollowUps kind={made[0]} /> : null}
+      {readySet ? <FollowUps kind="set" /> : null}
     </div>
   );
 }

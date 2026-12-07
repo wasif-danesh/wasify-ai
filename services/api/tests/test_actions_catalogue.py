@@ -189,7 +189,9 @@ def test_the_first_set_is_there(catalogue):
     # 103 with meetings.make_recorded (stage MT2; the window starts and stops the recording)
     # 106 with meetings.people, rename_person and forget_person (stage MT3)
     # 109 with meetings.write_report, add_template and delete_report (stage MT4)
-    assert 35 <= len(ids) <= 111  # 111 with meetings.add_to_notebook and meetings.ask (MT5)
+    # 111 with meetings.add_to_notebook and meetings.ask (MT5)
+    # 114 with library.keep_attachment (CE1), train.make_set (CE5) and image.find_area (CE6)
+    assert 35 <= len(ids) <= 114
     for expected in (
         "library.search", "library.list", "library.get", "library.export", "library.rename",
         "library.delete", "image.generate", "image.edit", "video.generate", "video.animate",

@@ -36,6 +36,27 @@ async def test_without_notebooks_the_tool_says_so(ctx):
         await host.search_notebooks("anything")
 
 
+async def test_chats_that_match_first_do_not_push_the_creations_out(ctx):
+    """The chats are indexed too; a chat that made the fox matches "red fox" before the fox."""
+    from types import SimpleNamespace
+
+    asked: list[int] = []
+
+    class Index:
+        async def search(self, tenant, user, query, kind, limit):
+            asked.append(limit)
+            chats = [
+                SimpleNamespace(kind="conversation", product_id="a", item_id=f"c{i}")
+                for i in range(8)
+            ]
+            fox = SimpleNamespace(kind="image", product_id="wasifyai-image", item_id="fox")
+            return chats + [fox], False
+
+    host = ApiToolHost(lambda: None, Index)
+    out = await host.search_creations("red fox", 6)
+    assert [r["id"] for r in out] == ["fox"] and asked[0] > 6
+
+
 async def test_a_3d_engine_without_an_installer_is_asked_whether_it_is_ready():
     # the web's 3D engine is a cloud one with no installer: app.status failed (test E, 2026-11-21)
     from types import SimpleNamespace

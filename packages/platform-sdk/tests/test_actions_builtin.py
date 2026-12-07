@@ -95,14 +95,14 @@ async def run(ex, action_id, params, origin="assistant", **kw):
     return await ex.run_action(action_id, params, origin, actor=ME, policy=AUTO, **kw)
 
 
-async def test_search_returns_references_and_the_sentence_the_assistant_always_gave(tmp_path):
+async def test_search_returns_references_and_tells_the_chat_each_id(tmp_path):
     ex, host, *_ = rig(tmp_path)
     host.hits = [
         {"kind": "image", "product_id": "wasifyai-image", "id": "img-9", "text": "a red teapot"}
     ]
     r = await run(ex, "library.search", {"query": "teapot"})
     assert r.ok
-    assert r.text == "Found 1 in the person's library:\n- image: a red teapot"
+    assert r.text == "Found 1 in the person's library:\n- image: a red teapot (image id img-9)"
     assert r.output["results"][0] | {"uri": "x"} == {
         "kind": "image", "product_id": "wasifyai-image", "id": "img-9", "text": "a red teapot",
         "uri": "x",
@@ -120,6 +120,9 @@ async def test_list_get_rename_and_delete_go_through_the_kind(tmp_path):
     listed = await run(ex, "library.list", {"kind": "track"})
     assert [i["id"] for i in listed.output["items"]] == ["s1", "s2"]
     assert listed.output["items"][0]["uri"] == "wasify://creation/track/s1"
+    assert "Rain song (track id s1)" in listed.text  # the chat is told the id, not only the title
+    as_words = await run(ex, "library.list", {"kind": "Music"})  # the word a person uses
+    assert [i["id"] for i in as_words.output["items"]] == ["s1", "s2"]
     got = await run(ex, "library.get", {"kind": "track", "id": "s1"})
     assert got.output["item"]["title"] == "Rain song"
     missing = await run(ex, "library.get", {"kind": "track", "id": "nope"})

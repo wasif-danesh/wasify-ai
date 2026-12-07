@@ -554,3 +554,31 @@ async def test_beats_of_a_song_that_is_not_there_is_an_answer_not_a_crash(tmp_pa
     h.rig.state.music_analysis = FakeAnalysis()
     r = await h.go("music.analyse", {"track_id": "nope"})
     assert not r.ok
+
+
+def test_transcribe_says_what_is_missing_when_no_recording_is_named():
+    from pydantic import ValidationError
+    from wasifyai_voice.actions import TranscribeIn
+
+    with pytest.raises(ValidationError, match="say which recording"):
+        TranscribeIn.model_validate({})
+    with pytest.raises(ValidationError, match="not both"):
+        TranscribeIn.model_validate({"source_id": "t1", "path": "/x.wav"})
+    assert TranscribeIn.model_validate({"source_id": "t1"}).source_id == "t1"
+
+
+def test_a_dub_takes_a_language_by_its_name_or_its_code():
+    from wasifyai_voice.actions import DubScriptIn
+
+    assert DubScriptIn.model_validate({"source_id": "t1", "language": "Spanish"}).language == "es"
+    assert DubScriptIn.model_validate({"source_id": "t1", "language": " french "}).language == "fr"
+    assert DubScriptIn.model_validate({"source_id": "t1", "language": "pt-BR"}).language == "pt-BR"
+
+
+def test_a_designed_voice_with_no_name_is_named_from_its_description():
+    from wasifyai_voice.actions import DesignIn
+
+    assert DesignIn.model_validate(
+        {"description": "calm, older narrator with a deep voice"}
+    ).name == ("Calm older narrator with a")
+    assert DesignIn.model_validate({"name": "Ann", "description": "warm and bright"}).name == "Ann"

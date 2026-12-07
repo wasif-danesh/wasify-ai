@@ -37,6 +37,17 @@ CHARS_PER_SECOND = {
 DEFAULT_CPS = 15.0
 
 
+def language_code(value: str) -> str:
+    """A language as its code: a name ("Spanish", or "Español" as its speakers write it) becomes
+    `es`; anything else is left as it is (the check after says what is wrong with it)."""
+    text = str(value).strip()
+    named = {}
+    for lang in languages.LANGUAGES.values():
+        named[lang.english.lower()] = lang.code
+        named[lang.own.lower()] = lang.code
+    return named.get(text.lower(), text)
+
+
 def supports(model: VoiceModel, language: str) -> bool:
     """Whether a model speaks (or writes down) a language; `multi` means it is not limited."""
     return languages.supports(model.languages, language)

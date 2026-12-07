@@ -151,8 +151,11 @@ data: {"run_id":"…","thread_id":"…","seq":57,"ts":"…","outputs":{"title":"
   - The model is only ever given the branch the turn is on.
 - **Attachments (ADR-0083, CO2).** Run input **`attachments`**: `[{id, name}]`, at most 4, the ids of uploads made just before: a picture through `POST /products/wasifyai-assistant/uploads/images`
   (the hardened upload; answers `upload_id`), a document through `POST /products/wasifyai-assistant/attachments` (body = the file, `x-file-name` = its name, percent-encoded; answers `{id, kind, name, chars,
-  pages, truncated}`; text, Markdown, CSV and HTML, and PDF and Office when the document reader is installed). The user message is stored with `attachment` parts `{kind, id, key, name, bytes}` and the
-  uploads are consumed; a conversation read adds a short-lived `url` to a picture part. A picture for a model that cannot read pictures ends the run with `refused`, code `no_vision`, and stores nothing.
+  pages, truncated}`; text, Markdown, CSV and HTML, and PDF and Office when the document reader is installed), and a recording or a clip
+  through `POST /products/wasifyai-assistant/attachments/media` (the same headers; answers `{id, kind: "audio" | "video", name, seconds}`; a
+  recording 50 MB and 10 minutes at most, kept as a WAV; a clip 200 MB and 2 minutes, kept as a clean MP4 with its sound; since
+  2026-11-12, CE2). The user message is stored with `attachment` parts `{kind, id, key, name, bytes}` and the
+  uploads are consumed; a conversation read adds a short-lived `url` to a picture part. A picture for a model that cannot read pictures is taken all the same (since 2026-11-12): the model is told its attachment id and that it cannot look at it, so it can keep it in the library (`library.keep_attachment`) and change or animate it.
   Attachments are untrusted text (see the next point). `GET .../options` also answers `attach: {available, images, documents, images_note, picture_reader}`; `picture_reader`
   `{state: "available" | "downloading", title, licence, from, bytes, download?}` appears when the chosen file model has no vision projector and the app can fetch one (desktop):
   `GET /desktop/vision` answers `{vision: {state: "ready" | "unavailable" | "available" | "downloading", ...}}` and `POST /desktop/vision/download {bytes}` (the size the person was shown; `409` otherwise)
@@ -170,12 +173,14 @@ data: {"run_id":"…","thread_id":"…","seq":57,"ts":"…","outputs":{"title":"
 - **Cards that wait for the person (ADR-0071).** Run input **`approvals`** (bool): this client shows a card and sends the answer back. Only then does an action that
   needs the person's yes (after the web was read, a picture or a song; a `destroy` action) park the turn. Without it that action is refused in words, as before.
   The turn emits `interrupt` with `kind: "confirm_action"` and `payload {kind, tool_call_id, title, summary, params, action_id, effect, badges, consent, fields,
-  screen}` (`params`: a few short parameters, plain text; `fields`: one row per field of the action's input, drawn from its schema: `{name, label, kind: text |
+  screen, region?}` (`params`: a few short parameters, plain text; `fields`: one row per field of the action's input, drawn from its schema: `{name, label, kind: text |
   long_text | number | bool | choice, required, description?, choices?, min?, max?, max_length?, value?}`; `badges`: short words such as "leaves this computer";
-  `consent`: the statement a `needs_consent` action needs ticked; `screen`: the menu item that does the same thing; stage A2 of ADR-0071), stores a `tool` row with
+  `consent`: the statement a `needs_consent` action needs ticked; `screen`: the menu item that does the same thing; stage A2 of ADR-0071; `region`: `{left, top, width, height}`, shares from 0 to 1, when
+  the action changes a rectangle of the picture `params.image_id` (`image.inpaint`): the card draws it on the picture and the person may draw another,
+  sent back as `params.region`; chat-does-everything CE6), stores a `tool` row with
   a part `{type: "interrupt", kind, status: "pending", tool_call_id, approval_id, run_id, ...the same}` so a reload shows the card, and waits (`waiting_input`).
   **`POST /runs/{run_id}/resume {"value": {"approved": true}}`** answers it; anything but a literal `true` is a no. `{"approved": true, "params": {...}}` is a yes
-  with the fields as the person edited them: the action runs with those (the stored part keeps them in `params`), and an action on the floor (delete, consent)
+  with the fields as the person edited them (a list or a rectangle the card has no field for is kept as proposed unless sent): the action runs with those (the stored part keeps them in `params`), and an action on the floor (delete, consent)
   shows a second card for the edited request. `{"approved": false, "expired": true}` is "the person went on without answering": the turn closes without another
   model call. The part becomes `approved` or `declined`; the tool's `tool_result` follows in the same row and the stream goes on in the same message. A second
   answer is `409`. The window's click is the only way an approval is decided: no action exposes it.

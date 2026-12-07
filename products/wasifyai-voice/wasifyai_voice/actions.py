@@ -12,7 +12,7 @@ import logging
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from wasifyai_platform_sdk import (
     VoiceEngineError,
     VoiceRequestError,
@@ -314,8 +314,13 @@ class TranscribeIn(Strict):
 
     @model_validator(mode="after")
     def _one_source(self) -> "TranscribeIn":
-        if bool(self.source_id) == bool(self.path):
+        if self.source_id and self.path:
             raise ValueError("give either a recording of the library or a file path, not both")
+        if not self.source_id and not self.path:
+            raise ValueError(
+                "say which recording: the id of a recording of the library (an attached file is "
+                "kept there first), or a file path"
+            )
         return self
 
 
@@ -577,11 +582,20 @@ async def _voice_list(p: VoiceListIn, ctx: ActionContext) -> Outcome:
 
 
 class DesignIn(Strict):
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field(
+        "", max_length=100, description="Its name; the start of the description when left out."
+    )
     description: str = Field(
         min_length=3, max_length=MAX_DESCRIPTION_CHARS,
         description="The voice in words: age, tone, pace. No brackets.",
     )  # fmt: skip
+
+    @model_validator(mode="after")
+    def _named(self) -> "DesignIn":
+        if not self.name.strip():
+            words = self.description.replace(",", " ").split()[:5]
+            self.name = " ".join(words).strip(" .;:").capitalize()[:40] or "My voice"
+        return self
 
 
 class VoiceOut(BaseModel):
@@ -771,8 +785,15 @@ def _separate_input(p: SeparateIn, ctx: ActionContext) -> dict[str, Any]:
 
 class DubScriptIn(SourceIn):
     language: str = Field(
-        min_length=2, max_length=10, description="The language to dub into (en, fr ...)."
-    )
+        min_length=2, max_length=20,
+        description="The language to dub into: its code (en, fr ...) or its name (French).",
+    )  # fmt: skip
+
+    @field_validator("language")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        return dubbing.language_code(v)
+
     background: bool = Field(
         False, description="Separate the voice from the music behind it first."
     )
@@ -826,7 +847,13 @@ def _dub_script_result(outputs: dict[str, Any], p: DubScriptIn) -> Outcome | Non
 
 
 class DubMakeIn(SourceIn):
-    language: str = Field(min_length=2, max_length=10)
+    language: str = Field(min_length=2, max_length=20)
+
+    @field_validator("language")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        return dubbing.language_code(v)
+
     segments: list[DubLine] = Field(min_length=1, max_length=dubbing.MAX_SEGMENTS)
     voice_from: Literal["builtin", "saved"] = Field(
         "builtin", description="A built-in voice, or a saved voice (saved_voice)."
@@ -1549,6 +1576,22 @@ async def _export_transcript(ctx: ActionContext, item_id: str, folder: Path) -> 
     return await asyncio.to_thread(save_copy, folder, stem, "txt", export.render(t, "txt").encode())
 
 
+async def _keep_track(ctx: ActionContext, data: bytes, name: str) -> LibraryItem:
+    """A recording, or the sound of a clip, attached in the chat, made a track of Your music as the
+    Import button does (CE2). The chat keeps a recording as a WAV and a clip as an MP4."""
+    from wasifyai_platform_sdk import UploadError
+
+    from wasifyai_voice.keep import TooLong, add_recording
+
+    deps = need_deps(ctx)
+    file = "attached.wav" if data[:4] == b"RIFF" else "attached.mp4"
+    try:
+        t = await add_recording(deps, _store(ctx), ctx.actor, data, file, name)
+    except (audio_input.AudioInputError, TooLong) as e:
+        raise UploadError(422, str(e)) from None
+    return _track_item(t)
+
+
 def library_kinds() -> list[LibraryKind]:
     return [
         LibraryKind(
@@ -1561,7 +1604,7 @@ def library_kinds() -> list[LibraryKind]:
             "track", PRODUCT_ID, "song", _lister("list_tracks", _track_item),
             _getter("get_track", _track_item), _deleter("delete_track", ("audio_key",)),
             _rename_track, _exporter("get_track", "audio_key", "wav", "title"),
-            _reader("get_track", "audio_key"),
+            _reader("get_track", "audio_key"), takes=("audio", "video"), keep=_keep_track,
         ),
         LibraryKind(
             "transcript", PRODUCT_ID, "transcript", _lister("list_transcripts", _transcript_item),

@@ -115,7 +115,7 @@ jobs:
         run: scripts/ci/guard.sh uv run pytest -v -o faulthandler_timeout=240 products/wasifyai-voice 2>&1 | tee "$RUNNER_TEMP/pytest-7.log"
       - name: Tests, the API
         if: ${{ !cancelled() }}
-        timeout-minutes: 6
+        timeout-minutes: 10  # 1,458 tests took 6m05s on 2026-12-07
         shell: bash
         env:
           GUARD_LOG: ${{ runner.temp }}/resources.txt

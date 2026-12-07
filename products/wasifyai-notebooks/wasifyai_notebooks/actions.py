@@ -11,7 +11,7 @@ import asyncio
 import logging
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from wasifyai_platform_sdk.actions import (
     CHAT,
     NOTEBOOKS,
@@ -25,7 +25,7 @@ from wasifyai_platform_sdk.actions import (
     RunBinding,
     need_product,
 )
-from wasifyai_platform_sdk.actions.helpers import need_deps
+from wasifyai_platform_sdk.actions.helpers import attached_document, need_deps
 from wasifyai_platform_sdk.search import search_text
 
 from wasifyai_notebooks import hardening
@@ -125,8 +125,28 @@ async def _list(p: ListIn, ctx: ActionContext) -> Outcome:
 # ---- notebook.create / add_source -------------------------------------------------------------
 
 
+UNTITLED = "Untitled notebook"
+
+
 class CreateIn(Strict):
-    title: str = Field("Untitled notebook", min_length=1, max_length=200)
+    title: str = Field(
+        UNTITLED, min_length=1, max_length=200,
+        description="Left out with attached documents: the first document's first line.",
+    )  # fmt: skip
+    attachment_ids: list[str] = Field(
+        default_factory=list, max_length=4,
+        description="Documents the person attached in the chat, by their attachment id, to add "
+        "as the notebook's first sources.",
+    )  # fmt: skip
+
+
+def title_from(text: str) -> str:
+    """A note's name from its words: its first line, without Markdown marks, not long."""
+    for line in text.splitlines():
+        line = line.strip().lstrip("#").strip(" *_>-")
+        if line:
+            return line[:80]
+    return "Attached document"
 
 
 class NotebookOut(BaseModel):
@@ -137,20 +157,49 @@ class NotebookOut(BaseModel):
 
 async def _create(p: CreateIn, ctx: ActionContext) -> Outcome:
     rt, a = _rt(ctx), ctx.actor
-    made = await _call(rt.store.create_notebook, a.tenant_id, a.user_id, p.title)
+    texts = [await attached_document(ctx, i) for i in p.attachment_ids]  # all there before anything
+    # a notebook made from documents with no name of its own is named after the first of them
+    title = title_from(texts[0]) if texts and p.title == UNTITLED else p.title
+    made = await _call(rt.store.create_notebook, a.tenant_id, a.user_id, title)
+    for text in texts:
+        await _call(
+            rt.store.add_note, a.tenant_id, a.user_id, made["id"], title=title_from(text),
+            content=text, folder_id=None,
+        )  # fmt: skip
+    if texts:
+        rt.worker.wake()
     await _reindex(ctx, made["id"])
+    added = (
+        f" with {len(texts)} attached document{'s' if len(texts) > 1 else ''} as its sources; "
+        "they are being read and can be asked about soon"
+        if texts
+        else ". Add sources to it with notebook.add_source"
+    )
     return Outcome.ok(
         {"notebook_id": made["id"], "title": made["title"], "uri": _uri(made["id"])},
-        f'The notebook "{made["title"]}" was made. Add sources to it with notebook.add_source.',
+        f'The notebook "{made["title"]}" (notebook_id {made["id"]}) was made{added}.',
     )
 
 
 class AddSourceIn(Strict):
     notebook_id: str = Field(min_length=1, max_length=64)
     title: str = Field(
-        min_length=1, max_length=hardening.MAX_TITLE, description="A name for the note."
-    )
-    content: str = Field(min_length=1, max_length=1_000_000, description="The text of the note.")
+        "", max_length=hardening.MAX_TITLE,
+        description="A name for the note; the first line of an attached document when left out.",
+    )  # fmt: skip
+    content: str = Field("", max_length=1_000_000, description="The text of the note.")
+    attachment_id: str = Field(
+        "", max_length=64,
+        description="Instead of content: a document the person attached in the chat.",
+    )  # fmt: skip
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "AddSourceIn":
+        if bool(self.content) == bool(self.attachment_id):
+            raise ValueError("give either content or attachment_id")
+        if self.content and not self.title:
+            raise ValueError("a note needs a title")
+        return self
 
 
 class SourceOut(BaseModel):
@@ -161,9 +210,10 @@ class SourceOut(BaseModel):
 
 async def _add_source(p: AddSourceIn, ctx: ActionContext) -> Outcome:
     rt, a = _rt(ctx), ctx.actor
+    content = await attached_document(ctx, p.attachment_id) if p.attachment_id else p.content
     doc = await _call(
-        rt.store.add_note, a.tenant_id, a.user_id, p.notebook_id, title=p.title,
-        content=p.content, folder_id=None,
+        rt.store.add_note, a.tenant_id, a.user_id, p.notebook_id,
+        title=p.title or title_from(content), content=content, folder_id=None,
     )  # fmt: skip
     rt.worker.wake()
     await _reindex(ctx, p.notebook_id)
@@ -333,8 +383,14 @@ def actions() -> list[Action]:
         Action(
             id="notebook.create", title="Create a notebook",
             summary="Make an empty notebook.",
-            description="Make a new, empty notebook. Add sources to it afterwards.",
-            input=CreateIn, output=NotebookOut, examples=({"title": "Trip to Lisbon"},),
+            description=(
+                "Make a new notebook. To make one from documents the person attached in this "
+                "chat, give their attachment ids as attachment_ids: they become its first sources. "
+                "Otherwise it is empty; add sources afterwards."
+            ),
+            input=CreateIn, output=NotebookOut,
+            examples=({"title": "Trip to Lisbon"},
+                      {"title": "Launch", "attachment_ids": [SAMPLE_ID]}),
             effect="make", flags=("private",), requires=(HERE, NOTEBOOKS), product=PRODUCT_ID,
             bind=CallBinding(_create), ui="notebook.create",
         ),
@@ -342,12 +398,13 @@ def actions() -> list[Action]:
             id="notebook.add_source", title="Add a note to a notebook",
             summary="Add a text note as a source of a notebook.",
             description=(
-                "Add a text note (a title and the text) as a source of a notebook. It is read in "
-                "the background and can then be asked about. Files and web pages are added in the "
-                "app."
+                "Add a source to a notebook: a text note (a title and the text), or a document "
+                "the person attached in this chat (attachment_id). It is read in the background "
+                "and can then be asked about. Web pages are added in the app."
             ),
             input=AddSourceIn, output=SourceOut,
-            examples=({"notebook_id": SAMPLE_ID, "title": "Budget", "content": "Budget: 40,000."},),
+            examples=({"notebook_id": SAMPLE_ID, "title": "Budget", "content": "Budget: 40,000."},
+                      {"notebook_id": SAMPLE_ID, "attachment_id": SAMPLE_ID}),
             effect="change", flags=("private",), requires=(HERE, NOTEBOOKS), product=PRODUCT_ID,
             bind=CallBinding(_add_source, check=_notebook_exists), ui="notebook.list",
         ),

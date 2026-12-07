@@ -3651,7 +3651,7 @@
             "type": "string"
           },
           "language": {
-            "maxLength": 10,
+            "maxLength": 20,
             "minLength": 2,
             "title": "Language",
             "type": "string"
@@ -3849,8 +3849,8 @@
             "type": "string"
           },
           "language": {
-            "description": "The language to dub into (en, fr ...).",
-            "maxLength": 10,
+            "description": "The language to dub into: its code (en, fr ...) or its name (French).",
+            "maxLength": 20,
             "minLength": 2,
             "title": "Language",
             "type": "string"
@@ -4249,6 +4249,127 @@
       "help": "docs/help/image.edit.md"
     },
     {
+      "id": "image.find_area",
+      "title": "Find an area of a picture",
+      "summary": "Find where something is in a library picture, as a rectangle.",
+      "description": "Find one thing in a picture of the library ('the sky', 'his shirt') with the model that reads pictures, and get its rectangle for image.inpaint. The chat does this by itself when image.inpaint names its area in words.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {
+            "description": "The picture to look in.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Image Id",
+            "type": "string"
+          },
+          "area": {
+            "description": "What to find, e.g. 'the sky' or 'his shirt'.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Area",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id",
+          "area"
+        ],
+        "title": "FindAreaIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "Region": {
+            "additionalProperties": false,
+            "description": "A rectangle on the picture, as shares of its width and height (0 is the left or top edge).",
+            "properties": {
+              "left": {
+                "description": "Where it starts, from the left edge.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Left",
+                "type": "number"
+              },
+              "top": {
+                "description": "Where it starts, from the top edge.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Top",
+                "type": "number"
+              },
+              "width": {
+                "description": "How wide it is.",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "title": "Width",
+                "type": "number"
+              },
+              "height": {
+                "description": "How tall it is.",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "title": "Height",
+                "type": "number"
+              }
+            },
+            "required": [
+              "left",
+              "top",
+              "width",
+              "height"
+            ],
+            "title": "Region",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "image_id": {
+            "title": "Image Id",
+            "type": "string"
+          },
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "region": {
+            "$ref": "#/$defs/Region"
+          }
+        },
+        "required": [
+          "image_id",
+          "area",
+          "region"
+        ],
+        "title": "FindAreaOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "image_id": "0b7c1f9e-0000-4000-8000-000000000000",
+          "area": "the sky"
+        }
+      ],
+      "effect": "read",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-image"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-image",
+      "ui": "images.inpaint",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/image.find_area.md"
+    },
+    {
       "id": "image.generate",
       "title": "Make a picture",
       "summary": "Make a new picture from a description.",
@@ -4412,7 +4533,7 @@
       "id": "image.inpaint",
       "title": "Change part of a picture",
       "summary": "Change only a rectangle of a library picture; the rest stays as it is.",
-      "description": "Change one area of a picture of the library and leave every pixel outside it as it was. Give the area as a rectangle (shares of the picture's width and height) and say what to put there. It saves a new picture and keeps the original. The model sometimes ignores a small area; a larger one works better. Use image.edit to change the whole picture.",
+      "description": "Change one area of a picture of the library and leave every pixel outside it as it was. Name the area in words (area: 'the sky', 'the sofa'; the app finds it with the model that reads pictures) or give it as a rectangle (region: shares of the picture's width and height), and say what to put there. It saves a new picture and keeps the original. The model sometimes ignores a small area; a larger one works better. Use image.edit to change the whole picture.",
       "input": {
         "$defs": {
           "Region": {
@@ -4500,8 +4621,23 @@
             "type": "string"
           },
           "region": {
-            "$ref": "#/$defs/Region",
-            "description": "The area to change, as a rectangle. Everything outside it stays as it is."
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Region"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The area to change, as a rectangle. Everything outside it stays as it is. Leave it out and name the area in words instead."
+          },
+          "area": {
+            "default": "",
+            "description": "Or the area in words, e.g. 'the sky' or 'his shirt': the app finds it in the picture.",
+            "maxLength": 200,
+            "title": "Area",
+            "type": "string"
           },
           "styles": {
             "description": "Styles to apply (desktop only), from styles.list; put each style's word in the prompt.",
@@ -4529,8 +4665,7 @@
         },
         "required": [
           "image_id",
-          "prompt",
-          "region"
+          "prompt"
         ],
         "title": "InpaintIn",
         "type": "object"
@@ -4583,6 +4718,11 @@
             "width": 0.3,
             "height": 0.35
           }
+        },
+        {
+          "image_id": "0b7c1f9e-0000-4000-8000-000000000000",
+          "prompt": "a sunset sky",
+          "area": "the sky"
         }
       ],
       "effect": "make",
@@ -5413,6 +5553,94 @@
       ],
       "consent": "",
       "help": "docs/help/library.get.md"
+    },
+    {
+      "id": "library.keep_attachment",
+      "title": "Keep an attached file",
+      "summary": "Save a file the person attached in this chat to the library, to work on it.",
+      "description": "Save a picture, recording or clip the person attached in this chat to their library and get its id. Do this first whenever the person asks to change, animate, make talk, turn into 3D or otherwise use an attached file: the other actions only take library items. Then propose the action they asked for with the id this returns.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "attachment_id": {
+            "description": "The attachment's id, as the chat names it.",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "A name for it in the library; its file name if left out.",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "as_kind": {
+            "default": "",
+            "description": "What to keep it as when it could be more than one: track (the sound of a recording or a clip) or video (a clip). Left out, a picture is kept as an image, a recording as a track and a clip as a video.",
+            "maxLength": 20,
+            "title": "As Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attachment_id"
+        ],
+        "title": "KeepIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "uri"
+        ],
+        "title": "KeepOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "attachment_id": "0b7c1f9e-0000-4000-8000-000000000000"
+        },
+        {
+          "attachment_id": "0b7c1f9e-0000-4000-8000-000000000000",
+          "title": "Beach"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private"
+      ],
+      "requires": [],
+      "long": false,
+      "product": "wasifyai-assistant",
+      "ui": null,
+      "ui_exempt": "It runs from the chat: a file attached there becomes a library item. On the screens, each product's own Import or upload does the same.",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/library.keep_attachment.md"
     },
     {
       "id": "library.list",
@@ -10954,7 +11182,7 @@
       "id": "notebook.add_source",
       "title": "Add a note to a notebook",
       "summary": "Add a text note as a source of a notebook.",
-      "description": "Add a text note (a title and the text) as a source of a notebook. It is read in the background and can then be asked about. Files and web pages are added in the app.",
+      "description": "Add a source to a notebook: a text note (a title and the text), or a document the person attached in this chat (attachment_id). It is read in the background and can then be asked about. Web pages are added in the app.",
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -10965,24 +11193,29 @@
             "type": "string"
           },
           "title": {
-            "description": "A name for the note.",
+            "default": "",
+            "description": "A name for the note; the first line of an attached document when left out.",
             "maxLength": 500,
-            "minLength": 1,
             "title": "Title",
             "type": "string"
           },
           "content": {
+            "default": "",
             "description": "The text of the note.",
             "maxLength": 1000000,
-            "minLength": 1,
             "title": "Content",
+            "type": "string"
+          },
+          "attachment_id": {
+            "default": "",
+            "description": "Instead of content: a document the person attached in the chat.",
+            "maxLength": 64,
+            "title": "Attachment Id",
             "type": "string"
           }
         },
         "required": [
-          "notebook_id",
-          "title",
-          "content"
+          "notebook_id"
         ],
         "title": "AddSourceIn",
         "type": "object"
@@ -11015,6 +11248,10 @@
           "notebook_id": "0b7c1f9e-0000-4000-8000-000000000000",
           "title": "Budget",
           "content": "Budget: 40,000."
+        },
+        {
+          "notebook_id": "0b7c1f9e-0000-4000-8000-000000000000",
+          "attachment_id": "0b7c1f9e-0000-4000-8000-000000000000"
         }
       ],
       "effect": "change",
@@ -11173,16 +11410,26 @@
       "id": "notebook.create",
       "title": "Create a notebook",
       "summary": "Make an empty notebook.",
-      "description": "Make a new, empty notebook. Add sources to it afterwards.",
+      "description": "Make a new notebook. To make one from documents the person attached in this chat, give their attachment ids as attachment_ids: they become its first sources. Otherwise it is empty; add sources afterwards.",
       "input": {
         "additionalProperties": false,
         "properties": {
           "title": {
             "default": "Untitled notebook",
+            "description": "Left out with attached documents: the first document's first line.",
             "maxLength": 200,
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "attachment_ids": {
+            "description": "Documents the person attached in the chat, by their attachment id, to add as the notebook's first sources.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Attachment Ids",
+            "type": "array"
           }
         },
         "title": "CreateIn",
@@ -11214,6 +11461,12 @@
       "examples": [
         {
           "title": "Trip to Lisbon"
+        },
+        {
+          "title": "Launch",
+          "attachment_ids": [
+            "0b7c1f9e-0000-4000-8000-000000000000"
+          ]
         }
       ],
       "effect": "make",
@@ -12270,6 +12523,181 @@
       ],
       "consent": "",
       "help": "docs/help/styles.remove.md"
+    },
+    {
+      "id": "train.make_set",
+      "title": "Make a set to teach from",
+      "summary": "Make a set of pictures, or of examples, that train.start can teach from.",
+      "description": "Make the set train.start teaches from, as the Train screen does. With what=pictures: from 8 or more pictures of the library (attached photos may be named by their attachment id; the app keeps them first), it checks each picture, writes a description of each and chooses a magic word; kind says whether they show a character (a pet, a person), a style or an object. With what=writing: from an attached table of questions and answers. With what=decision: from an attached table of texts and their right answers, with the question asked of every text. It says what is still missing, or that the set is ready; then propose train.start with the id it returns.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "default": "pictures",
+            "description": "pictures: a set of pictures to teach the image model a character, style or object. writing: questions and answers to teach a writing model. decision: texts with the right answers to teach a decision model.",
+            "enum": [
+              "pictures",
+              "writing",
+              "decision"
+            ],
+            "title": "What",
+            "type": "string"
+          },
+          "name": {
+            "description": "A name for the set, e.g. Marlo.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "default": "character",
+            "description": "pictures: what they show, character (a pet, a person), style or object.",
+            "maxLength": 12,
+            "title": "Kind",
+            "type": "string"
+          },
+          "image_ids": {
+            "description": "pictures: the library pictures to teach from (8 or more; 15 to 25 is best). An attached photo may be named by its attachment id.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Image Ids",
+            "type": "array"
+          },
+          "magic_word": {
+            "default": "",
+            "description": "pictures: a made-up word of 4 to 12 letters that will draw it; left out, the app picks one.",
+            "maxLength": 12,
+            "title": "Magic Word",
+            "type": "string"
+          },
+          "attachment_id": {
+            "default": "",
+            "description": "writing or decision: an attached table, one example a row: the question (or text) in the first column, the answer in the last.",
+            "maxLength": 64,
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "question": {
+            "default": "",
+            "description": "decision: the question the model answers about every text, e.g. 'Is this review positive?'",
+            "maxLength": 300,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "MakeSetIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "what": {
+            "title": "What",
+            "type": "string"
+          },
+          "set_id": {
+            "title": "Set Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "magic_word": {
+            "default": "",
+            "title": "Magic Word",
+            "type": "string"
+          },
+          "described": {
+            "default": 0,
+            "title": "Described",
+            "type": "integer"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Missing"
+          }
+        },
+        "required": [
+          "what",
+          "set_id",
+          "name",
+          "count"
+        ],
+        "title": "MakeSetOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "name": "Marlo",
+          "kind": "character",
+          "image_ids": [
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef",
+            "0b7c1f9e0000400080000000deadbeef"
+          ]
+        },
+        {
+          "what": "decision",
+          "name": "Reviews",
+          "question": "Is this review positive?",
+          "attachment_id": "0b7c1f9e-0000-4000-8000-000000000000"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-training"
+        },
+        {
+          "kind": "runtime",
+          "name": "training"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-training",
+      "ui": "train",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/train.make_set.md"
     },
     {
       "id": "train.start",
@@ -13638,8 +14066,9 @@
         "additionalProperties": false,
         "properties": {
           "name": {
+            "default": "",
+            "description": "Its name; the start of the description when left out.",
             "maxLength": 100,
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           },
@@ -13652,7 +14081,6 @@
           }
         },
         "required": [
-          "name",
           "description"
         ],
         "title": "DesignIn",
