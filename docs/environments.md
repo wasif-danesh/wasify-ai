@@ -49,15 +49,25 @@ models (ComfyUI and the rest) on the person's computer. The GPU notes below are 
 - **Socket-based tools** (Testcontainers, kind): set `DOCKER_HOST` to the Podman machine
   socket.
 
+## Where the infrastructure code lives (owner, 2026-12-07)
+
+| Layer | Repo |
+|---|---|
+| The home lab: Proxmox VMs, the k3s nodes (Wasify OS images), Argo CD and the storage class | `wasify-os` (`infra/proxmox/`, `infra/cluster/`) |
+| The app: images, the Helm chart, values per environment, the Argo CD Application, secrets scripts | this repo (`deploy/`, `scripts/`) |
+| The public cloud: project, cluster, node pools, buckets, managed databases, IAM | this repo, `infra/tofu/` (not written yet) |
+
+This repo never provisions the home lab. CI here must never run `tofu apply` from a pull request; an apply is
+run by hand or from a protected workflow, and the OpenTofu state and cloud credentials stay out of Git.
+
 ## Staging (home lab)
 
-- **Cluster:** k3s on a Linux host with one 24 GB NVIDIA GPU.
-- **GPU:** NVIDIA GPU Operator with **time-slicing** so the Ollama and ComfyUI pods can share
-  the card. Use Ollama (loads and unloads on demand), not vLLM, which pre-allocates most of
-  the VRAM. The media worker unloads the LLM (`keep_alive: 0`) before each generation job.
-- **Concurrency:** one generation job at a time on the GPU. Expect queueing.
-- **Access:** Tailscale. No ports forwarded from the internet.
-- **Deploys:** Argo CD syncs from `main` automatically.
+- **Cluster:** six k3s nodes (three control plane, three workers), VMs on the owner's Proxmox cluster, made
+  and updated by the `wasify-os` repo. No GPU: the web runs cloud models only (ADR-0099).
+- **Storage:** the `local-path-hdd` StorageClass from `wasify-os`.
+- **Access:** LAN at home, Tailscale from outside. No ports forwarded from the internet.
+- **Deploys:** Argo CD (installed by `wasify-os`) syncs this repo's chart from `main` automatically
+  (`deploy/argocd/application-staging.yaml`).
 
 ## Prod (cloud)
 
