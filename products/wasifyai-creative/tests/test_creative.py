@@ -729,5 +729,5 @@ def test_a_brief_given_as_a_line_of_words_is_told_what_is_missing():
     from wasifyai_creative.actions import PlanIn
 
     # the model is told what is really missing, not that the brief is the wrong shape
-    with pytest.raises(ValidationError, match="Choose a song from Your music"):
+    with pytest.raises(ValidationError, match="Choose a song from the Library"):
         PlanIn.model_validate({"brief": "a music video for a summer road trip song"})
