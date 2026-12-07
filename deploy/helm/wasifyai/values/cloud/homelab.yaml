@@ -1,8 +1,32 @@
-# Home lab k3s (Debian/Ubuntu host). Overlay on top of values/staging.yaml.
+# Home lab: k3s on six Wasify OS VMs on Proxmox (the wasify-os repo; nodes 192.168.1.20 to .25).
+# Overlay on top of values/staging.yaml. The cluster brings Traefik, local-path and the
+# `local-path-hdd` StorageClass (wasify-os infra/cluster): volumes on wasify-w-2's 3.3 TB data disk.
+#
+# Reached on the LAN and, from outside, through the tailnet's subnet router. nip.io answers the
+# name with 192.168.1.20 (wasify-cp-1), where Traefik listens, so no DNS entry is needed.
+# auth.adminEmails is set on the Argo CD Application in the cluster, not here (this repo is public).
 ingress:
   enabled: true
   className: traefik         # bundled with k3s
-  host: wasifyai.home.arpa      # change to your Tailscale MagicDNS name or LAN host
+  host: wasifyai.192.168.1.20.nip.io
+
+auth:
+  url: http://wasifyai.192.168.1.20.nip.io
+
+# Tempo and Langfuse are not installed in the home lab yet.
+tracing:
+  otlpEndpoint: ""
+langfuse:
+  baseUrl: ""
+  captureContent: false
 
 postgres:
-  storageClass: local-path
+  storageClass: local-path-hdd
+  storage: 100Gi
+
+storage:
+  storageClass: local-path-hdd
+  size: 1Ti
+
+embedder:
+  storageClass: local-path   # 635 MB model file; any node
