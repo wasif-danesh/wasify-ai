@@ -3,7 +3,8 @@ import { type ChoicesApi, type ModelSelectHandle, useChoicesVersion } from "@was
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import { isCloud } from "./keyed";
 
-/** The window's self-test (smoke.ts) makes placeholder pictures with no model on the computer: it asks the gate to let it. */
+/** The window's self-test (smoke.ts) makes placeholder pictures with no model on the computer: it asks the gate to let it.
+ * The setup cards and the first run (ADR-0109) let it through too, so it reaches the screens themselves. */
 export const gate = { open: false };
 
 /**
@@ -17,6 +18,8 @@ export function useGroupReady(api: ChoicesApi | null, picker: RefObject<ModelSel
   // the id of the chosen row (a catalogue model's id, or `cloud:<product>:<provider>:<model>`), null before one is
   // chosen
   const [chosen, setChosen] = useState<string | null>(null);
+  // the chosen cloud model's name and what it can do with the keys there are (stage CP4), null for others
+  const [cloud, setCloud] = useState<{ title: string; can: string[] } | null>(null);
   const version = useChoicesVersion();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the version is the trigger
   useEffect(() => {
@@ -29,6 +32,7 @@ export function useGroupReady(api: ChoicesApi | null, picker: RefObject<ModelSel
         const row = l.choices.find((c) => c.chosen);
         setKeyed(isCloud(row?.id));
         setChosen(row?.id ?? null);
+        setCloud(isCloud(row?.id) && row?.can ? { title: row.title, can: row.can } : null);
       })
       .catch(() => !gone && setReady(null));
     return () => {
@@ -40,5 +44,5 @@ export function useGroupReady(api: ChoicesApi | null, picker: RefObject<ModelSel
     picker.current?.open();
     return false;
   }, [ready, picker]);
-  return { ready, ensure, keyed, chosen };
+  return { ready, ensure, keyed, chosen, cloud };
 }

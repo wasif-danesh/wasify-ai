@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../cn";
 import { Button } from "./button";
@@ -50,9 +51,22 @@ export function Modal({
       )}
     >
       <div className="grid gap-4 p-5">
-        <h2 id={labelId} className="font-semibold text-lg">
-          {label}
-        </h2>
+        {/* a close button in sight: Escape and a click outside were the only ways out (screen review 2026-11-20) */}
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={labelId} className="m-0 font-semibold text-lg">
+            {label}
+          </h2>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Close"
+            className="-me-2 -mt-1 shrink-0"
+            onClick={onClose}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
         {children}
       </div>
     </dialog>
@@ -107,6 +121,7 @@ export function NameDialog({
   confirmLabel = "Save",
   onSubmit,
   onCancel,
+  choices,
 }: {
   title: string;
   label: string;
@@ -114,8 +129,11 @@ export function NameDialog({
   confirmLabel?: string;
   onSubmit: (name: string) => void;
   onCancel: () => void;
+  /** names offered as the person types (the browser's own list) */
+  choices?: string[];
 }) {
   const id = useId();
+  const listId = `${id}-choices`;
   const [value, setValue] = useState(initial);
   const next = value.trim();
   function submit(e: FormEvent) {
@@ -136,8 +154,16 @@ export function NameDialog({
             maxLength={200}
             onChange={(e) => setValue(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}
+            list={choices?.length ? listId : undefined}
             className="h-10 rounded-md border bg-transparent px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          {choices?.length ? (
+            <datalist id={listId}>
+              {choices.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          ) : null}
         </label>
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel}>

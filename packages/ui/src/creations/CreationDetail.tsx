@@ -1,21 +1,31 @@
 "use client";
 
-import { type CreationKind, type CreationsApi, type MadeFrom, when } from "@wasifyai/client";
+import {
+  type CreationKind,
+  type CreationsApi,
+  type MadeFrom,
+  type MadeWith,
+  when,
+} from "@wasifyai/client";
 import {
   BookOpen,
   Box,
+  CalendarClock,
   Clapperboard,
+  CodeXml,
   ExternalLink,
   Film,
   GraduationCap,
   Maximize2,
   Pencil,
+  Puzzle,
   RefreshCw,
   Save,
   Scissors,
   Shapes,
   Shuffle,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Action } from "../components/actions-row";
@@ -25,7 +35,32 @@ import { Player } from "../components/player";
 import { Spinner } from "../components/spinner";
 import { fileNameFor, savedText, useSaveCopy } from "../save";
 import { clock } from "../voice/format";
+import { madeWithRows } from "./made-with";
 import { type CreationsNav, type Entry, KIND_LABEL, type UseAction, coverOf, toRow } from "./model";
+
+/** The record of what made an item, for the kinds that keep one (ADR-0111). */
+function madeWithOfEntry(entry: Entry): MadeWith | null | undefined {
+  switch (entry.kind) {
+    case "image":
+      return entry.image.made_with;
+    case "video":
+      return entry.video.made_with;
+    case "song":
+      return entry.song.made_with;
+    case "speech":
+      return entry.speech.made_with;
+    case "transcript":
+      return entry.transcript.made_with;
+    case "lipsync":
+      return entry.lipsync.made_with;
+    case "model3d":
+      return entry.model3d.made_with;
+    case "meeting":
+      return entry.meeting.made_with;
+    default:
+      return null;
+  }
+}
 
 /** The kind the products' routes and the search index use for an entry. */
 export function apiKindOf(entry: Entry): CreationKind {
@@ -85,6 +120,10 @@ const ICON = {
   model3d: Box,
   composition: Shapes,
   creative_project: Clapperboard,
+  code_session: CodeXml,
+  code_extension: Puzzle,
+  code_schedule: CalendarClock,
+  meeting: Users,
   notebook: BookOpen,
   taught: GraduationCap,
 };
@@ -365,6 +404,7 @@ export function CreationDetail({
     ...(row.detail && !["image", "video", "speech"].includes(entry.kind)
       ? ([["About", row.detail]] as [string, string][])
       : []),
+    ...madeWithRows(madeWithOfEntry(entry)),
   ];
 
   return (

@@ -16,6 +16,14 @@ components:
       sha256: 5963904d774b2189ac912c8547830fd8bc502acecd4fdf5e5e931b6284f4bfa6
       kind: zip
       strip: 0
+  coding:
+    # OpenHands' Agent Server (ADR-0101, ADR-0102). Named here so the app can say it is not available on
+    # this computer yet: how it is held on Windows and Linux is a later decision (ADR-0102, decision 10),
+    # and an Intel Mac has no measured lock. No lock and no archive means "not offered".
+    title: Coding engine (OpenHands)
+    version: 1.62.0
+    source: pypi.org/project/openhands-agent-server
+    min_free_bytes: 0
 # What the parts the engine's services set up fetch (stage F2; these were the *_pins.json files).
 # Paths in them are relative to the wasifyai_api package. Every platform carries every part, so
 # an engine anywhere can say what a part needs and that it is not available on this computer.
@@ -37,23 +45,39 @@ parts:
           backend: cpu
           measured: false
           archive: zip
-  lipsync:
+  musetalk:
     pins:
-      comment: 'The lip sync engine''s environment (ADR-0066, amendment of 2026-11-10): EchoMimic v3''s code
-        at an exact commit (Apache-2.0), and the hashed package lock the server runs from. The weights are
-        catalogue entries (products/wasifyai-voice/models.yaml), fetched in Models after the person sees
-        their size. Only Apple-silicon Macs are supported and measured; others would need a CUDA lock.'
-      commit: 7e89489ca51c0d008fc1963ec6c03fc5bd0b9397
+      comment: 'The lip sync engine''s environment (ADR-0066, stage V5): MuseTalk''s code at an exact
+        commit (MIT), and the hashed package lock the server runs from. The weights are catalogue entries
+        (products/wasifyai-voice/models.yaml), fetched in Models after the person sees their size. Only
+        Apple-silicon Macs are supported and measured; others would need a CUDA lock.'
+      commit: 0a89dec45a0192b824e3cf4daf96c239440c5ed8
       source:
-        url: https://github.com/antgroup/echomimic_v3/archive/7e89489ca51c0d008fc1963ec6c03fc5bd0b9397.tar.gz
-        size: 77507883
-        sha256: 901986e451ea94c16004674e6e2dec5335d48a226b521111420106ac34dae7e6
+        url: https://github.com/TMElyralab/MuseTalk/archive/0a89dec45a0192b824e3cf4daf96c239440c5ed8.tar.gz
+        size: 15958159
+        sha256: 2e1685e4bcc58531c5118c0ba485199f22012016ed4608cab725a51d131f7ca7
       python: '3.12'
-      lock: lipsync_server/echomimic.lock.txt
-      lock_sha256: d68dcfc33a5dfce80650d47965a0bfae7b2f4edf14a205abcb40e122900ea509
-      packages_bytes: 1250000000
+      lock: lipsync_server/musetalk.lock.txt
+      lock_sha256: 036bb7bcfaaa0ac8ef6cf4e97974986cabd64ef38ddc858455ab1f6a91da8a30
+      packages_bytes: 2100000000
       platforms:
       - darwin-arm64
+  indic:
+    pins:
+      comment: 'The Indian-language speech engine (docs/voice-languages-plan.md, L5 and L6): Indic Parler-TTS
+        and IndicConformer in an environment of their own, from one hashed universal lock (indic_server/requirements.in
+        and overrides.txt). The weights are catalogue entries in products/wasifyai-voice/models.yaml. Measured on an
+        Apple-silicon Mac; Linux (CUDA wheels) and Windows (CPU) install from the same lock, not yet run there. Intel
+        Macs are left out: the pinned torch has no build for them.'
+      python: '3.12'
+      lock: indic_server/indic.lock.txt
+      lock_sha256: bc772ddc0d84b50cb890381a7f5f7c3ad3864e8b91e13cd4f8e279ff3e4de6a7
+      packages_bytes: 1600000000
+      platforms:
+      - darwin-arm64
+      - linux-x64
+      - linux-arm64
+      - windows-x64
   model3d:
     pins:
       comment: 'The 3D component (ADR-0080, TD1): the pinned pixal3d.cpp Metal release (trellis-cli),

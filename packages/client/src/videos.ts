@@ -1,3 +1,4 @@
+import type { MadeWith } from "./made-with";
 import { HttpError, type Transport, errorMessage } from "./transport";
 // A person's finished videos, from the product's read routes (`/products/wasifyai-video/videos`):
 // list, search, open, save a copy, delete. The same routes serve the web app and the desktop window;
@@ -25,6 +26,9 @@ export type VideoSummary = {
   /** what it was made from: the clip it carries on (mode "extend") or the picture it animates (mode "image"),
    * or null (ADR-0093, U8) */
   source_id?: string | null;
+  /** the model, where it ran, the price and the time (ADR-0111); set when the clip is done, null on clips made
+   * before */
+  made_with?: MadeWith | null;
 };
 
 export type VideoPage = { videos: VideoSummary[]; next_before: string | null };

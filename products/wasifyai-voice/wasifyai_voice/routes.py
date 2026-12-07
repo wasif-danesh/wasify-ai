@@ -13,7 +13,9 @@ recording is one request, because the runtime reads it faster than it plays."""
 
 import asyncio
 import base64
+import contextlib
 import logging
+from collections.abc import Iterator
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
@@ -21,15 +23,25 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from wasifyai_platform_sdk import (
     Identity,
     RouteDeps,
+    RunContext,
     VoiceEngineError,
     VoiceRequestError,
     check_speak,
     check_transcribe,
+    languages,
     process_image,
     search_text,
+    set_context,
 )
+from wasifyai_platform_sdk.context import reset_context
+from wasifyai_platform_sdk.filenames import shown_name
+from wasifyai_platform_sdk.made_with import search_words, shown_to
 from wasifyai_platform_sdk.uploads import UploadError
-from wasifyai_platform_sdk.voice_models import MAX_DESCRIPTION_CHARS, MAX_REFERENCE_TEXT_CHARS
+from wasifyai_platform_sdk.voice_models import (
+    MAX_DESCRIPTION_CHARS,
+    MAX_REFERENCE_TEXT_CHARS,
+    check_language,
+)
 
 from wasifyai_voice import (
     audio_input,
@@ -40,10 +52,24 @@ from wasifyai_voice import (
     reference,
 )
 from wasifyai_voice.keep import TooLong, add_recording
+from wasifyai_voice.made import made_of
 from wasifyai_voice.runtime import PRODUCT_ID, NotAvailable, engine_for, store_for
 from wasifyai_voice.store import NotFound, VoiceStore, new_id
 
 log = logging.getLogger(__name__)
+
+
+@contextlib.contextmanager
+def _as_person(identity: Identity) -> Iterator[None]:
+    """A route that calls the speech engine itself (not through a run) gives the call a run's
+    context: on the web the engine is a worker job, tied to the person who asked; without it the
+    call fails with "no RunContext" (found by the web walk of 2026-11-20)."""
+    token = set_context(RunContext(identity.tenant_id, PRODUCT_ID, identity.user_id))
+    try:
+        yield
+    finally:
+        reset_context(token)
+
 
 TRANSCRIPT_INDEX_CHARS = 2000
 PICTURE_MAX_SIDE = 1024  # the engine scales it further to what the model takes
@@ -99,6 +125,30 @@ class VoicePatch(BaseModel):
     reference_text: str | None = Field(default=None, max_length=MAX_REFERENCE_TEXT_CHARS)
 
 
+def _reader(engine: Any, text: str) -> tuple[Any, str | None]:
+    """The model and voice that read a chat reply aloud: the usual one, unless the reply is in a
+    script only one language uses (Bengali, Tamil ...), when a ready model and a voice of that
+    language read it (voice languages plan, L7). Nothing that speaks it: say what to get."""
+    chosen = engine.resolve("speak", None)
+    code = languages.script_language(text)
+    if code is None:
+        return chosen, None
+    if not languages.supports(chosen.languages, code):
+        rows = [
+            m for m in engine.models("speak")
+            if m.get("state") == "ready" and languages.supports(m.get("languages", ()), code)
+        ]  # fmt: skip
+        if not rows:
+            raise VoiceEngineError(
+                "no_model_for_language",
+                f"No model here speaks {languages.language_name(code)} yet. Get one in Models "
+                "to hear this read aloud.",
+            )
+        chosen = engine.resolve("speak", rows[0]["id"])
+    voices = languages.voices_for(chosen, code)
+    return chosen, (voices[0] if voices else None)
+
+
 def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
     router = APIRouter(tags=[PRODUCT_ID])
 
@@ -110,13 +160,20 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         except NotAvailable as e:
             raise HTTPException(503, str(e)) from None
 
+    def priced(item: dict[str, Any], identity: Identity) -> dict[str, Any]:
+        """The item with its record as this person may see it (ADR-0111): the price of a cloud run
+        on the desktop, where the person pays it, and on the web to an admin only."""
+        if "made_with" not in item:
+            return item
+        sees = identity.role == "admin" or deps.state.desktop_dir is not None
+        return item | {"made_with": shown_to(item["made_with"], sees)}
+
     async def speech_out(s: dict[str, Any], identity: Identity) -> dict[str, Any]:
         assert deps.storage is not None, "object storage is not configured"
         with deps.acting_as(identity, PRODUCT_ID):
             url = await deps.storage.url(s["audio_key"])
-        return {k: v for k, v in s.items() if k not in ("tenant_id", "user_id", "audio_key")} | {
-            "audio_url": url
-        }
+        kept = {k: v for k, v in s.items() if k not in ("tenant_id", "user_id", "audio_key")}
+        return priced(kept, identity) | {"audio_url": url}
 
     # ---- the models ------------------------------------------------------------------------
 
@@ -155,6 +212,19 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         sidecar = getattr(engine, "lipsync_sidecar", None)
         if sidecar is None:
             raise HTTPException(404, "Lip sync is not available in this deployment.")
+        return sidecar.state()  # type: ignore[no-any-return]
+
+    @router.get("/indic-engine")
+    async def indic_engine(identity: Identity = Depends(deps.identity)) -> dict[str, Any]:
+        """The Indian-language speech engine's state (voice languages plan, L5), when this service
+        has it."""
+        try:
+            engine = engine_for(deps.state)
+        except NotAvailable as e:
+            raise HTTPException(503, str(e)) from None
+        sidecar = getattr(engine, "indic_sidecar", None)
+        if sidecar is None:
+            raise HTTPException(404, "Indian-language speech is not available in this deployment.")
         return sidecar.state()  # type: ignore[no-any-return]
 
     # ---- speeches --------------------------------------------------------------------------
@@ -222,16 +292,18 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         assert deps.storage is not None, "object storage is not configured"
         with deps.acting_as(identity, PRODUCT_ID):
             url = await deps.storage.url(t["audio_key"])
-        return {k: v for k, v in t.items() if k not in ("tenant_id", "user_id", "audio_key")} | {
-            "audio_url": url
-        }
+        kept = {k: v for k, v in t.items() if k not in ("tenant_id", "user_id", "audio_key")}
+        return priced(kept, identity) | {"audio_url": url}
 
     async def reindex_track(identity: Identity, t: dict[str, Any]) -> None:
         index = deps.state.creation_index
         if index is None:
             return
         try:
-            text = search_text(t["title"], t["description"], t["lyrics"][:TRANSCRIPT_INDEX_CHARS])
+            text = search_text(
+                t["title"], t["description"], t["lyrics"][:TRANSCRIPT_INDEX_CHARS],
+                search_words(t.get("made_with")),
+            )  # fmt: skip
             await index.index(
                 identity.tenant_id, PRODUCT_ID, identity.user_id, "track", t["id"], text
             )
@@ -267,9 +339,9 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         title: str | None = Form(None, max_length=200),
         identity: Identity = Depends(deps.identity),
     ) -> dict[str, Any]:
-        """Add a recording from this computer to Your music, so the audio tools can work on it."""
+        """Add a recording from this computer to the Library, so the audio tools can work on it."""
         assert deps.storage is not None, "storage is required"
-        name = file.filename or "recording"
+        name = shown_name(file.filename, "recording")
         data = await file.read(audio_input.MAX_BYTES + 1)
         try:
             t = await add_recording(deps, vstore(), identity, data, name, title or "")
@@ -307,7 +379,8 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         try:
             chosen = engine.resolve("transcribe", body.model or None)
             wav, _ = await audio_input.at_rate(data, "audio.wav", 16000, 1)
-            result = await engine.transcribe(chosen, wav, check_transcribe(chosen, None))
+            with _as_person(identity):
+                result = await engine.transcribe(chosen, wav, check_transcribe(chosen, None))
         except audio_input.AudioInputError as e:
             raise HTTPException(422, {"code": e.code, "message": str(e)}) from None
         except VoiceRequestError as e:
@@ -341,9 +414,10 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         try:
             clip = await asyncio.to_thread(dictation.inspect, data)
             chosen = engine.resolve("transcribe", None)
-            result = await engine.transcribe(
-                chosen, data, check_transcribe(chosen, None), beside=True
-            )
+            with _as_person(identity):
+                result = await engine.transcribe(
+                    chosen, data, check_transcribe(chosen, None), beside=True
+                )
         except dictation.DictationError as e:
             raise HTTPException(422, {"code": e.code, "message": str(e)}) from None
         except VoiceRequestError as e:
@@ -385,16 +459,18 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
             found = await asyncio.to_thread(read_aloud.passages, body.text)
             if body.part >= len(found.items):
                 raise read_aloud.ReadAloudError("no_such_part", "There is no more to read.")
-            chosen = engine.resolve("speak", None)
-            text, voice, options = check_speak(chosen, found.items[body.part], None, None)
-            result = await engine.speak(chosen, text, voice, options, beside=True)
+            chosen, voice = _reader(engine, body.text)
+            text, voice, options = check_speak(chosen, found.items[body.part], voice, None)
+            with _as_person(identity):
+                result = await engine.speak(chosen, text, voice, options, beside=True)
         except read_aloud.ReadAloudError as e:
             status = 404 if e.code == "no_such_part" else 422
             raise HTTPException(status, {"code": e.code, "message": str(e)}) from None
         except VoiceRequestError as e:
             raise HTTPException(422, {"code": e.code, "message": e.message}) from None
         except VoiceEngineError as e:
-            status = 409 if e.code in ("runtime_missing", "model_missing", "no_model") else 502
+            missing = ("runtime_missing", "model_missing", "no_model", "no_model_for_language")
+            status = 409 if e.code in missing else 502
             raise HTTPException(status, {"code": e.code, "message": e.message}) from None
         return {
             "audio": base64.b64encode(result.wav).decode("ascii"),
@@ -416,7 +492,7 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
                 await deps.storage.url(c["picture_key"]),
             )
         hidden = ("tenant_id", "user_id", "video_key", "picture_key")
-        return {k: v for k, v in c.items() if k not in hidden} | {
+        return priced({k: v for k, v in c.items() if k not in hidden}, identity) | {
             "video_url": video,
             "picture_url": picture,
         }
@@ -765,21 +841,24 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         if index is None:
             return
         try:
-            text = search_text(t["title"], t["text"][:TRANSCRIPT_INDEX_CHARS])
+            text = search_text(
+                t["title"], t["text"][:TRANSCRIPT_INDEX_CHARS], search_words(t.get("made_with"))
+            )
             await index.index(
                 identity.tenant_id, PRODUCT_ID, identity.user_id, "transcript", t["id"], text
             )
         except Exception:  # the periodic check will catch up
             log.warning("the transcript could not be added to search", exc_info=True)
 
-    def brief(t: dict[str, Any]) -> dict[str, Any]:
-        return {k: v for k, v in t.items() if k not in ("tenant_id", "user_id")}
+    def brief(t: dict[str, Any], identity: Identity) -> dict[str, Any]:
+        return priced({k: v for k, v in t.items() if k not in ("tenant_id", "user_id")}, identity)
 
     @router.post("/transcripts", status_code=201)
     async def create_transcript(
         file: UploadFile = File(...),  # noqa: B008
         model: str | None = Form(None),
         title: str | None = Form(None),
+        language: str | None = Form(None, max_length=20),
         identity: Identity = Depends(deps.identity),
     ) -> dict[str, Any]:
         try:
@@ -791,8 +870,11 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         try:
             chosen = engine.resolve("transcribe", model or None)
             options = check_transcribe(chosen, None)
+            if language:  # what the recording is in (voice languages plan, stage L4)
+                options["language"] = check_language(chosen, language)
             wav = await audio_input.to_wav(data, name)
-            result = await engine.transcribe(chosen, wav, options)
+            with _as_person(identity):
+                result = await engine.transcribe(chosen, wav, options)
         except audio_input.AudioInputError as e:
             raise HTTPException(422, {"code": e.code, "message": str(e)}) from None
         except VoiceRequestError as e:
@@ -813,9 +895,10 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
             segments=[{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text}
                       for s in result.segments],
             seconds=round(result.seconds, 2), elapsed_s=round(result.elapsed_s, 2),
+            made_with=made_of(result, chosen),
         )  # fmt: skip
         await reindex(identity, saved)
-        return brief(saved)
+        return brief(saved, identity)
 
     @router.get("/transcripts")
     async def list_transcripts(
@@ -827,7 +910,9 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         rows = await asyncio.to_thread(
             vstore().list_transcripts, identity.tenant_id, identity.user_id, wanted, limit
         )
-        return {"items": [brief(t) | {"segments": [], "text": t["text"][:240]} for t in rows]}
+        return {
+            "items": [brief(t, identity) | {"segments": [], "text": t["text"][:240]} for t in rows]
+        }
 
     @router.get("/transcripts/{tid}")
     async def get_transcript(
@@ -837,7 +922,8 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
             return brief(
                 await asyncio.to_thread(
                     vstore().get_transcript, identity.tenant_id, identity.user_id, tid
-                )
+                ),
+                identity,
             )
         except NotFound:
             raise HTTPException(404, "transcript not found") from None
@@ -877,7 +963,7 @@ def build_routes(deps: RouteDeps, store: VoiceStore | None = None):
         except NotFound:
             raise HTTPException(404, "transcript not found") from None
         await reindex(identity, saved)
-        return brief(saved)
+        return brief(saved, identity)
 
     @router.delete("/transcripts/{tid}", status_code=204)
     async def delete_transcript(tid: str, identity: Identity = Depends(deps.identity)) -> Response:

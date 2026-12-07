@@ -36,6 +36,7 @@ from wasifyai_platform_sdk import (
 
 from wasifyai_voice.book import build_book
 from wasifyai_voice.dub import build_dub
+from wasifyai_voice.made import index_words, made_of, made_out
 from wasifyai_voice.runtime import NotAvailable, engine_for, store_for
 from wasifyai_voice.store import NotFound, new_id
 from wasifyai_voice.tools import build_tools
@@ -71,6 +72,7 @@ class SpeakState(TypedDict, total=False):
     clip_id: str
     video_url: str
     language: str  # dubbing: the language to dub into
+    source_language: str  # dub_script: the language the recording is in (else found by the model)
     segments: list[
         dict[str, Any]
     ]  # dubbing: the script, a line with its times, words and translation
@@ -78,6 +80,7 @@ class SpeakState(TypedDict, total=False):
     voice_from: str  # dub: speaker | saved | builtin
     vocals_track: str
     background_track: str
+    note: str  # dub_script: what could not be done as asked (no separator here), in words
     transcribe_model: str
     separate_model: str
     fit: dict[str, Any]
@@ -112,6 +115,7 @@ class SpeakState(TypedDict, total=False):
     sample_rate: int
     load_s: float
     elapsed_s: float
+    made_with: dict[str, Any] | None  # what made it (ADR-0111); the price to an admin only
     status: Status
     refusal: dict[str, str]
 
@@ -250,14 +254,16 @@ def build_speak(caps: Capabilities, checkpointer: Any):
         key = f"speech/{speech_id}.wav"
         await caps.storage.put(key, result.wav, "audio/wav")
         ctx = require_context()
+        made = made_of(result, model)
         store_for(app_state).add_speech(
             ctx.tenant_id, ctx.user_id, text=state["text"], model_id=model.id,
             voice=state.get("voice_id") or None, options=options,
             seconds=round(result.seconds, 2), sample_rate=result.sample_rate, audio_key=key,
             load_s=round(result.load_s, 2), elapsed_s=round(result.elapsed_s, 2),
             speech_id=speech_id, mode=mode, saved_voice_id=state.get("saved_voice") or None,
+            made_with=made,
         )  # fmt: skip
-        await caps.index_creation("speech", speech_id, state["text"])  # ADR-0041
+        await caps.index_creation("speech", speech_id, index_words(state["text"], made))
         await caps.record_usage(
             SPEECH_CREATED, 1, "speeches", speech_id=speech_id, model=model.id, mode=mode,
             seconds=round(result.seconds, 2), characters=len(state["text"]),
@@ -266,7 +272,7 @@ def build_speak(caps: Capabilities, checkpointer: Any):
             "speech_id": speech_id, "audio_url": await caps.storage.url(key),
             "seconds": round(result.seconds, 2), "sample_rate": result.sample_rate,
             "load_s": round(result.load_s, 2), "elapsed_s": round(result.elapsed_s, 2),
-            "status": "done",
+            "made_with": made_out(made, ctx.role == "admin"), "status": "done",
         }  # fmt: skip
 
     # ---- music ---------------------------------------------------------------------------
@@ -323,14 +329,17 @@ def build_speak(caps: Capabilities, checkpointer: Any):
         await caps.storage.put(key, result.wav, "audio/wav")
         ctx = require_context()
         title = (state.get("title") or "").strip()[:120] or _title(req.description)
+        made = made_of(result, model)
         store_for(app_state).add_track(
             ctx.tenant_id, ctx.user_id, title=title, mode=req.mode, description=req.description,
             lyrics=req.lyrics, instrumental=req.instrumental, model_id=model.id,
             options=req.options, seed=result.seed, seconds=round(result.seconds, 2),
             sample_rate=result.sample_rate, audio_key=key, load_s=round(result.load_s, 2),
-            elapsed_s=round(result.elapsed_s, 2), track_id=track_id,
+            elapsed_s=round(result.elapsed_s, 2), track_id=track_id, made_with=made,
         )  # fmt: skip
-        await caps.index_creation("track", track_id, f"{title}. {req.description}. {req.lyrics}")
+        await caps.index_creation(
+            "track", track_id, index_words(f"{title}. {req.description}. {req.lyrics}", made)
+        )
         await caps.record_usage(
             MUSIC_CREATED, 1, "tracks", track_id=track_id, model=model.id, mode=req.mode,
             seconds=round(result.seconds, 2),
@@ -339,7 +348,8 @@ def build_speak(caps: Capabilities, checkpointer: Any):
             "track_id": track_id, "audio_url": await caps.storage.url(key), "title": title,
             "seconds": round(result.seconds, 2), "sample_rate": result.sample_rate,
             "seed": result.seed or 0, "load_s": round(result.load_s, 2),
-            "elapsed_s": round(result.elapsed_s, 2), "status": "done",
+            "elapsed_s": round(result.elapsed_s, 2),
+            "made_with": made_out(made, ctx.role == "admin"), "status": "done",
         }  # fmt: skip
 
     # ---- changing a clip -------------------------------------------------------------------
@@ -400,15 +410,17 @@ def build_speak(caps: Capabilities, checkpointer: Any):
             "action": req.action, "ranges": [list(r) for r in req.ranges],
             "strength": req.strength, "extend_s": req.extend_s,
         }  # fmt: skip
+        made = made_of(result, model)
         store.add_track(
             ctx.tenant_id, ctx.user_id, title=title, mode="edit", description=req.description,
             lyrics=source["lyrics"], instrumental=source["instrumental"], model_id=model.id,
             options=req.options, seed=result.seed, seconds=round(result.seconds, 2),
             sample_rate=result.sample_rate, audio_key=key, load_s=round(result.load_s, 2),
             elapsed_s=round(result.elapsed_s, 2), track_id=track_id, parent_id=source["id"],
-            edit=edit,
+            edit=edit, made_with=made,
         )  # fmt: skip
-        await caps.index_creation("track", track_id, f"{title}. {req.description}")
+        words = index_words(f"{title}. {req.description}", made)
+        await caps.index_creation("track", track_id, words)
         await caps.record_usage(
             MUSIC_CREATED, 1, "tracks", track_id=track_id, model=model.id, mode="edit",
             seconds=round(result.seconds, 2),

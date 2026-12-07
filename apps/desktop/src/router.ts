@@ -32,6 +32,12 @@ export type Route =
   | "videobuilder"
   | "creative"
   | "model3d"
+  | "code"
+  | "extensions"
+  | "scheduled"
+  | "meetings"
+  | "record"
+  | "people"
   | "train"
   | "creations"
   | "videos";
@@ -66,6 +72,12 @@ const PATHS: Record<Route, string> = {
   videobuilder: "/video/builder",
   creative: "/creative",
   model3d: "/images/3d",
+  code: "/code",
+  extensions: "/extensions",
+  scheduled: "/scheduled",
+  meetings: "/meetings",
+  record: "/meetings/record",
+  people: "/meetings/people",
   train: "/train",
   videos: "/video/library",
 };
@@ -82,6 +94,28 @@ export function parseNotebook(hash: string): string | null {
 
 export function notebookPath(id: string | null): string {
   return id ? `/notebooks/${id}` : "/notebooks";
+}
+
+/** The coding session a hash opens (`#/code/<id>`), or null: the projects. */
+export function parseCodeSession(hash: string): string | null {
+  const path = hash.replace(/^#/, "").split("?")[0] ?? "";
+  const m = /^\/code\/([A-Za-z0-9-]{1,64})$/.exec(path);
+  return m?.[1] ?? null;
+}
+
+export function codePath(id: string | null): string {
+  return id ? `/code/${id}` : "/code";
+}
+
+/** The meeting a hash opens (`#/meetings/<id>`), or null: the list. */
+export function parseMeeting(hash: string): string | null {
+  const path = hash.replace(/^#/, "").split("?")[0] ?? "";
+  const m = /^\/meetings\/([0-9a-f]{32})$/.exec(path);
+  return m?.[1] ?? null;
+}
+
+export function meetingPath(id: string | null): string {
+  return id ? `/meetings/${id}` : "/meetings";
 }
 
 export function routePath(route: Route): string {
@@ -105,6 +139,8 @@ export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, "").split("?")[0] || "/";
   if (parseConversation(hash)) return "home";
   if (parseNotebook(hash)) return "notebook";
+  if (parseCodeSession(hash)) return "code";
+  if (parseMeeting(hash)) return "meetings";
   const found = (Object.keys(PATHS) as Route[]).find((r) => PATHS[r] === path);
   return found ?? "home";
 }

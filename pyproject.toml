@@ -10,7 +10,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1.380", "ht
 
 [tool.uv.workspace]
 members = ["services/*", "packages/contracts", "packages/platform-sdk", "products/*"]
-exclude = ["products/hello", "products/media-demo", "services/comfyui"]   # config-only samples; a container-only service
+exclude = ["products/hello", "products/media-demo", "services/comfyui", "services/coding-engine"]   # config-only samples; a container-only service; the coding engine's pins (no package of ours)
 
 [tool.uv.sources]
 wasifyai-api = { workspace = true }
@@ -24,6 +24,8 @@ wasifyai-video = { workspace = true }
 wasifyai-model3d = { workspace = true }
 wasifyai-creative = { workspace = true }
 wasifyai-training = { workspace = true }
+wasifyai-code = { workspace = true }
+wasifyai-meetings = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -44,12 +46,12 @@ extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.pyright]
 include = ["services", "packages", "products"]
-# their libraries (torch, EchoMimic, AI Toolkit) exist only inside their own environments
-exclude = ["services/api/src/wasifyai_api/lipsync_server", "services/api/src/wasifyai_api/music_analysis_worker.py", "services/api/src/wasifyai_api/training_aitk_run.py", "services/comfyui", ".lipsync", "**/node_modules", "**/.venv"]
+# their libraries (torch, MuseTalk, Indic Parler-TTS, AI Toolkit) exist only inside their own environments
+exclude = ["services/api/src/wasifyai_api/lipsync_server", "services/api/src/wasifyai_api/indic_server", "services/api/src/wasifyai_api/music_analysis_worker.py", "services/api/src/wasifyai_api/training_aitk_run.py", "services/coding-engine", "services/comfyui", ".lipsync", "**/node_modules", "**/.venv"]
 typeCheckingMode = "standard"
 # Test helper modules (conftest, fake_comfyui) are imported by name; pytest puts their folders on
 # sys.path, so tell pyright too.
-extraPaths = ["products/wasifyai-image/tests", "products/wasifyai-video/tests", "products/wasifyai-model3d/tests", "products/wasifyai-creative/tests", "products/wasifyai-training/tests", "products/wasifyai-assistant/tests", "products/wasifyai-notebooks/tests", "products/wasifyai-voice/tests", "services/media-worker/tests", "services/engine-worker/tests"]
+extraPaths = ["products/wasifyai-image/tests", "products/wasifyai-video/tests", "products/wasifyai-model3d/tests", "products/wasifyai-creative/tests", "products/wasifyai-training/tests", "products/wasifyai-assistant/tests", "products/wasifyai-notebooks/tests", "products/wasifyai-voice/tests", "products/wasifyai-code/tests", "products/wasifyai-meetings/tests", "services/media-worker/tests", "services/engine-worker/tests"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

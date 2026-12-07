@@ -433,7 +433,15 @@ TAINTED = (
 )
 
 DECLINED = "The person chose not to do this, so it was not done. Do not try it again."
-MOVED_ON = "The person went on without answering, so it was not done."
+# The person wrote instead of answering the card. The card says it to them; the model is told that
+# a yes in their next message is not an approval and to ask again with a new card: in the day 2
+# trial a typed "yes, go ahead" got "it was not approved" and nothing more.
+MOVED_ON = "Not done: you wrote a message instead of answering this card."
+MOVED_ON_MODEL = (
+    "The person wrote a message instead of answering the card, so it was not done. If their next "
+    "message agrees to it or asks for it again, propose it again so a new card asks them; never "
+    "say it was done."
+)
 
 
 def taint_outcome(result: ActionResult) -> ToolOutcome | None:
@@ -592,15 +600,16 @@ def card_fields(action: Action, params: dict[str, Any]) -> list[dict[str, Any]]:
     fields: list[dict[str, Any]] = []
     for name, raw in (schema.get("properties") or {}).items():
         spec = _spec(raw if isinstance(raw, dict) else {})
-        if spec.get("type") in ("object", "array") or "$ref" in spec or "allOf" in spec:
-            continue  # a list or a rectangle is not typed in a field; it is kept as proposed
+        if "$ref" in spec or "allOf" in spec:
+            continue  # a rectangle is not typed in a field; it is kept as proposed
         choices = spec.get("enum")
         kind = (
             "choice"
             if isinstance(choices, list)
             else FIELD_KINDS.get(str(spec.get("type")), "text")
         )
-        if kind == "text" and (spec.get("maxLength") or 0) > LONG_TEXT:
+        structured = spec.get("type") in ("object", "array")
+        if structured or (kind == "text" and (spec.get("maxLength") or 0) > LONG_TEXT):
             kind = "long_text"
         row: dict[str, Any] = {
             "name": name,
@@ -617,6 +626,11 @@ def card_fields(action: Action, params: dict[str, Any]) -> list[dict[str, Any]]:
                 row[out] = spec[key]
         if name in params and isinstance(params[name], str | int | float | bool):
             row["value"] = params[name]
+        elif structured and isinstance(params.get(name), dict | list) and params[name]:
+            # (an empty list or object leaves the field empty, not "[]": the action's default)
+            # an object (another app's tool arguments, such as the code it will run) is shown as
+            # JSON the person can read and edit; the action parses the edited text back
+            row["value"] = json.dumps(params[name], indent=2, ensure_ascii=False)
         fields.append(row)
     return fields
 

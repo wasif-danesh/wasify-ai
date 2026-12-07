@@ -290,7 +290,7 @@ async def test_a_failure_in_a_later_chapter_keeps_the_chapters_before_it(tmp_pat
     with pytest.raises(RunError) as e:
         await rig.run(task="audiobook", title="B", chapters=CHAPTERS)
     assert e.value.code == "engine_stopped" and e.value.retryable
-    assert "Chapters 1 to 1 were kept in Your music." in e.value.message
+    assert "Chapters 1 to 1 were kept in the Library." in e.value.message
     assert [t["title"] for t in store_for(rig.state).list_tracks("t1", "u1")] == [
         "B - 1. The Storm"
     ]
@@ -305,3 +305,11 @@ async def test_a_failure_at_the_start_says_nothing_was_kept(tmp_path, ctx):  # n
         "Nothing was kept." in e.value.message
         and store_for(rig.state).list_tracks("t1", "u1") == []
     )
+
+
+def test_a_bengali_chapter_is_cut_at_the_danda():
+    """Bengali and Hindi end a sentence with the danda (।), not a full stop (L7)."""
+    text = "আজ আবহাওয়া খুব সুন্দর। " * 30
+    pieces = audiobook.split_pieces(text, limit=120)
+    assert len(pieces) > 1
+    assert all(p.text.endswith("।") and len(p.text) <= 120 for p in pieces)

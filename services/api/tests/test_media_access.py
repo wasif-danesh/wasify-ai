@@ -172,7 +172,7 @@ async def test_test_connection_uses_a_proposed_binding_or_the_saved_one_and_neve
 def _token(sub, email, verified):
     now = int(time.time())
     claims = {
-        "iss": "wasifyai-web", "aud": "wasifyai-api", "iat": now, "exp": now + 300,
+        "iss": "wasifyai-web", "aud": "wasifyai-api", "iat": now, "exp": now + 3600,
         "sub": sub, "email": email, "email_verified": verified,
     }  # fmt: skip
     return "Bearer " + jwt.encode(claims, SECRET, algorithm="HS256")

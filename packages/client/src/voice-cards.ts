@@ -1,6 +1,8 @@
 // The voice product's speeches, transcripts, music and talking videos as My creations shows them. They open the
 // shared voice screens, which hold the history.
 
+import { type MadeWith, madeWithOf } from "./made-with";
+
 /** What a card needs of each kind. */
 export type SongCard = {
   id: string;
@@ -13,6 +15,8 @@ export type SongCard = {
   seconds?: number;
   /** what kind of track: song, sfx, edit, stem, converted, dubbed, chapter… */
   mode?: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 export type SpeechCard = {
   id: string;
@@ -21,6 +25,8 @@ export type SpeechCard = {
   seconds: number;
   created_at: string;
   audio_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 export type TranscriptCard = {
   id: string;
@@ -29,6 +35,8 @@ export type TranscriptCard = {
   seconds: number;
   status: "done";
   created_at: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 export type LipSyncCard = {
   id: string;
@@ -38,6 +46,8 @@ export type LipSyncCard = {
   created_at: string;
   video_url: string;
   poster_url: string | null;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type VoiceSpeech = {
@@ -48,6 +58,8 @@ export type VoiceSpeech = {
   seconds: number;
   created_at: string;
   audio_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type VoiceTranscript = {
@@ -56,6 +68,8 @@ export type VoiceTranscript = {
   text?: string;
   seconds?: number;
   created_at: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type VoiceTrack = {
@@ -67,6 +81,8 @@ export type VoiceTrack = {
   parent_id?: string | null;
   seconds?: number;
   mode?: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type VoiceClip = {
@@ -79,6 +95,8 @@ export type VoiceClip = {
   created_at: string;
   video_url: string;
   picture_url?: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export function speechFromVoice(s: VoiceSpeech): SpeechCard {
@@ -89,6 +107,7 @@ export function speechFromVoice(s: VoiceSpeech): SpeechCard {
     seconds: s.seconds,
     created_at: s.created_at,
     audio_url: s.audio_url,
+    made_with: madeWithOf(s.made_with),
   };
 }
 
@@ -100,6 +119,7 @@ export function transcriptFromVoice(t: VoiceTranscript): TranscriptCard {
     seconds: t.seconds ?? 0,
     status: "done",
     created_at: t.created_at,
+    made_with: madeWithOf(t.made_with),
   };
 }
 
@@ -114,6 +134,7 @@ export function trackFromVoice(t: VoiceTrack): SongCard {
     parent_id: t.parent_id ?? null,
     seconds: t.seconds,
     mode: t.mode,
+    made_with: madeWithOf(t.made_with),
   };
 }
 
@@ -127,5 +148,6 @@ export function clipFromVoice(c: VoiceClip): LipSyncCard {
     created_at: c.created_at,
     video_url: c.video_url,
     poster_url: c.picture_url ?? null,
+    made_with: madeWithOf(c.made_with),
   };
 }

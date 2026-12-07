@@ -21,6 +21,7 @@ from wasifyai_platform_sdk import (
     parse_ids,
     write_to_path,
 )
+from wasifyai_platform_sdk.made_with import shown_to
 
 from wasifyai_image import prompts
 from wasifyai_image.images import ImageRecord, ImageStore, image_store
@@ -48,6 +49,9 @@ class ImageSummary(BaseModel):
     favourite: bool = False
     # the picture of the library this one was made from (Edit, Inpaint, Reference), or null
     source_id: str | None = None
+    # what made it (ADR-0111): model, where it ran, the price (admins only) and the time; null on
+    # items made before there was one
+    made_with: dict | None = None
 
 
 class ImageUpdate(BaseModel):
@@ -97,7 +101,12 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
     def images() -> ImageStore:
         return store or image_store(deps.engine)
 
-    async def summary(image: ImageRecord) -> ImageSummary:
+    def sees_prices(identity: Identity) -> bool:
+        """The price of a cloud run (ADR-0111): the desktop's person pays it; on the web the
+        service does, and only an admin sees it."""
+        return identity.role == "admin" or deps.state.desktop_dir is not None
+
+    async def summary(image: ImageRecord, identity: Identity) -> ImageSummary:
         assert deps.storage is not None, "object storage is not configured"
         assert image.created_at is not None
         return ImageSummary(
@@ -106,6 +115,7 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
             image_url=await deps.storage.url(image.image_key),
             thumb_url=await deps.storage.url(image.thumb_key),
             recipe=image.recipe, favourite=image.favourite, source_id=image.source_id,
+            made_with=shown_to(image.made_with, sees_prices(identity)),
         )  # fmt: skip
 
     @router.post("/images/import", response_model=ImageSummary, status_code=201)
@@ -132,7 +142,7 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
         except UploadError as e:
             raise HTTPException(e.status, e.message) from None
         with deps.acting_as(identity, PRODUCT_ID):
-            return await summary(made)
+            return await summary(made, identity)
 
     @router.get("/images", response_model=ImagePage)
     async def list_images(
@@ -147,7 +157,7 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
         if wanted is not None:
             found = [await images().get(identity.tenant_id, identity.user_id, i) for i in wanted]
             with deps.acting_as(identity, PRODUCT_ID):
-                got = [await summary(i) for i in found if i is not None]
+                got = [await summary(i, identity) for i in found if i is not None]
             return ImagePage(images=got, next_before=None)
         rows = await images().list(
             identity.tenant_id,
@@ -159,7 +169,7 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
         )
         page, more = rows[:limit], len(rows) > limit
         with deps.acting_as(identity, PRODUCT_ID):
-            items = [await summary(i) for i in page]
+            items = [await summary(i, identity) for i in page]
         return ImagePage(images=items, next_before=page[-1].created_at if more and page else None)
 
     @router.get("/images/{image_id}", response_model=ImageSummary)
@@ -168,7 +178,7 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
         if image is None:  # also what another user's image looks like: no existence leak
             raise HTTPException(404, "image not found")
         with deps.acting_as(identity, PRODUCT_ID):
-            return await summary(image)
+            return await summary(image, identity)
 
     @router.patch("/images/{image_id}", response_model=ImageSummary)
     async def update_image(
@@ -182,7 +192,7 @@ def build_routes(deps: RouteDeps, store: ImageStore | None = None) -> APIRouter:
         if not found or image is None:
             raise HTTPException(404, "image not found")
         with deps.acting_as(identity, PRODUCT_ID):
-            return await summary(image)
+            return await summary(image, identity)
 
     @router.post("/images/{image_id}/export", response_model=Exported)
     async def export_image(

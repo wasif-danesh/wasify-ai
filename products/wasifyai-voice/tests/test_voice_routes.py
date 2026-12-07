@@ -127,6 +127,20 @@ def test_a_wav_is_transcribed_kept_and_findable(api):
     assert c.get(f"transcripts/{t['id']}").status_code == 404
 
 
+def test_the_language_of_a_recording_goes_to_the_model_that_writes_it(api):
+    # voice languages plan, stage L4: Parakeet writes 25 European languages, not Bengali
+    c, engine, _ = api
+    assert upload(c, language="de-DE").status_code == 201
+    assert engine.transcribed[-1][2] == {"language": "de"}
+    assert upload(c).status_code == 201
+    assert "language" not in engine.transcribed[-1][2]  # found by the model itself
+    r = upload(c, language="bn")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "wrong_language"
+    assert "Bengali" in r.json()["detail"]["message"]
+    r = upload(c, language="xx")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "unknown_language"
+
+
 def test_a_transcript_is_exported_as_text_subrip_or_webvtt(api):
     c, *_ = api
     t = upload(c, "a.wav", title="My talk").json()
@@ -431,7 +445,8 @@ def seed_clip(state, clip_id="c1", script="Welcome everybody"):
     finally:
         reset_context(token)
     return store_for(state).add_clip(
-        "t1", "u1", title="Greeting", model_id="echomimic-v3-flash", picture_key="lipsync/pictures/p.png",
+        "t1", "u1", title="Greeting", model_id="musetalk-v15",
+        picture_key="lipsync/pictures/p.png",
         video_key=f"lipsync/{clip_id}.mp4", voice={"kind": "speech", "id": "s"}, script=script,
         seconds=2, fps=25, width=80, height=60,
         load_s=0, elapsed_s=1, clip_id=clip_id,
@@ -549,3 +564,14 @@ def test_runtime_and_lip_sync_state_come_from_the_local_engine(api):
     engine.lipsync_sidecar = Sidecar()
     assert c.get("runtime").json()["backend"] == "metal"
     assert c.get("lipsync-engine").json()["installed"] is True
+
+
+def test_routes_that_call_the_engine_themselves_do_it_as_the_person(api):
+    """On the web the speech engine is a worker job tied to the person who asked; a route that
+    calls it outside a run must give it that context, or it fails with "no RunContext"."""
+    c, engine, state = api
+    seed_speech(state)
+    assert upload(c).status_code == 201
+    assert c.post("words", json={"kind": "speech", "id": "abc"}).status_code == 200
+    assert c.post("read-aloud", json={"text": "Hello there."}).status_code == 200
+    assert engine.contexts == [("t1", "u1")] * 3

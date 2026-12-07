@@ -15,7 +15,7 @@ ComfyUI, with no new service.
 | Precision | half precision on the Mac's GPU now gives the same picture as the fp32 setting ADR-0037 needed (34 s against 13 s at the small size), so the engine starts ComfyUI with no extra arguments; the `scripts/comfyui-video.sh` second server is for the web only |
 | The engine | the product runs as on the web: the graph checks the request, starts a `video.generate` or `video.animate` job, the same in-process worker and ComfyUI sidecar as images run it, a still from the first frame is made with ffmpeg (`imageio-ffmpeg`), the clip is saved, indexed and counted. Clips live in the `videos` table of `wasifyai.db` (`SqliteVideoStore`, created on first use; a clip that stays "working" for 90 minutes is marked failed), and `video_index_source` serves My creations search. One clip at a time per person |
 | Routes | `/products/wasifyai-video/runs`, `GET /videos` (`status`, `ids`), `GET/DELETE /videos/{id}`, `/videos/{id}/download`, and `POST /videos/{id}/export` (copies the MP4 to `~/Downloads` or `WASIFYAI_EXPORT_DIR`, never overwrites, as for images) |
-| The window | Video > Create (`#/video/create`), Animate an image (`#/video/animate`), Extend video (`#/video/extend`), Your videos (`#/video/library`): `VideoWorkspace`, `ExtendForm` and `VideoLibrary` in `packages/ui`, `createVideosApi` and `videoFlowReducer` in `packages/client`. The page shows the model and whether it is on the computer, the fit, and the same notices as Create (placeholder clips until the image engine is set up, the model missing, tight memory). The result is a player with Save a copy; a clip being made carries on if the person leaves the screen and shows as "Being made" in Your videos |
+| The window | Video > Create (`#/video/create`), Animate an image (`#/video/animate`), Extend video (`#/video/extend`), Your videos (`#/video/library`): `VideoWorkspace`, `ExtendForm` and `VideoLibrary` in `packages/ui`, `createVideosApi` and `videoFlowReducer` in `packages/client`. The page shows the model and whether it is on the computer, the fit, and the same notices as Create (placeholder clips until the image engine is set up, the model missing, tight memory). The result is a player with Save a copy; a clip being made carries on if the person leaves the screen and shows as "Being made" in Your videos. A finished clip keeps what made it (`made_with`, ADR-0111, MW1): Model, Ran on and Took in the details and one line under the result |
 
 Found while building this: My creations search failed (an error response) for any hit that was a music track or a
 saved voice, because the voice product indexes those two kinds and the search vocabulary did not list them. They are
@@ -49,6 +49,28 @@ refuses what the chosen model cannot do before any work. The window sends the ch
 Video items it cannot do, and `GET /desktop/models` gives each entry `can`; a pinned model the product does not list is
 not shown. Wan runs on its fp16 files (57 GB): torch has no float8 on Apple's graphics chip, so the fp8 ones do not
 load. Its picture to video workflow (`wan2.2-14b-i2v`) is written but waits for its own fp16 files.
+
+### Cloud models (ADR-0100, stage CP5)
+
+With a Runware, WaveSpeed or fal.ai key (Settings › Cloud keys, under Media), the picker's
+Cloud tab offers Gemini Omni Flash 1.2, Seedance 2.5, MiniMax H3 Max, MiniMax H3 Max Turbo and Grok Imagine Video 1.5
+lite and, since 2026-11-30, Kling 3.0, Wan 3.0, HappyHorse 1.0 and LTX-2.5 Fast, each once, "from" its lowest price per
+second with the keys there are. Every offer makes and animates a clip (720p, 768p for H3; no sound, except HappyHorse
+and LTX-2.5 on WaveSpeed, which have no switch for it; the length nearest the one asked that the model takes, an even
+one from 6 s for LTX-2.5 on fal.ai). Extend runs on Gemini Omni with a Runware key, Seedance with a Runware or WaveSpeed
+key, H3 with a fal.ai key and HappyHorse with a WaveSpeed key; Grok, Kling, Wan and LTX-2.5 do not extend
+(`docs/spikes/video-models-2026-11.md`; the four were run for real on every offer on 2026-11-30). The Cloud tab's
+`can` says what a model can do with the keys there are, and the Video screen blocks a mode it cannot do before Make. A
+provider that refuses before running (an upload refused counts) hands the job to the next offer; the requests are in
+`services/media-worker/.../cloud_recipes.py`. The clip to extend goes to fal.ai's and WaveSpeed's file stores, and to
+Runware with its `mediaStorage` task.
+
+A cloud Extend is sent what this computer's model would be sent (the whole clip, or its last second when it is long) and
+answers that clip with the new part after it (the worker's `extended` output). The video product keeps its own clip up to
+what it sent, brings the new clip to the source's size and 24 frames a second, and joins them (`join_clips` with a
+`size`). Not yet known, for CP13: whether each provider takes a one second clip to extend, and whether Runware's and
+WaveSpeed's Seedance answer the whole clip or only the new part (the join assumes the whole). The clip's row keeps the
+frames asked for; a provider's own length can differ by a little. Checked against fakes only.
 
 ## Video Builder (ADR-0077, stages V1a to V1c and MG1; experimental)
 

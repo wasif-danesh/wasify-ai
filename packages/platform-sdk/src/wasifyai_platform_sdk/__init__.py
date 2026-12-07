@@ -52,6 +52,7 @@ from wasifyai_platform_sdk.jobs import (
     await_job,
     input_image_name,
 )
+from wasifyai_platform_sdk.made_with import Helper, MadeWith
 from wasifyai_platform_sdk.media_backends import (
     BACKENDS,
     ENGINE_WORKERS,
@@ -279,6 +280,8 @@ __all__ = [
     "JobFailed",
     "JobOutput",
     "JobResult",
+    "Helper",
+    "MadeWith",
     "await_job",
     "InMemoryRunStore",
     "RedisRunStore",

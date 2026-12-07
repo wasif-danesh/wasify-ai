@@ -19,6 +19,25 @@ NotebookSearch = Callable[[str, str, str, int], Awaitable[list[dict[str, Any]]]]
 # (tenant, user, query, limit) -> passages; raises ToolUnavailable
 
 
+def _supported(engine: Any) -> bool:
+    """Whether an engine can run on this kind of computer. A web engine is a cloud or worker one
+    with no installer of its own: it is supported (test E, 2026-11-21: app.status failed on the
+    web for 3D and Motion graphics)."""
+    installer = getattr(engine, "installer", None)
+    return installer is None or bool(installer.supported)
+
+
+def _chat_runs_here(state: Any) -> bool:
+    """Whether the chat answers with a model on this computer, as against the person's own plan or a
+    cloud model on a key."""
+    plan = getattr(state, "chat_plan", None)
+    if plan is not None and plan.choices.get() is not None:
+        return False
+    keys = getattr(state, "own_keys", None)
+    known = getattr(keys, "known", None)
+    return not (callable(known) and known("chat") is not None)
+
+
 class ApiToolHost:
     def __init__(
         self,
@@ -190,12 +209,15 @@ class ApiToolHost:
             return Readiness.ready()
         if need.kind == "runtime" and need.name == "video-builder":
             builder = state.video_builder
-            if builder is None or not builder.installer.supported:
+            if builder is None or not _supported(builder):
                 return Readiness.unavailable(
                     "Motion graphics is not available on this kind of computer yet."
                 )
             if not builder.ready():
-                why = builder.media_problem() if builder.install() is not None else None
+                if hasattr(builder, "install"):
+                    why = builder.media_problem() if builder.install() is not None else None
+                else:  # the web's: it says what is missing itself
+                    why = builder.problem()
                 return Readiness.needs_setup(
                     why or "Set up Motion graphics first (a download of a few hundred megabytes).",
                     ui="motion",
@@ -212,7 +234,7 @@ class ApiToolHost:
             return Readiness.ready()
         if need.kind == "runtime" and need.name == "model3d":
             engine = state.model3d
-            if engine is None or not engine.installer.supported:
+            if engine is None or not _supported(engine):
                 return Readiness.unavailable(
                     "3D models are not available on this kind of computer yet."
                 )
@@ -220,6 +242,37 @@ class ApiToolHost:
                 return Readiness.needs_setup(
                     "Set up 3D first (a download of about 9 GB, shown before it starts).",
                     ui="model3d",
+                )
+            return Readiness.ready()
+        if need.kind == "runtime" and need.name == "meetings":
+            try:
+                from wasifyai_meetings.runtime import speaker_model_path
+            except ImportError:
+                return Readiness.unavailable("Meetings are not part of this build.")
+            if not state.desktop_dir:
+                # the web (ADR-0108 decision 7): from a file, written down in the cloud; whether
+                # an admin chose a cloud model is said when one is made
+                if state.meetings_store is None:
+                    return Readiness.unavailable("Meetings are not set up on this server.")
+                return Readiness.ready()
+            if speaker_model_path(state) is None:
+                return Readiness.needs_setup(
+                    "Get the speaker model first, in Models "
+                    "(about 490 MB, shown before it starts).",
+                    ui="models",
+                )
+            return Readiness.ready()
+        if need.kind == "runtime" and need.name == "coding":
+            server, gateway = state.coding_server, state.coding_gateway
+            if server is None or gateway is None or not server.supported:
+                return Readiness.unavailable(
+                    "The coding engine is not available for this computer yet."
+                )
+            if server.install is None:
+                return Readiness.needs_setup(
+                    "Set up the coding engine first, in Settings under Optional parts "
+                    "(about 375 MB).",
+                    ui="models",
                 )
             return Readiness.ready()
         if need.kind == "runtime" and need.name == "music_analysis":
@@ -265,6 +318,7 @@ class ApiToolHost:
             )
         facts["export_folder_set"] = state.export_dir is not None
         # the desktop runs models in one memory slot (ADR-0056): an action that needs a model of its
-        # own pauses the chat model while it runs; the card says so
-        facts["one_slot"] = svc is not None
+        # own pauses the chat model while it runs; the card says so when the chat's model is on
+        # this computer (not on the person's own plan, ADR-0110, nor on a cloud key)
+        facts["one_slot"] = svc is not None and _chat_runs_here(state)
         return facts

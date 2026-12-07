@@ -16,12 +16,34 @@ from typing import Any
 
 import httpx
 
-from wasifyai_platform_sdk.fal import FAL_QUEUE, FalError, FalQueue, ProgressFn
+from wasifyai_platform_sdk.fal import (
+    FAL_QUEUE,
+    FalError,
+    FalQueue,
+    ProgressFn,
+    data_uri,
+    media_type,
+    not_sent,
+    refused_before,
+)
 
 WAVESPEED_API = "https://api.wavespeed.ai/api/v3"
 RUNWARE_API = "https://api.runware.ai/v1"
 WAVESPEED_FAILED = ("failed", "cancelled", "timeout", "deleted")
-RUNWARE_URLS = ("imageURL", "videoURL", "audioURL")
+# objectURL: a 3D model; modelURL: a trained look (CP13: both names)
+RUNWARE_URLS = ("imageURL", "videoURL", "audioURL", "objectURL", "modelURL")
+
+
+def runware_url(d: dict[str, Any]) -> str | None:
+    """Where a finished Runware task's file is: one of `RUNWARE_URLS`, or, for a 3D task,
+    `outputs.files[0].url` (CP13)."""
+    found = next((d[u] for u in RUNWARE_URLS if d.get(u)), None)
+    if found:
+        return str(found)
+    files = (d.get("outputs") or {}).get("files") if isinstance(d.get("outputs"), dict) else None
+    if isinstance(files, list) and files and isinstance(files[0], dict) and files[0].get("url"):
+        return str(files[0]["url"])
+    return None
 
 
 def _said(r: httpx.Response) -> str:
@@ -41,19 +63,22 @@ def _said(r: httpx.Response) -> str:
     return ""
 
 
-def _refused(title: str, r: httpx.Response) -> FalError:
+def _refused(title: str, r: httpx.Response, before: bool = False) -> FalError:
     if r.status_code in (401, 403):
-        return FalError("provider_refused", f"{title} did not accept the key.")
+        return FalError("provider_refused", f"{title} did not accept the key.", before)
     if r.status_code == 429:
-        return FalError("provider_refused", f"{title} says too many requests. Try again soon.")
+        return FalError(
+            "provider_refused", f"{title} says too many requests. Try again soon.", before
+        )
     said = _said(r)
     return FalError(
         "provider_refused",
         f"{title} could not make it: {said}" if said else f"{title} answered {r.status_code}.",
+        before,
     )
 
 
-async def _fetch(
+async def fetch_file(
     http: httpx.AsyncClient, title: str, url: Any, fallback_type: str, wait_s: float
 ) -> tuple[bytes, str]:
     """The file at `url`, fetched without the key, and its type."""
@@ -87,6 +112,42 @@ class WaveSpeedQueue:
         self._poll = poll_s
         self._base = base_url.rstrip("/")
 
+    async def upload(self, data: bytes, name: str) -> str:
+        """Put a file in WaveSpeed's store and answer its address (kept 7 days): ask for a place
+        (`media/uploads`), send the bytes there without the key, use its `download_url`. A refusal
+        here comes before anything runs."""
+        ctype = media_type(data)
+        try:
+            r = await self._http.post(
+                f"{self._base}/media/uploads", headers=self._headers, timeout=30,
+                json={"filename": name, "size": len(data), "content_type": ctype},
+            )  # fmt: skip
+            if r.status_code >= 400:
+                raise _refused(self.title, r, before=True)
+            got = r.json().get("data") or {}
+            spot = got.get("upload") or {}
+            place, address = spot.get("url"), got.get("download_url")
+            if not place or not address:
+                raise FalError("provider_refused", f"{self.title} gave no place to upload.", True)
+            # the address is signed over the headers WaveSpeed names (If-None-Match among them)
+            sent = {"Content-Type": ctype}
+            if isinstance(spot.get("headers"), dict):
+                sent |= {str(k): str(v) for k, v in spot["headers"].items()}
+            up = await self._http.request(
+                str(spot.get("method") or "PUT"), str(place), content=data, headers=sent,
+                timeout=max(60.0, self._timeout),
+            )  # fmt: skip
+        except httpx.HTTPError:
+            raise FalError("connection_lost", f"{self.title} could not be reached.", True) from None
+        except ValueError:
+            nowhere = f"{self.title} gave no place to upload."
+            raise FalError("provider_refused", nowhere, True) from None
+        if up.status_code >= 400:
+            raise FalError(
+                "provider_refused", f"{self.title} did not take the file ({up.status_code}).", True
+            )
+        return str(address)
+
     async def call(
         self, endpoint: str, body: dict[str, Any], on_progress: ProgressFn
     ) -> dict[str, Any]:
@@ -96,10 +157,12 @@ class WaveSpeedQueue:
             r = await self._http.post(
                 f"{self._base}/{endpoint}", json=body, headers=self._headers, timeout=60
             )
-        except httpx.HTTPError:
-            raise FalError("connection_lost", f"{self.title} could not be reached.") from None
+        except httpx.HTTPError as e:
+            raise FalError(
+                "connection_lost", f"{self.title} could not be reached.", not_sent(e)
+            ) from None
         if r.status_code >= 400:
-            raise _refused(self.title, r)
+            raise _refused(self.title, r, refused_before(r))
         pid = (r.json().get("data") or {}).get("id")
         if not pid:
             raise FalError("missing_output", f"{self.title} did not take the request.")
@@ -133,7 +196,7 @@ class WaveSpeedQueue:
         result = await self.call(endpoint, body, on_progress)
         outputs = result.get("outputs") or []
         first = outputs[0] if isinstance(outputs, list) and outputs else None
-        data, ctype = await _fetch(self._http, self.title, first, fallback_type, self._timeout)
+        data, ctype = await fetch_file(self._http, self.title, first, fallback_type, self._timeout)
         return data, ctype, result
 
 
@@ -154,20 +217,68 @@ class RunwareTasks:
         self._poll = poll_s
         self._base = base_url.rstrip("/")
 
-    async def _post(self, tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _post(self, tasks: list[dict[str, Any]], first: bool = False) -> list[dict[str, Any]]:
+        """`first`: the request that starts the task; a refusal of it came before running."""
         try:
             r = await self._http.post(self._base, json=tasks, headers=self._headers, timeout=60)
-        except httpx.HTTPError:
-            raise FalError("connection_lost", f"{self.title} could not be reached.") from None
+        except httpx.HTTPError as e:
+            raise FalError(
+                "connection_lost", f"{self.title} could not be reached.", first and not_sent(e)
+            ) from None
         if r.status_code >= 400:
-            raise _refused(self.title, r)
+            raise _refused(self.title, r, first and refused_before(r))
         j = r.json()
         errors = j.get("errors") or j.get("error")
         if errors:
             said = _said(r) or str(errors)[:300]
-            raise FalError("provider_refused", f"{self.title} could not make it: {said}")
+            raise FalError("provider_refused", f"{self.title} could not make it: {said}", first)
         data = j.get("data") or []
         return [d for d in data if isinstance(d, dict)]
+
+    async def _poll_rows(self, task_id: str) -> list[dict[str, Any]]:
+        """One look at a task under way. Runware answers a look with a 5xx while the task is still
+        processing (2026-11-30: HTTP 500 with `"status": "processing"` in its rows), and a lost
+        connection or a 5xx says nothing about the task: both are looked at again, until the
+        timeout. An error it names, or a 4xx, ends the job."""
+        try:
+            r = await self._http.post(
+                self._base, json=[{"taskType": "getResponse", "taskUUID": task_id}],
+                headers=self._headers, timeout=60,
+            )  # fmt: skip
+        except httpx.HTTPError:
+            return []
+        try:
+            j = r.json()
+        except ValueError:
+            j = {}
+        errors = (j.get("errors") or j.get("error")) if isinstance(j, dict) else None
+        if errors:
+            said = _said(r) or str(errors)[:300]
+            raise FalError("provider_refused", f"{self.title} could not make it: {said}")
+        if 400 <= r.status_code < 500:
+            raise _refused(self.title, r)
+        data = j.get("data") if isinstance(j, dict) else None
+        return [d for d in data or [] if isinstance(d, dict)]
+
+    async def upload(self, data: bytes, name: str) -> str:
+        """A file as a task names it: a picture goes inside the task (a data URI); a clip or a
+        voice, which Runware takes only by address or upload id, goes up first with a
+        `mediaStorage` task and is named by its `mediaUUID`. A refusal here comes before anything
+        runs."""
+        if media_type(data).startswith("image/"):
+            return data_uri(data)
+        task = {
+            "taskType": "mediaStorage", "taskUUID": str(uuid.uuid4()), "operation": "upload",
+            "media": data_uri(data),
+        }  # fmt: skip
+        try:
+            rows = await self._post([task], first=True)
+        except FalError as e:
+            raise FalError(e.code, e.message, True) from None
+        stored = next((d.get("mediaUUID") for d in rows if d.get("mediaUUID")), None)
+        if not stored:
+            raise FalError("provider_refused", f"{self.title} did not keep the file.", True)
+        return str(stored)
 
     async def call(
         self, endpoint: str, body: dict[str, Any], on_progress: ProgressFn
@@ -177,13 +288,9 @@ class RunwareTasks:
         task_id = str(uuid.uuid4())
         task = {**body, "taskUUID": task_id, "model": endpoint, "deliveryMethod": "async"}
         started = time.monotonic()
-        rows = await self._post([task])
+        rows = await self._post([task], first=True)
         while True:
-            done = next(
-                (d for d in rows if d.get("taskUUID") == task_id
-                 and any(d.get(u) for u in RUNWARE_URLS)),
-                None,
-            )  # fmt: skip
+            done = next((d for d in rows if d.get("taskUUID") == task_id and runware_url(d)), None)
             if done is not None:
                 return done
             failed = next(
@@ -198,15 +305,15 @@ class RunwareTasks:
                 raise TimeoutError
             await on_progress(0.4)
             await asyncio.sleep(self._poll)
-            rows = await self._post([{"taskType": "getResponse", "taskUUID": task_id}])
+            rows = await self._poll_rows(task_id)
 
     async def make(
         self, endpoint: str, body: dict[str, Any], field: str, fallback_type: str,
         on_progress: ProgressFn,
     ) -> tuple[bytes, str, dict[str, Any]]:  # fmt: skip
         result = await self.call(endpoint, body, on_progress)
-        url = next((result[u] for u in RUNWARE_URLS if result.get(u)), None)
-        data, ctype = await _fetch(self._http, self.title, url, fallback_type, self._timeout)
+        url = runware_url(result)
+        data, ctype = await fetch_file(self._http, self.title, url, fallback_type, self._timeout)
         return data, ctype, result
 
 

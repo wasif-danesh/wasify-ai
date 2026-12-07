@@ -75,6 +75,13 @@ export function resolveWebItem(
         return page("/train");
       case "creative":
         return page("/creative");
+      case "meetings.list":
+        return page("/meetings");
+      case "meetings.people":
+        return page("/meetings/people");
+      case "meetings.record":
+        // v1 on the web takes a file only: a recording is made in the desktop app (ADR-0108)
+        return { hidden: true };
       case "library":
         // the one Library, whichever kind it shows, and the page of one picture or clip in it (ADR-0093, U8)
         return {
@@ -86,6 +93,11 @@ export function resolveWebItem(
         };
       case "models": // the models of the workers are an admin's to manage; everyone else uses the pickers
         return served.isAdmin ? page("/admin/workers", "/admin/workers") : { hidden: true };
+      case "code.projects":
+      case "code.scheduled":
+      case "code.extensions":
+        // the coding agent works on the person's own computer: not on the web in v1 (ADR-0101)
+        return { hidden: true };
       default:
         return undefined;
     }

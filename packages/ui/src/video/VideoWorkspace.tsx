@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type MadeWith,
   type RunClient,
   type VideoMode,
   type VideoResult,
@@ -21,6 +22,7 @@ import { PictureInput } from "../components/picture-input";
 import { type RecentItem, RecentStrip } from "../components/recent-strip";
 import { Spinner } from "../components/spinner";
 import { Stage, type StageState } from "../components/stage";
+import { madeWithLine } from "../creations/made-with";
 import { takeDraft } from "../draft";
 import { usePicture } from "../hooks/use-picture";
 import { usePictureEvents } from "../hooks/use-picture-events";
@@ -110,6 +112,8 @@ type Shown = {
   seconds: number;
   /** the record, when the clip came from the library (Extend this needs it) */
   summary?: VideoSummary;
+  /** the model, where it ran, the price and the time (ADR-0111) */
+  madeWith?: MadeWith | null;
 };
 
 const KIND: Record<VideoMode, string> = {
@@ -159,6 +163,7 @@ function shownOf(v: VideoSummary): Shown {
     mode: v.mode,
     seconds: v.seconds,
     summary: v,
+    madeWith: v.made_with,
   };
 }
 
@@ -530,6 +535,11 @@ export function VideoWorkspace({
                       {KIND[shown.mode]} · {clipLength(shown.seconds)}
                     </span>
                   </div>
+                  {(shownSummary?.made_with ?? shown.madeWith) ? (
+                    <span className="text-xs" data-slot="made-with">
+                      {madeWithLine(shownSummary?.made_with ?? shown.madeWith)}
+                    </span>
+                  ) : null}
                   {!picked ? <span className="text-xs">It is kept in Your videos.</span> : null}
                   {saved ? <output className="text-sm">{saved}</output> : null}
                   {problem ? (

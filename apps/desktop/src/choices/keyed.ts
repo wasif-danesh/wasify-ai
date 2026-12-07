@@ -1,12 +1,14 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// Cloud models in the picker (ADR-0095, amendment of 2026-11-11): every model of every provider with a key saved for
-// the product in Settings › Your keys is a row under the picker's Cloud tab. Choosing one makes the product run there;
-// choosing a model on this computer takes the product off the cloud. The keys stay saved either way.
 import type { CloudModel, OwnKeysApi } from "@wasifyai/client";
 import type { ModelChoice } from "@wasifyai/ui";
 import { routePath } from "../router";
+// SPDX-License-Identifier: AGPL-3.0-only
+// Cloud models in the picker (ADR-0095, amendment of 2026-11-11; ADR-0100): every model the product's keys in
+// Settings › Your keys can run is a row under the picker's Cloud tab, a media model once whatever provider runs it
+// (each job goes to its cheapest offer with a key). Choosing one makes the product run there; choosing a model on
+// this computer takes the product off the cloud. The keys stay saved either way.
+import { showSettingsGroup } from "../settings-group";
 
-/** A cloud row's picker id: `cloud:<product>:<provider>:<model>` (a model may hold colons: `runware:100@1`). */
+/** A cloud row's picker id: `cloud:<product>:<provider>:<model>` (a model may hold colons). */
 export const cloudId = (product: string, provider: string, model: string) =>
   `cloud:${product}:${provider}:${model}`;
 export const isCloud = (id: string | null | undefined) => Boolean(id?.startsWith("cloud:"));
@@ -27,33 +29,54 @@ export function parseCloud(
 /** The product names, for the picker's Cloud tab when no key is saved. */
 const PRODUCT_TITLES: Record<string, string> = {
   chat: "Chat and writing",
+  media: "Media",
   images: "Images",
   video: "Video",
   voice: "Voice",
+  voiceclone: "Copy or design a voice",
+  transcribe: "Speech to text",
+  voicechange: "Change a voice",
   music: "Music",
   sfx: "Sound effects",
+  split: "Split into parts",
+  musicedit: "Edit music",
   lipsync: "Lip sync",
   model3d: "3D",
+  train: "Train models",
 };
 
 /** What leaves the computer while a product runs on a cloud model. */
 const SENT: Record<string, string> = {
   chat: "what you write",
   voice: "the words it speaks",
+  voiceclone: "the words it speaks and the recording or description of the voice",
+  transcribe: "the recording",
+  voicechange: "the recording and the voice it should sound like",
   music: "what you describe and your lyrics",
   sfx: "what you describe",
+  split: "the recording",
+  musicedit: "the clip and what you describe",
   lipsync: "the picture and the voice",
   model3d: "the picture you add",
+  train: "the pictures and their captions",
 };
 
-/** Settings › Your keys, from the picker's Cloud tab. */
+/** Settings › Cloud keys, from the picker's Cloud tab. */
 export function openYourKeys() {
+  showSettingsGroup("keys");
   window.location.hash = routePath("settings");
-  window.setTimeout(
-    () => document.getElementById("settings-keys")?.scrollIntoView({ block: "start" }),
-    150,
-  );
 }
+
+/** Where Code's model on this computer is put right (LM2): the Model hub, and Settings' language engine. */
+export const codePlaces = {
+  modelHub() {
+    window.location.hash = routePath("models");
+  },
+  languageEngine() {
+    showSettingsGroup("computer");
+    window.location.hash = routePath("settings");
+  },
+};
 
 /** The `cloud` a group's ChoicesApi carries: the product's name and the way to its keys. */
 export function cloudOf(products: string[]) {
@@ -61,13 +84,26 @@ export function cloudOf(products: string[]) {
   return { product: titles.join(" or "), setUp: openYourKeys };
 }
 
+/** Where a cloud row runs, in words: one provider, or the cheapest of several for each job. */
+export function runsOn(m: CloudModel, titles: Record<string, string> = PROVIDER_TITLES): string {
+  const names = (m.providers?.length ? m.providers : [m.provider]).map((p) => titles[p] ?? p);
+  if (names.length < 2) return `Runs on ${m.provider_title} with your key`;
+  return `Runs on the cheapest of ${names.slice(0, -1).join(", ")} or ${names.at(-1)} for each job, with your keys`;
+}
+
+const PROVIDER_TITLES: Record<string, string> = {
+  runware: "Runware",
+  wavespeed: "WaveSpeed",
+  fal: "fal.ai",
+};
+
 export function cloudRow(product: string, m: CloudModel, engineId?: string): ModelChoice {
   const what = SENT[product] ?? "what you describe and the pictures you add";
+  const cheaper = m.cheaper_with ? ` A ${m.cheaper_with} key would make it cheaper.` : "";
   return {
     id: cloudId(product, m.provider, m.model),
     title: m.title,
-    plain:
-      `${m.about} Runs on ${m.provider_title} with your key, which sends ${what} there.`.trim(),
+    plain: `${m.about} ${runsOn(m)}, which sends ${what} there.${cheaper}`.trim(),
     tier: "also",
     state: "ready",
     chosen: m.chosen,
@@ -84,6 +120,7 @@ export function cloudRow(product: string, m: CloudModel, engineId?: string): Mod
     price: m.price,
     ...(m.speed ? { speed: m.speed } : {}),
     works: m.works,
+    ...(m.can?.length ? { can: m.can } : {}),
     ...(engineId ? { engineId } : {}),
   };
 }

@@ -19,6 +19,8 @@ import { JobMeter, WorkingCard } from "../components/create";
 import { Notice } from "../components/notice";
 import { Stepper } from "../components/stepper";
 import type { ImageFlowApi } from "../hooks/use-image-flow";
+import { ModelSelect } from "../models/ModelSelect";
+import { useChoicesFor } from "../models/context";
 import { actions, chips, eyebrow, field, fieldLabel, hint, panel } from "../styles";
 import { BackInBar } from "../window-bar";
 import { CheckIt, EvaluationLine } from "./CheckIt";
@@ -214,7 +216,19 @@ export function Train({
         </Notice>
       ) : null}
       {!writing && state.error ? (
-        <Notice tone="error" title="That did not work">
+        <Notice
+          tone="error"
+          title="That did not work"
+          actions={
+            // training could not be reached: a way out, not a dead end (the keyboard walk of
+            // 2026-11-24 found nothing to press on this screen)
+            home ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => void t.refresh()}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
           {state.error}
         </Notice>
       ) : null}
@@ -293,7 +307,9 @@ function Home({
     if (f.start === "writing" || f.start === "decide") return { tone: "ok", text: "Works here" };
     const status = f.start === "video" ? video.status : state.status;
     const plan = f.start === "video" ? video.setup.setup : setup.setup;
-    if (status === null) return { tone: "no", text: "Looking…" };
+    // a failed read is said, not left at "Looking…" for ever
+    if (status === null)
+      return { tone: "no", text: state.error ? "Could not be checked" : "Looking…" };
     if (status.fit?.verdict === "too_big")
       return { tone: "no", text: `Not enough memory: ${status.fit.reason}` };
     if (status.ready) return { tone: "ok", text: "Works here" };
@@ -924,6 +940,8 @@ function CheckStep({
   const [own, setOwn] = useState("");
   const isVideo = video !== undefined;
   const choosing = useChoices(api, d.kind, isVideo ? "video" : "image");
+  // where a picture look is taught (ADR-0100, CP10): this computer, or a cloud trainer with the person's key
+  const where = useChoicesFor("train");
   const nameId = useId();
   const ownId = useId();
   const items = d.items ?? [];
@@ -1062,6 +1080,14 @@ function CheckStep({
         <Notice tone="warn" title="It cannot start now">
           {noVideo}
         </Notice>
+      ) : null}
+      {where && !isVideo ? (
+        <div className={field}>
+          <span className={fieldLabel}>Where it is taught</span>
+          <div>
+            <ModelSelect group="train" api={where} onChanged={() => choosing.reload()} />
+          </div>
+        </div>
       ) : null}
       <TeachModelSelect
         bases={choosing.choices?.bases ?? []}

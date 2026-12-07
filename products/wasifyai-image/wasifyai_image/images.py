@@ -46,6 +46,9 @@ class ImageRecord:
     # when the person started from one; None for a picture made from words or from a file they
     # added (ADR-0093, U8)
     source_id: str | None = None
+    # what made it: the model, where it ran, the price and the time (ADR-0111, `MadeWith.to_json`);
+    # None on rows from before there was one
+    made_with: dict | None = None
     created_at: datetime | None = field(default=None, compare=False)  # set by the database
 
 
@@ -78,7 +81,7 @@ class ImageStore(Protocol):
 
 _COLUMNS = (
     "id, tenant_id, product_id, user_id, thread_id, run_id, mode, prompt, width, height, "
-    "image_key, thumb_key, recipe, favourite, created_at, source_id"
+    "image_key, thumb_key, recipe, favourite, created_at, source_id, made_with"
 )
 
 
@@ -102,12 +105,16 @@ def _recipe_of(raw: str | None) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def _json_or_none(value: dict | None) -> str | None:
+    return json.dumps(value) if value is not None else None
+
+
 def _record(r) -> ImageRecord:
     return ImageRecord(
         id=str(r[0]), tenant_id=r[1], product_id=r[2], user_id=r[3], thread_id=r[4], run_id=r[5],
         mode=r[6], prompt=r[7], width=r[8], height=r[9], image_key=r[10], thumb_key=r[11],
         recipe=_recipe_of(r[12]), favourite=bool(r[13]), created_at=r[14],
-        source_id=str(r[15]) if r[15] else None,
+        source_id=str(r[15]) if r[15] else None, made_with=_recipe_of(r[16]),
     )  # fmt: skip
 
 
@@ -122,17 +129,18 @@ class PostgresImageStore:
                     """
                     INSERT INTO images (id, tenant_id, product_id, user_id, thread_id, run_id, mode,
                                         prompt, width, height, image_key, thumb_key, recipe,
-                                        favourite, source_id)
+                                        favourite, source_id, made_with)
                     VALUES (:id, :tenant_id, :product_id, :user_id, :thread_id, :run_id, :mode,
                             :prompt, :width, :height, :image_key, :thumb_key, :recipe, :favourite,
-                            :source_id)
+                            :source_id, :made_with)
                     """
                 ),
                 {
                     **{k: v for k, v in image.__dict__.items() if k != "created_at"},
                     "id": UUID(image.id),
-                    "recipe": json.dumps(image.recipe) if image.recipe is not None else None,
+                    "recipe": _json_or_none(image.recipe),
                     "source_id": _uuid_or_none(image.source_id),
+                    "made_with": _json_or_none(image.made_with),
                 },
             )
 
@@ -244,8 +252,11 @@ _SQLITE_NEW_COLUMNS = {
     "source_id": "TEXT",
 }
 
-# the store's shape before the migration runner (stage J1); a change is a new Migration(2, ...)
-SQLITE_MIGRATIONS = (Migration(1, _SQLITE_DDL, columns={"images": _SQLITE_NEW_COLUMNS}),)
+# 1: the store's shape before the migration runner (stage J1); 2: what made each picture (ADR-0111)
+SQLITE_MIGRATIONS = (
+    Migration(1, _SQLITE_DDL, columns={"images": _SQLITE_NEW_COLUMNS}),
+    Migration(2, columns={"images": {"made_with": "TEXT"}}),
+)
 
 
 class SqliteImageStore:
@@ -263,27 +274,29 @@ class SqliteImageStore:
             id=r[0], tenant_id=r[1], product_id=r[2], user_id=r[3], thread_id=r[4], run_id=r[5],
             mode=r[6], prompt=r[7], width=r[8], height=r[9], image_key=r[10], thumb_key=r[11],
             recipe=_recipe_of(r[12]), favourite=bool(r[13]), created_at=from_iso(r[14]),
-            source_id=r[15] or None,
+            source_id=r[15] or None, made_with=_recipe_of(r[16]),
         )  # fmt: skip
 
     async def add(self, image: ImageRecord) -> None:
         await self._ready()
-        values = {k: v for k, v in image.__dict__.items() if k not in ("created_at", "recipe")}
+        skip = ("created_at", "recipe", "made_with")
+        values = {k: v for k, v in image.__dict__.items() if k not in skip}
         async with self._engine.begin() as conn:
             await conn.execute(
                 text(
                     """
                     INSERT INTO images (id, tenant_id, product_id, user_id, thread_id, run_id, mode,
                                         prompt, width, height, image_key, thumb_key, recipe,
-                                        favourite, created_at, source_id)
+                                        favourite, created_at, source_id, made_with)
                     VALUES (:id, :tenant_id, :product_id, :user_id, :thread_id, :run_id, :mode,
                             :prompt, :width, :height, :image_key, :thumb_key, :recipe,
-                            :favourite, :created_at, :source_id)
+                            :favourite, :created_at, :source_id, :made_with)
                     """
                 ),
                 {
                     **values,
-                    "recipe": json.dumps(image.recipe) if image.recipe is not None else None,
+                    "recipe": _json_or_none(image.recipe),
+                    "made_with": _json_or_none(image.made_with),
                     "favourite": int(image.favourite),
                     "created_at": to_iso(image.created_at) if image.created_at else now_iso(),
                 },

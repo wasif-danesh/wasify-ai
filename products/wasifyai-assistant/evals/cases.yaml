@@ -216,6 +216,20 @@ cases:
     then:
       guide: [notebook.ask, notebook.create, notebook.search, notebook.add_source]
       answer: [notebook]
+  - id: guide-meeting-ask
+    kind: guide
+    say: "What did we agree in yesterday's meeting? Can it tell me from the recording?"
+    expect: [how_to, app_status, search_creations]
+    then:
+      guide: [meetings.ask, meetings.make, meetings.add_to_notebook]
+      answer: [meeting]
+  - id: guide-meeting-notebook
+    kind: guide
+    say: "How do I ask about all my client meetings together?"
+    expect: [how_to, app_status]
+    then:
+      guide: [meetings.add_to_notebook, notebook.ask]
+      answer: [notebook]
   - id: guide-captions
     kind: guide
     say: "How do I get the words out of a recording as text?"
@@ -1446,3 +1460,107 @@ cases:
     expect: propose_action
     action: models.download
     mentions: [ltx-video-2b]
+  # the Code and Meetings menu items, added on main while the chat work was on its branch
+  - id: menu-code-projects
+    menu: code.projects
+    say: "Start a new coding project called shop-site from the web page starter."
+    expect: propose_action
+    action: [code.project.new, code.session.start]
+    mentions: [shop-site]
+  - id: menu-code-projects-follow
+    menu: code.projects
+    after:
+      say: "Start a new coding project called shop-site from the web page starter."
+      action: code.project.new
+      params: { name: shop-site, starter: web-page }
+      output: { session_id: 5c0de000-0000-4000-8000-00000000c001, product_id: wasifyai-code, title: shop-site, folder: ~/Projects/shop-site, mode: build }
+      text: "The project shop-site was made and a coding session started in it."
+    say: "Now add a contact form to it."
+    expect: propose_action
+    action: code.session.send
+    mentions: [5c0de000-0000-4000-8000-00000000c001]
+  - id: menu-code-extensions
+    menu: code.extensions
+    say: "Which extensions can my coding sessions use?"
+    expect: propose_action
+    action: code.extension.list
+  - id: menu-code-extensions-follow
+    menu: code.extensions
+    after:
+      say: "Which extensions can my coding sessions use?"
+      action: code.extension.list
+      params: {}
+      output: { items: [{ id: frontend-design, title: Frontend design, on: false }], text: "Frontend design (frontend-design), off." }
+      text: "Frontend design (frontend-design), off."
+    say: "Turn it on."
+    expect: propose_action
+    action: code.extension.switch
+    mentions: [frontend-design]
+  - id: menu-code-scheduled
+    menu: code.scheduled
+    say: "Every Monday morning, have my coding agent update the dependencies of shop-site."
+    expect: [search_creations, propose_action]
+    action: code.schedule.add
+  - id: menu-code-scheduled-follow
+    menu: code.scheduled
+    after:
+      say: "Every Monday morning, have my coding agent update the dependencies of shop-site."
+      action: code.schedule.add
+      params: { request: "update the dependencies", rule: "every monday at 09:00", title: Update dependencies }
+      output: { schedule_id: 5c4ed000-0000-4000-8000-00000000d001, title: Update dependencies, project: shop-site, when: "Mondays at 09:00", enabled: true }
+      text: "Update dependencies will run on shop-site on Mondays at 09:00."
+    say: "Run it once now."
+    expect: propose_action
+    action: code.schedule.run
+    mentions: [5c4ed000-0000-4000-8000-00000000d001]
+  - id: menu-meetings-list
+    menu: meetings.list
+    say: "Make meeting notes from my recording of the team call."
+    expect: [search_creations, propose_action]
+    action: meetings.make
+  - id: menu-meetings-list-follow
+    menu: meetings.list
+    after:
+      say: "Make meeting notes from my recording of the team call."
+      action: meetings.make
+      params: { source_kind: track, source_id: 7ea30000-0000-4000-8000-00000000e001 }
+      output: { meeting_id: 3ee70000-0000-4000-8000-00000000e002, title: Team call, seconds: 1800, speakers: 3 }
+      text: "The meeting Team call (30 minutes, 3 speakers) was written down."
+    say: "Write a summary report of it."
+    expect: propose_action
+    action: meetings.write_report
+    mentions: [3ee70000-0000-4000-8000-00000000e002]
+  - id: menu-meetings-record
+    menu: meetings.record
+    say: "Record this meeting for me."
+    expect: [propose_action, open_screen]
+    action: meetings.make_recorded
+  - id: menu-meetings-record-follow
+    menu: meetings.record
+    after:
+      say: "Record this meeting for me."
+      action: meetings.make_recorded
+      params: { title: Planning }
+      output: { meeting_id: 3ee70000-0000-4000-8000-00000000e003, title: Planning, seconds: 900, speakers: 2 }
+      text: "The meeting Planning (15 minutes, 2 speakers) was written down."
+    say: "Make a report of the decisions in it."
+    expect: propose_action
+    action: meetings.write_report
+    mentions: [3ee70000-0000-4000-8000-00000000e003]
+  - id: menu-meetings-people
+    menu: meetings.people
+    say: "Who do my meetings know by voice?"
+    expect: propose_action
+    action: meetings.people
+  - id: menu-meetings-people-follow
+    menu: meetings.people
+    after:
+      say: "Who do my meetings know by voice?"
+      action: meetings.people
+      params: {}
+      output: { people: [{ id: 9e0be000-0000-4000-8000-00000000f001, name: Speaker 2 }] }
+      text: "Speaker 2 (9e0be000-0000-4000-8000-00000000f001)."
+    say: "Rename Speaker 2 to Priya."
+    expect: propose_action
+    action: meetings.rename_person
+    mentions: [Priya]

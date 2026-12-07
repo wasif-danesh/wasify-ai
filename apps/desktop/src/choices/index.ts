@@ -2,13 +2,26 @@
 // The model picker's source for this window (ADR-0086): for each group, the rows and the work, composed from the
 // engine routes the Models page already used. Nothing here is a new engine route.
 import type { ChoicesApi, ChoicesSource, GroupId } from "@wasifyai/ui";
-import { discoveryApi, hubApi, languageApi, modelsApi, ownKeysApi, voiceApi } from "../api";
+import {
+  chatPlanApi,
+  componentsApi,
+  discoveryApi,
+  hubApi,
+  languageApi,
+  modelsApi,
+  ownKeysApi,
+  voiceApi,
+} from "../api";
+import { code } from "../code";
 import { model3d } from "../model3d";
 import { remembered } from "../remember";
 import { CATALOGUE_GROUPS, catalogueChoices } from "./catalogue-choices";
-import { chatChoices } from "./chat-choices";
+import { ASSISTANT_TASK, chatChoices } from "./chat-choices";
+import { codeChoices } from "./code-choices";
 import { createEngines } from "./engines";
+import { codePlaces } from "./keyed";
 import { model3dChoices } from "./model3d-choices";
+import { trainChoices } from "./train-choices";
 import { voiceChoices } from "./voice-choices";
 
 /** One source for the window: an adapter is made once per group and task, so screens share its work. */
@@ -24,6 +37,10 @@ export function createChoicesSource(engines = createEngines()): ChoicesSource {
           models: modelsApi,
           engines,
           keys: ownKeysApi,
+          // only the main chat answers on a plan (ADR-0110); other screens' writing keeps its model
+          ...(task === ASSISTANT_TASK
+            ? { plan: { plan: chatPlanApi, code, parts: componentsApi } }
+            : {}),
         });
       case "images":
       case "video":
@@ -38,8 +55,12 @@ export function createChoicesSource(engines = createEngines()): ChoicesSource {
           },
           CATALOGUE_GROUPS[group],
         );
+      case "code":
+        return codeChoices({ code, memory: remembered, parts: componentsApi, places: codePlaces });
       case "three_d":
         return model3dChoices(model3d, ownKeysApi);
+      case "train":
+        return trainChoices(ownKeysApi);
       default:
         return voiceChoices(
           { voice: voiceApi, models: modelsApi, memory: remembered, engines, keys: ownKeysApi },

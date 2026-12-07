@@ -142,6 +142,31 @@ def test_the_card_is_drawn_from_the_actions_own_schema():
     assert card_of(None, "x.y", "s", {"a": 1})["title"] == "x.y"
 
 
+def test_the_card_shows_an_object_field_as_json_the_person_can_read():
+    # external.call's `arguments` (for Blender, the code it will run) must be on the card
+    import json
+    from types import SimpleNamespace
+
+    from pydantic import BaseModel
+
+    class CallIn(BaseModel):
+        tool: str
+        arguments: dict = {}
+
+    code = {"code": "import bpy\nbpy.ops.mesh.primitive_uv_sphere_add()"}
+    fields = {
+        f["name"]: f
+        for f in card_fields(SimpleNamespace(input=CallIn), {"tool": "run", "arguments": code})  # type: ignore[arg-type]
+    }
+    assert fields["arguments"]["kind"] == "long_text"
+    assert json.loads(fields["arguments"]["value"]) == code
+    assert "primitive_uv_sphere_add" in fields["arguments"]["value"]
+    assert "value" not in card_fields(SimpleNamespace(input=CallIn), {"tool": "run"})[1]  # type: ignore[arg-type]
+    # an empty list or object proposed is an empty field, not "[]" (the walk of 2026-11-24)
+    empty = card_fields(SimpleNamespace(input=CallIn), {"tool": "run", "arguments": {}})  # type: ignore[arg-type]
+    assert "value" not in empty[1]
+
+
 async def test_a_proposal_leaves_an_audit_entry_and_a_usage_event(tmp_path, ctx):
     host = FakeHost()
     call = {
@@ -278,6 +303,32 @@ async def test_the_card_is_the_default_and_the_person_can_edit_it_before_running
     card = rows[2].parts[0]  # the stored card says what was really run
     assert card["type"] == "interrupt" and card["status"] == "approved"
     assert card["params"] == {"prompt": "a red fox", "size": "wide"}
+
+
+@pytest.mark.parametrize("said", ["", "I will draw it."])
+async def test_a_card_the_model_asked_for_without_a_word_still_comes_with_one(tmp_path, ctx, said):
+    """In the test runs of 2026-11-21, 15 of 38 cards came with nothing said above them."""
+    rig = Rig(
+        tmp_path,
+        [{"text": said, "tool_calls": [
+            {"name": PROPOSE, "arguments": {"action_id": "image.generate",
+                "params": {"prompt": "a fox"}}}]},
+         {"text": "Done."}],
+        FakeHost(),
+    )  # fmt: skip
+    state, events = await rig.turn_with({"text": "draw a fox", "approvals": True})
+    assert await rig.paused()
+    streamed = "".join(e["text"] for e in events if e.get("type") == "token")
+    rows = await rig.store.messages("t1", "u1", state["conversation_id"])
+    texts = [p["text"] for p in rows[1].parts if p["type"] == "text"]
+    if said:
+        # the model's own words are left alone
+        assert streamed.strip() == said and [t.strip() for t in texts] == [said]
+    else:
+        assert "Check the details on the card" in streamed and texts == [streamed]
+        assert [p["type"] for p in rows[1].parts] == ["text", "tool_call"]
+    state, _ = await rig.answer({"approved": True})
+    assert state["status"] == "done"
 
 
 async def test_the_chats_setting_decides_when_a_card_is_shown(tmp_path, ctx):

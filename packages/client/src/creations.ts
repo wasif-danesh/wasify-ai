@@ -1,8 +1,10 @@
 // My creations (ADR-0040, ADR-0041): every kind a person made, listed and searched in one place. The product list routes and
 // `/creations/search` are the same on the web and the desktop; only the transport differs.
 import type { SearchResponse } from "@wasifyai/contracts";
+import type { CodeExtension, CodeSchedule, CodeSession } from "./code";
 import type { CreativeProject } from "./creative";
 import type { ImagePage, ImageSummary } from "./images";
+import type { MeetingSummary } from "./meetings";
 import type { Model3d } from "./model3d";
 import type { NotebookSummary } from "./notebooks";
 import type { TrainedModel } from "./training";
@@ -37,6 +39,10 @@ export type CreationKind =
   | "model3d"
   | "composition"
   | "creative_project"
+  | "code_session"
+  | "code_extension"
+  | "code_schedule"
+  | "meeting"
   | "notebook"
   | "taught";
 
@@ -49,6 +55,14 @@ export type Others = {
   models3d: Model3d[];
   compositions: BuilderProject[];
   creativeProjects: CreativeProject[];
+  /** coding sessions (ADR-0101): desktop only */
+  codeSessions: CodeSession[];
+  /** the skills a person added for the coding agent (ADR-0104): desktop only */
+  codeExtensions: CodeExtension[];
+  /** the schedules a person made for the coding agent (ADR-0105): desktop only */
+  codeSchedules: CodeSchedule[];
+  /** meetings made from a recording (ADR-0108): desktop only for now */
+  meetings: MeetingSummary[];
   notebooks: NotebookSummary[];
   taught: TrainedModel[];
 };
@@ -104,6 +118,10 @@ const NONE: Others = {
   models3d: [],
   compositions: [],
   creativeProjects: [],
+  codeSessions: [],
+  codeExtensions: [],
+  codeSchedules: [],
+  meetings: [],
   notebooks: [],
   taught: [],
 };
@@ -125,27 +143,55 @@ export function createCreationsApi(transport: Transport): CreationsApi {
       return null;
     }
   }
+  // a product this service does not have (the coding agent on the web) answers 404: asked once, then left out,
+  // so every Library load does not ask again (the web's walk of 2026-11-20 found 404s on each load)
+  const absent = new Set<string>();
+  async function present<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+    if (absent.has(path)) return null;
+    try {
+      return await json<T>(path, signal);
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) absent.add(path);
+      return null;
+    }
+  }
   const voice = <T>(route: string, query: string, signal?: AbortSignal) =>
     optional(json<{ items: T[] }>(`${VOICE}/${route}?${query}`, signal));
   /** the kinds that live in their own tools: every one optional (a service may not offer it) */
   async function others(signal?: AbortSignal): Promise<Others> {
-    const [models3d, compositions, creativeProjects, notebooks, taught] = await Promise.all([
-      optional(json<{ items: Model3d[] }>("/products/wasifyai-model3d/m3d/models", signal)),
-      optional(
-        json<{ items: BuilderProject[] }>("/products/wasifyai-video/builder/projects", signal),
-      ),
-      optional(
-        json<{ items: CreativeProject[] }>("/products/wasifyai-creative/creative/projects", signal),
-      ),
-      optional(json<NotebookSummary[]>("/products/wasifyai-notebooks/notebooks", signal)),
-      optional(
-        json<{ models: TrainedModel[] }>("/products/wasifyai-training/train/models", signal),
-      ),
-    ]);
+    const [models3d, compositions, creativeProjects, notebooks, taught, code, added, timed, met] =
+      await Promise.all([
+        optional(json<{ items: Model3d[] }>("/products/wasifyai-model3d/m3d/models", signal)),
+        optional(
+          json<{ items: BuilderProject[] }>("/products/wasifyai-video/builder/projects", signal),
+        ),
+        optional(
+          json<{ items: CreativeProject[] }>(
+            "/products/wasifyai-creative/creative/projects",
+            signal,
+          ),
+        ),
+        optional(json<NotebookSummary[]>("/products/wasifyai-notebooks/notebooks", signal)),
+        optional(
+          json<{ models: TrainedModel[] }>("/products/wasifyai-training/train/models", signal),
+        ),
+        present<{ items: CodeSession[] }>("/products/wasifyai-code/code/sessions", signal),
+        present<{ items: CodeExtension[] }>("/products/wasifyai-code/code/extensions", signal),
+        present<{ items: CodeSchedule[] }>("/products/wasifyai-code/code/schedules", signal),
+        optional(json<{ items: MeetingSummary[] }>("/products/wasifyai-meetings/meetings", signal)),
+      ]);
     return {
       models3d: models3d?.items ?? [],
       compositions: compositions?.items ?? [],
       creativeProjects: creativeProjects?.items ?? [],
+      codeSessions: code?.items ?? [],
+      // only what the person added is theirs to keep; the short list is the app's own. In the Library an
+      // added one goes by the id search knows it by (without the "added:" in front)
+      codeExtensions: (added?.items ?? [])
+        .filter((x) => x.source === "added")
+        .map((x) => ({ ...x, id: x.id.replace(/^added:/, "") })),
+      codeSchedules: timed?.items ?? [],
+      meetings: met?.items ?? [],
       notebooks: Array.isArray(notebooks) ? notebooks : [],
       taught: taught?.models ?? [],
     };
@@ -228,6 +274,10 @@ export function createCreationsApi(transport: Transport): CreationsApi {
         has("model3d") ||
         has("composition") ||
         has("creative_project") ||
+        has("code_session") ||
+        has("code_extension") ||
+        has("code_schedule") ||
+        has("meeting") ||
         has("notebook") ||
         has("taught");
       const all = wantedOthers ? await others(signal) : NONE;
@@ -246,6 +296,10 @@ export function createCreationsApi(transport: Transport): CreationsApi {
           models3d: pick(all.models3d, "model3d"),
           compositions: pick(all.compositions, "composition"),
           creativeProjects: pick(all.creativeProjects, "creative_project"),
+          codeSessions: pick(all.codeSessions, "code_session"),
+          codeExtensions: pick(all.codeExtensions, "code_extension"),
+          codeSchedules: pick(all.codeSchedules, "code_schedule"),
+          meetings: pick(all.meetings, "meeting"),
           notebooks: pick(all.notebooks, "notebook"),
           taught: pick(all.taught, "taught"),
         },
@@ -283,6 +337,10 @@ export function createCreationsApi(transport: Transport): CreationsApi {
         model3d: `/products/wasifyai-model3d/m3d/models/${at}`,
         composition: `/products/wasifyai-video/builder/projects/${at}`,
         creative_project: `/products/wasifyai-creative/creative/projects/${at}`,
+        code_session: `/products/wasifyai-code/code/sessions/${at}`,
+        code_extension: `/products/wasifyai-code/code/extensions/${encodeURIComponent(`added:${id}`)}`,
+        code_schedule: `/products/wasifyai-code/code/schedules/${at}`,
+        meeting: `/products/wasifyai-meetings/meetings/${at}`,
         notebook: `/products/wasifyai-notebooks/notebooks/${at}`,
         taught: `/products/wasifyai-training/train/models/${at}`,
       }[kind];

@@ -189,6 +189,10 @@ test("Your images is the Library showing pictures, and a picture opens with its 
   await expect(dialog.getByRole("button", { name: /Edit this/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Animate this/ })).toBeVisible();
   await expect(dialog.locator("dt", { hasText: /^Made$/ })).toBeVisible();
+  // what made it (ADR-0111): the model and where it ran; a person who is not an admin sees no price
+  await expect(dialog.locator("dd", { hasText: /^Nano Banana Pro$/ })).toBeVisible();
+  await expect(dialog.locator("dd", { hasText: /^Runware$/ })).toBeVisible();
+  await expect(dialog.locator("dd", { hasText: /\$/ })).toHaveCount(0);
   await settle(page);
   await noSideScroll(page);
   // Edit this opens Edit with the picture chosen

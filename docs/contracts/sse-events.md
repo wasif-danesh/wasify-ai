@@ -21,7 +21,10 @@ this doc describes them. TypeScript types are generated into `packages/contracts
   ends with an `error` event with the code `cancelled` (`retryable: false`). The graph stops where it is, and the assistant
   keeps the text it had written; a media job it is waiting for is stopped (the media worker never starts it, or interrupts
   it) and its place in the line is given back (ADR-0088). A stop that reaches another replica is noticed by
-  the replica running the graph within a second. Not the owner's run, or no such run: 404.
+  the replica running the graph within a second. A stopped run stays stopped: the run store never moves a run out of
+  `done`, `error` or `cancelled`, so the graph's own next step on another replica (parking on a media job, ending)
+  cannot undo a stop; that replica recalls a job it had just started and sends nothing more. Not the owner's run, or
+  no such run: 404.
 - The Next.js BFF passes the upstream stream through unchanged: return the upstream
   `ReadableStream`, disable compression and buffering.
 - Heartbeat comment (`: ping`) every 15 s to keep proxies from closing idle streams.
@@ -188,3 +191,37 @@ data: {"run_id":"…","thread_id":"…","seq":57,"ts":"…","outputs":{"title":"
   until one ran), `pauses_chat` (on the desktop: the action takes the one memory slot, so the chat model pauses) and, when outside text is in
   the chat, `provenance` (why it asks: "after reading a result from github", "after reading the web"; ADR-0070 decision 5). A tool of an
   outside server the person marked trusted read-only, which the server says only reads, runs without a card, taint or not (decision 4).
+
+## A coding session's stream (ADR-0101, amendment of 2026-11-14)
+
+The owner chose these kinds on 2026-11-14 ("Reuse existing kinds"). The models of the three new kinds are in
+`wasifyai_contracts/events.py`; the product makes the events in `wasifyai_code/runtime.py` (`Feed`) and a test
+holds every one of them to the models.
+
+- `GET /products/wasifyai-code/code/sessions/{id}/events` answers `text/event-stream` for one session and stays
+  open across its turns. `Last-Event-ID` replays the kept events after that number. The envelope is the one
+  above: `thread_id` is the session, `run_id` the turn, `seq` counts per session.
+- Sending a message is `POST .../sessions/{id}/messages` and Stop is `POST .../sessions/{id}/stop`; neither is a
+  stream.
+
+| Event | New? | When | Payload (besides the envelope) |
+|---|---|---|---|
+| `code_state` | new | A turn changes state | `state` (`working` \| `turn_ended` \| `checking` \| `done`), `why?` (`finished` \| `stopped` \| `step_limit` \| `error` \| `refused`, later the check's reasons), `result?` (one of the four words, or empty), `detail?` (a sentence for a person), `cost_usd`, `changed?` (with `done`, in a session that may change files: how many files the turn changed; added 2026-11-14 for stage C2), `round?` (how many times the check has run in this turn; with `checking`, the round that begins), `needs_you?` (with `done`: the turn stopped and a person must decide), `check_why?` (with `done` and `why: "finished"`: why the check has its result, for example `no_change`, `no_command`, `rounds_used`, `time_limit`, `missing_command`; the three added 2026-11-15 for stage C3). Within one turn `working` and `turn_ended` come once for each round |
+| `code_check` | new (2026-11-15, stage C3) | One run of the project's check has ended | `id` (the check; its whole output is `GET .../sessions/{id}/checks/{check id}`), `round` (1 to `rounds`; 0 for a check the person ran by hand), `rounds`, `command`, `result` (`passed` \| `failed` \| `not_checked` \| `could_not_check`), `why?`, `exit_code?`, `seconds`, `changed_tests` (test files the agent changed or deleted in the turn), `tail` (the end of the output, cut to 4,000 characters) |
+| `code_skills` | new (2026-11-15, stage X2) | The person's message switched skills on: one of a skill's words was in it, and the engine put the skill's text into the message | `names` (the skills' own names), `titles` (what a person calls them, in the same order) |
+| `tool_call` | existing | The agent uses a tool | `id`, `name`, `arguments`: what the tool was given, short (a path, a pattern, a command), never a file's content |
+| `tool_result` | existing | The tool answered | `id`, `name`, `status` (`ok` \| `error` \| `refused`: the person said no and it did not run), `output` `{text, answer?}`: the result, cut to 4,000 characters; `answer` says how the step's question was answered (`yes`, `allow`, `no`, or `allowed` when it ran with no question because its kind is allowed for the project) |
+| `interrupt` | existing | The agent waits for the person's yes or no before a change (stage C2; the owner chose to reuse this kind, 2026-11-14) | `interrupt_id` (the card's id), `kind: "code_ask"`, `payload`: `ask` (the kind of request: `not_undoable` \| `delete` \| `install`), `step_id` (the `tool_call` that waits), `tool`, `command`, `path` (from the project's top), `says` (the agent's reason, when it gave one), `project`, `undo` (whether Undo covers it), `steps` (how many steps wait together). Nothing has run while it waits |
+| `token` | existing | Words of the agent's message as they are written | `node: "agent"`, `text`. **Not kept:** a client that connects later does not get them; it gets the `code_message` |
+| `reasoning` | existing | The model's thinking as it is written | `node: "agent"`, `text`. Not kept |
+| `code_message` | new | A message of the agent is complete | `text`. It replaces what the `token` events of that message built |
+| `code_refusal` | new | The model declined the request | `message` (the model's own words, or "The model declined this request."), `category?`. The turn then ends with `code_state` `done`, `why: "refused"`. It is not an `error` |
+
+The card is answered with `POST .../sessions/{id}/asks/{interrupt_id}` and `{"answer": "yes" | "allow" | "no"}`
+(`allow` is yes, and the kind is not asked about again in this project). A card is open until the `tool_result` of
+its `step_id` arrives, or the turn's `code_state` `turn_ended`: a client that connects later reads the kept events
+and applies the same rule.
+
+No `done` event is sent on this stream: a turn's end is `code_state` with `state: "done"`, and the stream stays
+open for the next turn. `error` keeps its meaning (the stream itself failed).
+

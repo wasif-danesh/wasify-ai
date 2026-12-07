@@ -27,6 +27,8 @@ CreationKind = Literal[
     "model3d",
     "lora",
     "creative_project",
+    "code_session",
+    "meeting",
 ]
 KINDS: tuple[str, ...] = (
     "song",
@@ -42,6 +44,8 @@ KINDS: tuple[str, ...] = (
     "composition",  # a Motion graphics project (ADR-0077); its renders are `video`
     "model3d",  # a 3D model (ADR-0080)
     "lora",  # a model the person taught the app from their pictures (ADR-0073, ADR-0076)
+    "code_session",  # a coding session: its project, its title and what was asked (ADR-0101)
+    "meeting",  # a meeting: its title, its speakers' names and what was said (ADR-0108)
 )
 MAX_TEXT_CHARS = 6000  # what is embedded: more adds cost, not meaning
 
@@ -65,6 +69,9 @@ class IndexSource(Protocol):
 
     product_id: str
     kind: str
+    # optional `same_words`: True (or the kinds it is true of) when `page` gives the very words the
+    # product indexes on saving, so an item whose words changed is embedded again (ADR-0111);
+    # without it only a missing item or one from another embedder is
 
     async def page(self, after: str | None, limit: int) -> list[IndexItem]: ...
 

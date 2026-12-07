@@ -9,7 +9,7 @@ const product = (over: Partial<KeyProduct>): KeyProduct => ({
   id: "chat",
   title: "Chat and writing",
   kind: "text",
-  providers: ["fal", "openrouter", "compatible"],
+  providers: ["openrouter"],
   keys: [],
   use: null,
   ...over,
@@ -20,16 +20,12 @@ const saved = (provider: string, over: Partial<SavedKey> = {}): SavedKey => ({
   state: "ok",
   said: null,
   tested_at: 1,
-  base_url: null,
-  model: null,
   ...over,
 });
 
 const providers: OwnKeys["providers"] = [
-  { id: "fal", title: "fal.ai", host: "fal.ai", needs_base: false },
-  { id: "wavespeed", title: "WaveSpeed", host: "wavespeed.ai", needs_base: false },
-  { id: "openrouter", title: "OpenRouter", host: "openrouter.ai", needs_base: false },
-  { id: "compatible", title: "Another OpenAI-compatible server", host: "", needs_base: true },
+  { id: "openrouter", title: "OpenRouter", host: "openrouter.ai" },
+  { id: "fal", title: "fal.ai", host: "fal.ai" },
 ];
 
 function keys(products: KeyProduct[], can_save = true): OwnKeys {
@@ -54,10 +50,7 @@ function fakeApi(start: OwnKeys) {
       if (!b.key?.includes("good")) throw new Error("fal.ai did not accept the key.");
       return edit(id, (p) => ({
         ...p,
-        keys: [
-          ...p.keys,
-          saved(provider, { base_url: b.base_url ?? null, model: b.model ?? null }),
-        ],
+        keys: [...p.keys, saved(provider)],
       }));
     }),
     check: vi.fn(async (id: string, provider: string) =>
@@ -83,36 +76,121 @@ function fakeApi(start: OwnKeys) {
   return api as typeof api & OwnKeysApi;
 }
 
-const row = (name: string) => screen.getByRole("listitem", { name });
+const row = (name: string) => screen.getByRole("region", { name });
 
-describe("Your keys", () => {
-  it("lists every product with its saved keys and never a model", async () => {
-    const api = fakeApi(
-      keys([
+const media = (over: Partial<KeyProduct> = {}) =>
+  product({
+    id: "media",
+    title: "Media",
+    kind: "media",
+    providers: ["runware", "wavespeed", "fal"],
+    ...over,
+  });
+const served = (id: string, title: string, offered: string[]) =>
+  product({ id, title, kind: "media", providers: offered });
+const mediaProviders: OwnKeys["providers"] = [
+  { id: "runware", title: "Runware", host: "runware.ai" },
+  { id: "wavespeed", title: "WaveSpeed", host: "wavespeed.ai" },
+  ...providers,
+];
+
+describe("Cloud keys", () => {
+  it("keeps media keys once, under Media, with a row per provider", async () => {
+    const api = fakeApi({
+      products: [
         product({}),
-        product({
-          id: "lipsync",
-          title: "Lip sync",
-          kind: "media",
-          providers: ["fal", "wavespeed"],
-          keys: [saved("fal"), saved("wavespeed", { state: "bad", said: "Key was revoked." })],
-          use: { provider: "fal", model: "fal-ai/infinitalk", title: "InfiniteTalk", price: "" },
-        }),
-      ]),
-    );
+        media({ keys: [saved("fal", { state: "bad", said: "Key was revoked." })] }),
+        served("images", "Images", ["runware", "wavespeed", "fal"]),
+      ],
+      providers: mediaProviders,
+      can_save: true,
+    });
     render(<YourKeys api={api} />);
-    const chat = await screen.findByRole("listitem", { name: "Chat and writing" });
-    expect(chat).toHaveTextContent("No key: Chat and writing uses this computer's models only.");
+    const chat = await screen.findByRole("region", { name: "Chat and writing" });
+    expect(chat).toHaveTextContent("No key: chat and writing uses this computer's models only.");
+    const keys = row("Media");
+    expect(keys).toHaveTextContent("add a fal.ai key, or both a Runware and a WaveSpeed key");
+    expect(keys).toHaveTextContent("fal.aiKey not working");
+    expect(keys).toHaveTextContent("Key was revoked.");
+    expect(within(keys).getByRole("button", { name: "Add a Runware key" })).toBeTruthy();
+    expect(within(keys).getByRole("button", { name: "Add a WaveSpeed key" })).toBeTruthy();
+    // no product has keys of its own, and none is named a model
+    expect(screen.queryByRole("button", { name: /Add a key for Images/ })).toBeNull();
+  });
+
+  it("shows which provider serves each product and names what no key covers", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      products: [
+        media({ keys: [saved("runware")] }),
+        served("images", "Images", ["runware", "wavespeed", "fal"]),
+        served("video", "Video", ["runware", "wavespeed", "fal"]),
+        served("sfx", "Sound effects", ["wavespeed", "fal"]),
+        served("train", "Train models", ["runware", "fal"]),
+      ],
+      providers: mediaProviders,
+      can_save: true,
+    });
+    render(<YourKeys api={api} />);
+    const table = await screen.findByRole("table", { name: /Which provider serves each/ });
+    // products the same providers serve share a row
+    expect(within(table).getByRole("rowheader", { name: "Images, Video" })).toBeTruthy();
+    const sfx = within(table).getByRole("row", { name: /Sound effects/ });
+    expect(sfx).toHaveTextContent("Needs a WaveSpeed or fal.ai key");
+    expect(within(sfx).getByRole("img", { name: "Not offered" })).toBeTruthy();
+    expect(within(sfx).getAllByRole("img", { name: "Offered, no key saved" })).toHaveLength(2);
+    const train = within(table).getByRole("row", { name: /Train models/ });
+    expect(within(train).getByRole("img", { name: "Covered by your key" })).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your keys cover 3 of 4 media products. The rest run on this computer's models.",
+    );
+    // a fal.ai key covers the rest
+    const keys = row("Media");
+    await user.click(within(keys).getByRole("button", { name: "Add a fal.ai key" }));
+    const form = screen.getByRole("region", { name: "Add a key for Media" });
+    expect(within(form).getByText("Your fal.ai key")).toBeTruthy();
+    await user.type(within(form).getByLabelText("Key"), "fal-good");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Your keys cover every media product."),
+    );
+    expect(api.save).toHaveBeenCalledWith("media", "fal", { key: "fal-good" });
+    expect(screen.queryByText(/Needs a/)).toBeNull();
+  });
+
+  it("offers every text vendor for chat, Anthropic first, and saves the one picked", async () => {
+    const user = userEvent.setup();
+    const vendors = ["anthropic", "openai", "gemini", "deepseek", "zai", "openrouter"];
+    const api = fakeApi({
+      products: [product({ providers: vendors })],
+      providers: [
+        { id: "anthropic", title: "Anthropic", host: "api.anthropic.com" },
+        { id: "openai", title: "OpenAI", host: "api.openai.com" },
+        { id: "gemini", title: "Google Gemini", host: "generativelanguage.googleapis.com" },
+        { id: "deepseek", title: "DeepSeek", host: "api.deepseek.com" },
+        { id: "zai", title: "Z.ai", host: "api.z.ai" },
+        ...providers,
+      ],
+      can_save: true,
+    });
+    render(<YourKeys api={api} />);
+    const chat = await screen.findByRole("region", { name: "Chat and writing" });
+    expect(chat).toHaveTextContent("Anthropic, OpenAI, Google Gemini, DeepSeek, Z.ai, OpenRouter");
+    await user.click(screen.getByRole("button", { name: "Add a key for Chat and writing" }));
+    const form = screen.getByRole("region", { name: "Add a key for Chat and writing" });
+    const pick = within(form).getByRole("combobox", { name: "Provider" });
+    expect(pick).toHaveTextContent("Anthropic");
+    await user.click(pick);
+    await user.click(await screen.findByRole("option", { name: "DeepSeek" }));
+    await user.type(within(form).getByLabelText("Key"), "sk-good-ds");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith("chat", "deepseek", { key: "sk-good-ds" }),
+    );
+    // five vendors are still there to add
     expect(
-      within(chat).getByText("fal.ai, OpenRouter, Another OpenAI-compatible server"),
+      await screen.findByRole("button", { name: "Add a key for Chat and writing" }),
     ).toBeTruthy();
-    const lipsync = row("Lip sync");
-    expect(lipsync).toHaveTextContent("fal.aiSaved · works");
-    expect(lipsync).toHaveTextContent("Key not working");
-    expect(lipsync).toHaveTextContent("Key was revoked.");
-    expect(lipsync).toHaveTextContent("In use: InfiniteTalk");
-    // every provider of lip sync has a key: nothing left to add
-    expect(within(lipsync).queryByRole("button", { name: /Add a key/ })).toBeNull();
   });
 
   it("tests without saving, then saves a key that works, and never shows it", async () => {
@@ -124,16 +202,14 @@ describe("Your keys", () => {
     await user.type(within(form).getByLabelText("Key"), "sk-good-1");
     await user.click(within(form).getByRole("button", { name: "Test" }));
     expect(await within(form).findByText(/answered in 840 ms/)).toBeTruthy();
-    expect(api.test).toHaveBeenCalledWith("chat", "fal", { key: "sk-good-1" });
+    expect(api.test).toHaveBeenCalledWith("chat", "openrouter", { key: "sk-good-1" });
     expect(api.save).not.toHaveBeenCalled();
     await user.click(within(form).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(row("Chat and writing")).toHaveTextContent("Saved · works"));
-    expect(api.save).toHaveBeenCalledWith("chat", "fal", { key: "sk-good-1" });
+    await waitFor(() => expect(row("Chat and writing")).toHaveTextContent("Works"));
+    expect(api.save).toHaveBeenCalledWith("chat", "openrouter", { key: "sk-good-1" });
     expect(document.body.textContent).not.toContain("sk-good-1");
-    // fal.ai has a key now: it is not offered again
-    await user.click(screen.getByRole("button", { name: "Add a key for Chat and writing" }));
-    const again = screen.getByRole("region", { name: "Add a key for Chat and writing" });
-    expect(within(again).getByRole("combobox")).toHaveTextContent("OpenRouter");
+    // OpenRouter has a key now: there is no other text provider to add
+    expect(screen.queryByRole("button", { name: "Add a key for Chat and writing" })).toBeNull();
   });
 
   it("says why a refused key was not saved", async () => {
@@ -145,27 +221,7 @@ describe("Your keys", () => {
     await user.type(within(form).getByLabelText("Key"), "sk-bad");
     await user.click(within(form).getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toBe("fal.ai did not accept the key.");
-    expect(row("Chat and writing")).not.toHaveTextContent("Saved · works");
-  });
-
-  it("asks for the address and the model of another OpenAI-compatible server", async () => {
-    const user = userEvent.setup();
-    const api = fakeApi(keys([product({ providers: ["compatible"] })]));
-    render(<YourKeys api={api} />);
-    await user.click(await screen.findByRole("button", { name: "Add a key for Chat and writing" }));
-    const form = screen.getByRole("region", { name: "Add a key for Chat and writing" });
-    await user.type(within(form).getByLabelText("Key"), "good");
-    const save = within(form).getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
-    await user.type(within(form).getByLabelText("The server's address"), "http://box:8000/v1");
-    await user.type(within(form).getByLabelText("The model it runs"), "llama3");
-    await user.click(save);
-    expect(api.save).toHaveBeenCalledWith("chat", "compatible", {
-      key: "good",
-      base_url: "http://box:8000/v1",
-      model: "llama3",
-    });
-    await waitFor(() => expect(row("Chat and writing")).toHaveTextContent("llama3"));
+    expect(row("Chat and writing")).not.toHaveTextContent("Works");
   });
 
   it("tests a saved key again, and removes one after asking", async () => {
@@ -173,27 +229,32 @@ describe("Your keys", () => {
     const api = fakeApi(
       keys([
         product({
-          keys: [saved("fal")],
-          use: { provider: "fal", model: "openai/gpt-4o-mini", title: "GPT-4o mini", price: "" },
+          keys: [saved("openrouter")],
+          use: {
+            provider: "openrouter",
+            model: "openai/gpt-4o-mini",
+            title: "GPT-4o mini",
+            price: "",
+          },
         }),
       ]),
     );
     render(<YourKeys api={api} />);
     await user.click(
-      await screen.findByRole("button", { name: "Test the fal.ai key for Chat and writing" }),
+      await screen.findByRole("button", { name: "Test the OpenRouter key for Chat and writing" }),
     );
     await waitFor(() => expect(row("Chat and writing")).toHaveTextContent("Key not working"));
-    expect(api.check).toHaveBeenCalledWith("chat", "fal");
+    expect(api.check).toHaveBeenCalledWith("chat", "openrouter");
     await user.click(
-      screen.getByRole("button", { name: "Remove the fal.ai key for Chat and writing" }),
+      screen.getByRole("button", { name: "Remove the OpenRouter key for Chat and writing" }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("goes back to this computer's model");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() =>
-      expect(row("Chat and writing")).toHaveTextContent("No key: Chat and writing"),
+      expect(row("Chat and writing")).toHaveTextContent("No key: chat and writing"),
     );
-    expect(api.remove).toHaveBeenCalledWith("chat", "fal");
+    expect(api.remove).toHaveBeenCalledWith("chat", "openrouter");
   });
 
   it("says when this computer cannot keep a key, and offers nothing to add", async () => {

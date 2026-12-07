@@ -38,6 +38,7 @@ from wasifyai_platform_sdk import (
     require_context,
     upload_store,
 )
+from wasifyai_platform_sdk.made_with import shown_to
 
 from wasifyai_video.index import index_text
 from wasifyai_video.schemas import (
@@ -128,10 +129,15 @@ class VideoState(TypedDict, total=False):
     keep_frames: int
     new_frames: int
     temp_key: str
+    sent_frames: int  # how much of the source the job was given (all of it, or its end)
+    result_whole: bool  # a cloud model's answer: what it was given, then the new part (CP5)
+    result_after: bool  # a cloud model's answer: the new part alone, after the whole clip (CP13)
     # job and result
     video_id: str
     job_id: str
     result_key: str
+    # what made it (ADR-0111): the job's record, with the model chosen here for a local run
+    made_with: dict[str, Any] | None
     video_key: str
     poster_key: str
     video_url: str
@@ -395,18 +401,18 @@ def build_video_graph(
         looks: dict[str, Any] = {"loras": state["loras"]} if state.get("loras") else {}
         if state.get("lora_files"):
             looks["lora_files"] = state["lora_files"]
-        temp_key = ""
+        temp_key, sent = "", 0
         try:
             if extend:
                 # the worker reads a job's inputs only from the user's uploads: a copy of the clip
                 temp_key = f"uploads/extend-{uuid4()}.mp4"
                 assert caps.storage is not None
                 clip = await caps.storage.get(state["source_video_key"])
-                from_frame = state["keep_frames"]
+                from_frame, sent = state["keep_frames"], state["source_frames"]
                 if state["source_frames"] > 3 * TAIL_FRAMES:
                     # only the end is needed, and the engine holds every frame it is given in memory
                     clip = await tail_of(clip, TAIL_FRAMES, state["source_frames"])
-                    from_frame = TAIL_FRAMES - OVERLAP_FRAMES
+                    from_frame, sent = TAIL_FRAMES - OVERLAP_FRAMES, TAIL_FRAMES
                 await caps.storage.put(temp_key, clip, "video/mp4")
                 handle = await caps.video.extend(
                     prompt=state["prompt"],
@@ -447,7 +453,10 @@ def build_video_graph(
                 }
             )
             raise
-        return {"video_id": video_id, "job_id": handle.job_id, "temp_key": temp_key}
+        started: VideoState = {"video_id": video_id, "job_id": handle.job_id, "temp_key": temp_key}
+        if extend:
+            started["sent_frames"] = sent
+        return started
 
     async def await_job_node(state: VideoState) -> VideoState:
         try:
@@ -456,7 +465,15 @@ def build_video_graph(
             message = exc.result.error.message if exc.result.error else FAILED
             await fail_clip(state, message)
             raise
-        return {"result_key": result.outputs["video"].key}
+        made: VideoState = {}
+        if result.made_with is not None:
+            made_with = result.made_with.with_model(*caps.video.chosen(state.get("model")))
+            made["made_with"] = made_with.to_json()
+        if "extended" in result.outputs:  # a cloud model's Extend: the clip it was given, then more
+            return {**made, "result_key": result.outputs["extended"].key, "result_whole": True}
+        if "continued" in result.outputs:  # a cloud model's Extend: the new part alone (CP13)
+            return {**made, "result_key": result.outputs["continued"].key, "result_after": True}
+        return {**made, "result_key": result.outputs["video"].key}
 
     # ---- finish -------------------------------------------------------------------------
 
@@ -468,11 +485,19 @@ def build_video_graph(
             # Final layout {tenant}/wasifyai-video/{user}/{video_id}/video.mp4; the worker's jobs/
             # paths are temporary.
             if state["mode"] == "extend":
-                # the old clip up to the frames the new one repeats, then the new clip, as one file
+                # the old clip up to the frames the new one repeats, then the new clip, as one file;
+                # a cloud model's clip repeats all it was given, or only follows it (Seedance),
+                # at its own size
+                source = await caps.storage.get(state["source_video_key"])
+                size, keep = None, state["keep_frames"]
+                if state.get("result_whole") or state.get("result_after"):
+                    width, height, _ = await poster_of(source)
+                    size = (width, height)
+                    keep = state["source_frames"] - state.get("sent_frames", state["source_frames"])
+                    if state.get("result_after"):
+                        keep = state["source_frames"]
                 joined = await join_clips(
-                    await caps.storage.get(state["source_video_key"]),
-                    await caps.storage.get(state["result_key"]),
-                    state["keep_frames"],
+                    source, await caps.storage.get(state["result_key"]), keep, size
                 )
                 video_key = f"{video_id}/video.mp4"
                 await caps.storage.put(video_key, joined, "video/mp4")
@@ -482,13 +507,18 @@ def build_video_graph(
             width, height, poster = await poster_of(await caps.storage.get(video_key))
             poster_key = f"{video_id}/poster.jpg"
             await caps.storage.put(poster_key, poster, "image/jpeg")
-            await videos.finish(ctx.tenant_id, video_id, width, height, video_key, poster_key)
+            await videos.finish(
+                ctx.tenant_id, video_id, width, height, video_key, poster_key,
+                made_with=state.get("made_with") or None,
+            )  # fmt: skip
         except (PosterError, JoinError):
             await fail_clip(state)
             raise RunError("video_failed", FAILED, retryable=True) from None
         await discard_upload(state.get("image_key"))  # the user's original is not kept
         await discard_temp(state.get("temp_key"))
-        await caps.index_creation("video", video_id, index_text(state["prompt"]))  # ADR-0041
+        await caps.index_creation(
+            "video", video_id, index_text(state["prompt"], state.get("made_with"))
+        )  # ADR-0041
         await caps.record_usage(
             VIDEO_CREATED,
             1,
@@ -505,6 +535,8 @@ def build_video_graph(
             "width": width,
             "height": height,
             "status": "done",
+            # the result shows it as the details do: the price to admins only (ADR-0111)
+            "made_with": shown_to(state.get("made_with"), ctx.role == "admin"),
         }
 
     g = StateGraph(VideoState)

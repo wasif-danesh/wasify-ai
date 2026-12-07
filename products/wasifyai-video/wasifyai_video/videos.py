@@ -7,6 +7,7 @@ was stopped as the engine closed, before its clean-up could mark the row) is mar
 the engine next starts (`stop_orphans`), so it does not hold the one-at-a-time rule that long."""
 
 import asyncio
+import json
 import logging
 import re
 import tempfile
@@ -66,6 +67,9 @@ class VideoRecord:
     # what this clip was made from (ADR-0093, U8): the clip it carries on (extend) or the picture of
     # the library it animates (image); None for a clip from words, a file, or before this existed
     source_id: str | None = None
+    # what made it: the model, where it ran, the price and the time (ADR-0111, `MadeWith.to_json`);
+    # set when the clip is done, None before that and on clips from before there was one
+    made_with: dict | None = None
     created_at: datetime | None = field(default=None, compare=False)  # set by the database
 
 
@@ -80,6 +84,7 @@ class VideoStore(Protocol):
         height: int,
         video_key: str,
         poster_key: str,
+        made_with: dict | None = None,
     ) -> None: ...
 
     async def fail(self, tenant_id: str, video_id: str, message: str) -> None: ...
@@ -108,7 +113,7 @@ class VideoStore(Protocol):
 
 _COLUMNS = (
     "id, tenant_id, product_id, user_id, thread_id, run_id, mode, status, prompt, seconds, frames, "
-    "fps, width, height, video_key, poster_key, error, created_at, source_id"
+    "fps, width, height, video_key, poster_key, error, created_at, source_id, made_with"
 )
 
 
@@ -122,12 +127,22 @@ def _uuid_or_none(value: str | None) -> UUID | None:
         return None
 
 
+def _json_of(raw: str | None) -> dict | None:
+    if not raw:
+        return None
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def _record(r) -> VideoRecord:
     return VideoRecord(
         id=str(r[0]), tenant_id=r[1], product_id=r[2], user_id=r[3], thread_id=r[4], run_id=r[5],
         mode=r[6], status=r[7], prompt=r[8], seconds=r[9], frames=r[10], fps=r[11], width=r[12],
         height=r[13], video_key=r[14], poster_key=r[15], error=r[16], created_at=r[17],
-        source_id=str(r[18]) if r[18] else None,
+        source_id=str(r[18]) if r[18] else None, made_with=_json_of(r[19]),
     )  # fmt: skip
 
 
@@ -173,14 +188,17 @@ class PostgresVideoStore:
         height: int,
         video_key: str,
         poster_key: str,
+        made_with: dict | None = None,
     ) -> None:
         async with self._engine.begin() as conn:
             await conn.execute(
                 text(
                     "UPDATE videos SET status = 'done', width = :w, height = :h, video_key = :v, "
-                    "poster_key = :p, error = NULL WHERE id = :id AND tenant_id = :t"
+                    "poster_key = :p, error = NULL, made_with = :m "
+                    "WHERE id = :id AND tenant_id = :t"
                 ),
                 {"w": width, "h": height, "v": video_key, "p": poster_key,
+                 "m": json.dumps(made_with) if made_with is not None else None,
                  "id": UUID(video_id), "t": tenant_id},
             )  # fmt: skip
 
@@ -310,8 +328,11 @@ _SQLITE_DDL = (
     "ON videos (tenant_id, product_id, user_id, created_at)",
 )
 
-# the store's shape before the migration runner (stage J1); a change is a new Migration(2, ...)
-SQLITE_MIGRATIONS = (Migration(1, _SQLITE_DDL, columns={"videos": {"source_id": "TEXT"}}),)
+# 1: the store's shape before the migration runner (stage J1); 2: what made each clip (ADR-0111)
+SQLITE_MIGRATIONS = (
+    Migration(1, _SQLITE_DDL, columns={"videos": {"source_id": "TEXT"}}),
+    Migration(2, columns={"videos": {"made_with": "TEXT"}}),
+)
 
 
 class SqliteVideoStore:
@@ -329,7 +350,7 @@ class SqliteVideoStore:
             id=r[0], tenant_id=r[1], product_id=r[2], user_id=r[3], thread_id=r[4], run_id=r[5],
             mode=r[6], status=r[7], prompt=r[8], seconds=r[9], frames=r[10], fps=r[11],
             width=r[12], height=r[13], video_key=r[14], poster_key=r[15], error=r[16],
-            created_at=from_iso(r[17]), source_id=r[18] or None,
+            created_at=from_iso(r[17]), source_id=r[18] or None, made_with=_json_of(r[19]),
         )  # fmt: skip
 
     async def _expire(self, conn) -> None:
@@ -373,15 +394,18 @@ class SqliteVideoStore:
         height: int,
         video_key: str,
         poster_key: str,
+        made_with: dict | None = None,
     ) -> None:
         await self._ready()
         async with self._engine.begin() as conn:
             await conn.execute(
                 text(
                     "UPDATE videos SET status = 'done', width = :w, height = :h, video_key = :v, "
-                    "poster_key = :p, error = NULL WHERE id = :id AND tenant_id = :t"
+                    "poster_key = :p, error = NULL, made_with = :m "
+                    "WHERE id = :id AND tenant_id = :t"
                 ),
                 {"w": width, "h": height, "v": video_key, "p": poster_key,
+                 "m": json.dumps(made_with) if made_with is not None else None,
                  "id": video_id, "t": tenant_id},
             )  # fmt: skip
 
@@ -515,10 +539,11 @@ class InMemoryVideoStore:
         height: int,
         video_key: str,
         poster_key: str,
+        made_with: dict | None = None,
     ) -> None:
         self._update(
             tenant_id, video_id, status="done", width=width, height=height,
-            video_key=video_key, poster_key=poster_key, error=None,
+            video_key=video_key, poster_key=poster_key, error=None, made_with=made_with,
         )  # fmt: skip
 
     async def fail(self, tenant_id: str, video_id: str, message: str) -> None:
@@ -626,17 +651,33 @@ class JoinError(Exception):
     """ffmpeg could not join two clips. The details go to the log; the message is safe to show."""
 
 
-async def join_clips(source: bytes, extension: bytes, keep: int) -> bytes:
-    """The first `keep` frames of `source` followed by every frame of `extension`, as one MP4.
-    Both are LTX clips of the same size at 24 frames a second; the join is frame exact."""
+async def join_clips(
+    source: bytes, extension: bytes, keep: int, size: tuple[int, int] | None = None
+) -> bytes:
+    """The first `keep` frames of `source` followed by every frame of `extension`, as one MP4 at
+    24 frames a second. Two LTX clips are the same size and the join is frame exact; a cloud
+    model's clip (ADR-0100, CP5) is brought to `size`, the source's, first: filled and cut, not
+    stretched. `keep` 0 is the
+    extension alone."""
     exe = ffmpeg_path()
     with tempfile.TemporaryDirectory(prefix="wasifyai-video-") as tmp:
         a, b, out = Path(tmp) / "a.mp4", Path(tmp) / "b.mp4", Path(tmp) / "joined.mp4"
         a.write_bytes(source)
         b.write_bytes(extension)
+        # the frame rate first: scaled first, fps drops the last frame
+        # filled and cut to the source's shape, never stretched: Gemini Omni makes only wide or
+        # tall clips (CP13)
+        fit = (
+            f",scale={size[0]}:{size[1]}:force_original_aspect_ratio=increase,"
+            f"crop={size[0]}:{size[1]},setsar=1"
+            if size
+            else ""
+        )
         graph = (
             f"[0:v]trim=end_frame={keep},setpts=PTS-STARTPTS,fps=24[a];"
-            "[1:v]setpts=PTS-STARTPTS,fps=24[b];[a][b]concat=n=2:v=1:a=0[v]"
+            f"[1:v]setpts=PTS-STARTPTS,fps=24{fit}[b];[a][b]concat=n=2:v=1:a=0[v]"
+            if keep > 0
+            else f"[1:v]setpts=PTS-STARTPTS,fps=24{fit}[v]"
         )
         try:
             proc = await asyncio.create_subprocess_exec(

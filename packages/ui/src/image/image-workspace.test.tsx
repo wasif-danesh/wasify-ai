@@ -85,6 +85,7 @@ describe("presetOf", () => {
       styles: [],
       steps: null,
       own: null,
+      madeWith: null,
     });
     expect(presetOf(summary({ recipe: null }))).toBeNull();
     expect(presetOf(summary({ mode: "image" }))).toBeNull();

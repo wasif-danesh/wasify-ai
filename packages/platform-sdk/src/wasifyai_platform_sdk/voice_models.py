@@ -28,7 +28,7 @@ TASKS = (
     "lipsync",
 )
 OPTION_TYPES = ("bool", "int", "float", "enum", "string")
-ENGINES = ("audiocpp", "comfyui", "sidecar", "llamacpp", "remote")
+ENGINES = ("audiocpp", "comfyui", "sidecar", "indic", "llamacpp", "remote")
 
 MAX_SPEAK_CHARS = 5000
 _ID = re.compile(r"^[a-z0-9][a-z0-9_.\-]*$")
@@ -873,6 +873,25 @@ def check_lipsync(
     return LipSyncRequest(int(model.lipsync["fps"]), voice_seconds, w, h)
 
 
+def check_language(model: VoiceModel, language: str) -> str:
+    """The base code of a language a model is asked to speak or write down, or a refusal in words
+    (voice languages plan, stages L4 and L7)."""
+    from wasifyai_platform_sdk import languages
+
+    code = languages.base(language)
+    if code not in languages.LANGUAGES:
+        raise VoiceRequestError(
+            "unknown_language", f"This app does not know the language “{language}”."
+        )
+    if not languages.supports(model.languages, code):
+        raise VoiceRequestError(
+            "wrong_language",
+            f"{model.title} does not know {languages.language_name(code)}. "
+            "Choose a model that does.",
+        )
+    return code
+
+
 def check_transcribe(model: VoiceModel, options: dict[str, Any] | None) -> dict[str, Any]:
     if "transcribe" not in model.tasks:
         raise VoiceRequestError("wrong_task", f"{model.title} does not transcribe speech.")
@@ -894,6 +913,9 @@ class SpeechResult:
     load_s: float  # time spent before the model answered (0 when it was already loaded)
     elapsed_s: float
     displaced: str | None = None  # whose model was unloaded to make room (read aloud, ADR-0083)
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -905,6 +927,9 @@ class MusicResult:
     seed: int | None
     load_s: float
     elapsed_s: float
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -921,6 +946,9 @@ class SeparateResult:
     model_id: str
     load_s: float
     elapsed_s: float
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -933,6 +961,9 @@ class LipSyncResult:
     model_id: str
     load_s: float
     elapsed_s: float
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 @dataclass(frozen=True)
@@ -940,6 +971,9 @@ class TranscriptSegment:
     start: float
     end: float
     text: str
+    # who said it, where a cloud model told the speakers apart ("speaker_0" ...; Meetings on the
+    # web, ADR-0108 decision 13); None otherwise
+    speaker: str | None = None
 
 
 @dataclass(frozen=True)
@@ -950,6 +984,12 @@ class TranscriptResult:
     model_id: str
     elapsed_s: float
     displaced: str | None = None  # whose model was unloaded to make room (dictation, ADR-0083)
+    # each word with its time, when the model gives them (Parakeet does): Meetings gives each word
+    # to whoever spoke at that moment (ADR-0108)
+    words: tuple[TranscriptSegment, ...] = ()
+    # what made it (ADR-0111): a cloud engine fills it with its model, provider and price; None
+    # from a runtime on this computer, which the product names itself
+    made_with: Any = None
 
 
 class SpeechEngine(Protocol):

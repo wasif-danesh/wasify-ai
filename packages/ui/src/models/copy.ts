@@ -17,7 +17,8 @@ export const COPY: Record<string, Copy> = {
   },
   // voice
   "kokoro-82m": {
-    plain: "A small, fast voice that reads text aloud in natural English. Good for most uses.",
+    plain:
+      "A small, fast voice that reads text aloud in English, Spanish, French, Hindi, Italian and Portuguese. Good for most uses.",
   },
   "qwen3-tts-0.6b-base": {
     plain: "Copies a voice from a short, clean recording of it, then speaks new words in it.",
@@ -55,6 +56,12 @@ export const COPY: Record<string, Copy> = {
   "stable-audio-3-small-sfx": {
     plain: "Makes sound effects from a description, such as rain on a window.",
   },
+  "indic-parler-tts": {
+    plain: "Speaks Bengali, Hindi, Marathi, Telugu, Tamil and Gujarati with Indian voices.",
+  },
+  "indic-conformer-600m": {
+    plain: "Writes down Bengali, Hindi, Marathi, Telugu, Tamil and Gujarati recordings.",
+  },
   htdemucs: { plain: "Splits a song into voice, drums, bass and the rest." },
   "htdemucs-6stems": {
     plain: "Splits a song into six parts, adding guitar and piano.",
@@ -65,9 +72,7 @@ export const COPY: Record<string, Copy> = {
     tier: "also",
   },
   // faces
-  "echomimic-v3-flash": {
-    plain: "Makes a picture talk: the head, eyes and lips move with a recording.",
-  },
+  "musetalk-v15": { plain: "Makes a picture talk, with lips that follow a recording." },
   // documents
   "bge-small-en-v1.5": {
     plain: "Lets notebooks search your documents by meaning. Small and quick.",
@@ -121,6 +126,9 @@ export function displayName(name: string): string {
     else if (/^(q\d.*|fp\d+|bf16|int\d|mlx|gguf|it|instruct|qat|latest|awq|gptq)$/i.test(p))
       extra.push(p.toUpperCase());
     else if (ACRONYMS.has(p.toLowerCase())) words.push(p.toUpperCase());
+    // a version written with dashes ("claude-haiku-5-5") is one number, "5.5", not "5 5" (the web's walk, 2026-11-20)
+    else if (/^\d+$/.test(p) && /^\d+(\.\d+)*$/.test(words[words.length - 1] ?? ""))
+      words[words.length - 1] += `.${p}`;
     else words.push(p.charAt(0).toUpperCase() + p.slice(1));
   }
   const tail = extra.filter((e) => e !== "LATEST" && e !== "GGUF").join(" ");

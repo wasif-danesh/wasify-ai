@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from wasifyai_platform_sdk import IndexItem, search_text
+from wasifyai_platform_sdk.made_with import search_words
 
 PRODUCT_ID = "wasifyai-model3d"
 KIND = "model3d"
@@ -24,6 +25,7 @@ def model3d_db(engine: AsyncEngine) -> Path | None:
 class Model3dIndexSource:
     product_id = PRODUCT_ID
     kind = KIND
+    same_words = True  # `page` gives the words saving indexes (ADR-0111)
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -38,16 +40,16 @@ class Model3dIndexSource:
             return []
         try:
             rows = db.execute(
-                "SELECT id, tenant_id, user_id, title, prompt FROM models "
+                "SELECT id, tenant_id, user_id, title, prompt, made_with FROM models "
                 "WHERE (? IS NULL OR id > ?) ORDER BY id LIMIT ?",
                 (after, after, limit),
             ).fetchall()
             return [
                 IndexItem(
                     t, PRODUCT_ID, u, KIND, i,
-                    search_text(". ".join(x for x in (title, prompt) if x and x.strip())),
+                    search_text(title, prompt, search_words(made)),
                 )
-                for i, t, u, title, prompt in rows
+                for i, t, u, title, prompt, made in rows
             ]  # fmt: skip
         finally:
             db.close()
@@ -72,7 +74,8 @@ class Model3dIndexSource:
             rows = (
                 await conn.execute(
                     text(
-                        "SELECT id, tenant_id, user_id, title, prompt FROM model3d.models "
+                        "SELECT id, tenant_id, user_id, title, prompt, made_with "
+                        "FROM model3d.models "
                         "WHERE (CAST(:a AS text) IS NULL OR id > :a) ORDER BY id LIMIT :n"
                     ),
                     {"a": after, "n": limit},
@@ -80,10 +83,9 @@ class Model3dIndexSource:
             ).all()
         return [
             IndexItem(
-                t, PRODUCT_ID, u, KIND, i,
-                search_text(". ".join(x for x in (title, prompt) if x and x.strip())),
+                t, PRODUCT_ID, u, KIND, i, search_text(title, prompt, search_words(made))
             )
-            for i, t, u, title, prompt in rows
+            for i, t, u, title, prompt, made in rows
         ]  # fmt: skip
 
     async def _pg_present(self, ids: list[str]) -> set[str]:

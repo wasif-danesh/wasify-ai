@@ -81,9 +81,12 @@ describe("the model picker button and panel", () => {
     const list = await screen.findByRole("list", { name: "Models" });
     expect(within(list).getAllByRole("button")).toHaveLength(3);
     expect(within(list).queryByText("E (advanced)")).toBeNull();
-    // the advanced one is under More
-    await user.click(screen.getByRole("tab", { name: "More" }));
-    expect(screen.getByText("E (advanced)")).toBeInTheDocument();
+    // there is no More tab: the advanced one is under On this computer, as a larger model
+    expect(screen.queryByRole("tab", { name: "More" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "On this computer" }));
+    const larger = await screen.findByRole("list", { name: "Larger models" });
+    expect(within(larger).getByText("E (advanced)")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is on this computer yet/)).toBeNull();
   });
 
   it("uses a model that is on the computer, at once, and closes", async () => {
@@ -94,7 +97,7 @@ describe("the model picker button and panel", () => {
     await user.click(await screen.findByRole("button", { name: /Select transcription model/ }));
     await user.click(await screen.findByRole("button", { name: /Parakeet TDT 0.6B v3/ }));
     expect(api.choose).toHaveBeenCalledWith("m1");
-    expect(changed).toHaveBeenCalledWith("m1");
+    expect(changed).toHaveBeenCalledWith("m1", expect.objectContaining({ id: "m1" }));
     await waitFor(() => expect(screen.queryByRole("region", { name: /Select/ })).toBeNull());
     expect(screen.getByRole("button", { name: /Parakeet TDT 0.6B v3/ })).toBeInTheDocument();
   });
@@ -150,6 +153,83 @@ describe("the model picker button and panel", () => {
     await screen.findByRole("button", { name: /Select music model/ });
     act(() => handle.current?.open());
     expect(await screen.findByRole("dialog", { name: /Select music model/ })).toBeInTheDocument();
+  });
+});
+
+describe("a model on this computer chosen somewhere else (Code: the Model hub)", () => {
+  function chosenElsewhere(
+    row: Partial<ModelChoice>,
+    foot = [{ text: "Coding and chat use the same model." }],
+  ) {
+    const hub = vi.fn();
+    const base = fake([choice({ id: "this-computer", source: "app", fit: null, ...row })], {
+      elsewhere: {
+        heading: "Chosen in the Model hub",
+        change: { label: "Change in the Model hub", run: hub },
+      },
+    });
+    const list = base.list;
+    const api = {
+      ...base,
+      list: vi.fn(async () => ({ ...(await list()), foot })),
+    };
+    return { api, hub };
+  }
+
+  it("names the model on the button, lists it under its heading with the link, and the lines under it", async () => {
+    const user = userEvent.setup();
+    const { api, hub } = chosenElsewhere({
+      title: "Qwen3.8 27B",
+      state: "ready",
+      chosen: true,
+      detail: "about 24 GB of memory while it works",
+    });
+    render(<ModelSelect group="code" api={api} />);
+    await user.click(await screen.findByRole("button", { name: /Qwen3.8 27B · On this computer/ }));
+    const list = await screen.findByRole("list", { name: "On this computer" });
+    expect(within(list).getByText("Chosen in the Model hub")).toBeInTheDocument();
+    expect(
+      within(list).getByText(/In use · about 24 GB of memory while it works/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Coding and chat use the same model.")).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Change in the Model hub" }));
+    expect(hub).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("list", { name: "On this computer" })).toBeNull();
+  });
+
+  it("lists it when it cannot run, says why, and offers the one button that puts it right", async () => {
+    const user = userEvent.setup();
+    const fixIt = vi.fn();
+    const { api } = chosenElsewhere({
+      title: "Qwen3.8 27B",
+      state: "unavailable",
+      unavailableReason: "The language engine is not set up yet. Set it up in Settings first.",
+      fix: { label: "Open Settings", run: fixIt },
+    });
+    render(<ModelSelect group="code" api={api} />);
+    await user.click(await screen.findByRole("button", { name: /Select coding model/ }));
+    await user.click(await screen.findByRole("tab", { name: "On this computer" }));
+    const list = screen.getByRole("list", { name: "On this computer" });
+    expect(within(list).getByRole("button", { name: /Qwen3.8 27B/ })).toBeDisabled();
+    expect(within(list).getByText(/language engine is not set up/)).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Open Settings" }));
+    expect(fixIt).toHaveBeenCalledOnce();
+  });
+
+  it("shows a caution in place of Recommended", async () => {
+    const user = userEvent.setup();
+    const { api } = chosenElsewhere({
+      title: "Qwen3 4B",
+      state: "ready",
+      chosen: true,
+      tier: "recommended",
+      note: "May not manage coding well",
+    });
+    render(<ModelSelect group="code" api={api} />);
+    await user.click(await screen.findByRole("button", { name: /Qwen3 4B/ }));
+    const list = await screen.findByRole("list", { name: "On this computer" });
+    expect(within(list).getByText("May not manage coding well")).toBeInTheDocument();
+    expect(within(list).queryByText("Recommended")).toBeNull();
   });
 });
 
@@ -263,7 +343,7 @@ describe("choosing a model that is not on the computer", () => {
         ...over,
       });
     const rows = [
-      choice({ id: "echo", title: "EchoMimic", state: "ready", chosen: true }),
+      choice({ id: "musetalk", title: "MuseTalk", state: "ready", chosen: true }),
       cloud({
         id: "cloud:fal:a",
         title: "OmniHuman 1.5",
@@ -290,8 +370,8 @@ describe("choosing a model that is not on the computer", () => {
     const api = fake(rows, { cloud: { product: "Lip sync" } });
     const changed = vi.fn();
     const user = userEvent.setup();
-    render(<ModelSelect group="faces" api={api} value="echo" onChanged={changed} />);
-    await user.click(await screen.findByRole("button", { name: /EchoMimic/ }));
+    render(<ModelSelect group="faces" api={api} value="musetalk" onChanged={changed} />);
+    await user.click(await screen.findByRole("button", { name: /MuseTalk/ }));
     // the computer's tab does not list cloud models
     expect(screen.queryByText("OmniHuman 1.5")).toBeNull();
     await user.click(screen.getByRole("tab", { name: "Cloud" }));
@@ -304,12 +384,15 @@ describe("choosing a model that is not on the computer", () => {
     expect(within(ws).getByText(/Key not working/)).toBeTruthy();
     await user.click(within(fal).getByRole("button", { name: /InfiniteTalk/ }));
     expect(api.choose).toHaveBeenCalledWith("cloud:fal:b");
-    expect(changed).toHaveBeenCalledWith("key:lipsync");
+    expect(changed).toHaveBeenCalledWith(
+      "key:lipsync",
+      expect.objectContaining({ id: "cloud:fal:b" }),
+    );
   });
 
   it("names the provider on the button and opens on Cloud while a cloud model is in use", async () => {
     const rows = [
-      choice({ id: "echo", title: "EchoMimic", state: "ready" }),
+      choice({ id: "musetalk", title: "MuseTalk", state: "ready" }),
       choice({
         id: "cloud:fal:b",
         title: "InfiniteTalk",
@@ -350,7 +433,7 @@ describe("choosing a model that is not on the computer", () => {
     await user.click(await screen.findByRole("button", { name: /Parakeet/ }));
     await user.click(screen.getByRole("tab", { name: "Cloud" }));
     expect(screen.getByText(/Save a provider key for Lip sync/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Open Your keys" }));
+    await user.click(screen.getByRole("button", { name: "Open Cloud keys" }));
     expect(setUp).toHaveBeenCalled();
   });
 

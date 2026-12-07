@@ -10,6 +10,7 @@ import pytest
 from test_voice_graph import CTX, Rig, ctx, library_track  # noqa: F401
 from voice_rig import FakeEngine
 from wasifyai_platform_sdk import RunError
+from wasifyai_platform_sdk.voice_models import VoiceEngineError
 from wasifyai_voice import dubbing
 from wasifyai_voice.runtime import store_for
 
@@ -36,7 +37,7 @@ def test_a_language_is_its_two_letters_and_a_model_says_which_it_speaks():
     assert dubbing.language_name("de") == "German" and dubbing.language_name("xx") == "xx"
     models = FakeEngine().models_by_id
     assert dubbing.supports(models["kokoro-82m"], "en") and not dubbing.supports(
-        models["kokoro-82m"], "es"
+        models["kokoro-82m"], "bn"
     )
     assert dubbing.supports(models["qwen3-tts-0.6b-base"], "ES")
 
@@ -205,12 +206,52 @@ async def test_a_script_is_written_separating_the_voice_first(tmp_path, ctx):  #
     ]  # fmt: skip
 
 
+async def test_without_the_separator_the_whole_recording_is_the_voice(tmp_path, ctx):  # noqa: F811
+    # the web's walk of 2026-11-20: the separator was not set up and every dub stopped there
+    rig = Rig(tmp_path, turns=[array_of("Hola.", "Segunda frase.")])
+    await library_track(rig, rate=44100, channels=2, seconds=3.0)
+
+    async def not_set_up(*_):
+        raise VoiceEngineError("model_missing", "Mel-Band RoFormer is not ready.")
+
+    setattr(rig.engine, "separate", not_set_up)  # noqa: B010 (the fake engine's method, replaced)
+    final, _ = await rig.run(task="dub_script", source_track="song", language="es", background=True)
+    assert final["status"] == "done" and final["vocals_track"] == "song"
+    assert "background_track" not in final
+    assert final["note"].startswith("The music and sounds behind the voice could not be kept")
+    assert "RoFormer" not in final["note"]  # a model's own name means nothing to most people
+
+
 async def test_a_script_without_separating_hears_the_recording_as_it_is(tmp_path, ctx):  # noqa: F811
     rig = Rig(tmp_path, turns=[array_of("Hola.", "Segunda frase.")])
     await library_track(rig, rate=16000, channels=1, seconds=3.0)
     final, _ = await rig.run(task="dub_script", source_track="song", language="es")
     assert final["status"] == "done" and "vocals_track" not in final
     assert rig.engine.separated == []
+
+
+async def test_a_bengali_original_is_written_down_by_a_model_told_its_language(tmp_path, ctx):  # noqa: F811
+    """Voice languages plan, L7: the language of the recording is told, not found (finding it takes
+    Bengali for Hindi), and a model that writes it is chosen; dubbing into Bengali speaks with a
+    model that speaks it."""
+    rig = Rig(tmp_path, turns=[array_of("আজ আবহাওয়া খুব সুন্দর।", "দ্বিতীয় বাক্য।")])
+    await library_track(rig, rate=16000, channels=1, seconds=3.0)
+    final, _ = await rig.run(
+        task="dub_script", source_track="song", language="bn", source_language="hi"
+    )
+    assert final["status"] == "done", final
+    model_id, _, options = rig.engine.transcribed[-1]
+    assert model_id == "indic-conformer-600m" and options["language"] == "hi"
+    assert "Bengali" in rig.model.chats[0]["messages"][0]["content"]
+    rig.engine.ready -= {"indic-conformer-600m"}
+    final, _ = await rig.run(
+        task="dub_script", source_track="song", language="es", source_language="bn"
+    )
+    assert final["refusal"]["code"] == "no_model_for_language"
+    final, _ = await rig.run(
+        task="dub_script", source_track="song", language="es", source_language="xx"
+    )
+    assert final["refusal"]["code"] == "unknown_language"
 
 
 async def test_a_translation_that_is_not_the_right_lines_is_asked_for_line_by_line(tmp_path, ctx):  # noqa: F811
@@ -337,9 +378,9 @@ async def test_a_dub_that_cannot_be_made_is_refused_in_words(tmp_path, ctx):  # 
     for extra, code in (
         ({"language": "xx"}, "unknown_language"),
         (
-            {"language": "es", "voice_from": "builtin"},
+            {"language": "ar", "voice_from": "builtin"},
             "no_voice_for_language",
-        ),  # Kokoro is English only
+        ),  # no model here has an Arabic voice of its own
         ({"language": "es", "voice_from": "saved", "saved_voice": "ghost"}, "unknown_voice"),
         ({"language": "es", "voice_from": "speaker"}, "no_reference"),
         ({"language": "en", "segments": None}, "script_required"),

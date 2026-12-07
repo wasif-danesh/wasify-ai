@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncEngine
 from wasifyai_platform_sdk import (
     EnvSecretStore,
@@ -45,7 +46,11 @@ from wasifyai_platform_sdk.sqlite import (
 )
 
 from wasifyai_api.audio_runtime import AudioEngine, AudioInstaller, AudioServer
+from wasifyai_api.coding_harness import harness_hosts
+from wasifyai_api.coding_proxy import InstallProxy
+from wasifyai_api.coding_server import CodingServer
 from wasifyai_api.comfy_music import ComfyMusic
+from wasifyai_api.components.coding import coding_files
 from wasifyai_api.config import Settings
 from wasifyai_api.creation_index import IndexStore
 from wasifyai_api.decision_setup import DecisionSetup
@@ -59,6 +64,7 @@ from wasifyai_api.desktop_models import ModelsService, load_catalogue
 from wasifyai_api.desktop_styles import StylesService
 from wasifyai_api.desktop_video_builder import VideoBuilderService
 from wasifyai_api.desktop_vision import VisionService
+from wasifyai_api.indic_runtime import IndicSidecar
 from wasifyai_api.jobs_consumer_local import LocalCompletionConsumer
 from wasifyai_api.language_setup import LOCK_NAME as LANGUAGE_LOCK_NAME
 from wasifyai_api.language_setup import LanguageSetup
@@ -111,12 +117,16 @@ class DesktopBackends:
     discovery: DiscoveryService | None = None
     styles: StylesService | None = None  # the styles (LoRAs) of the image screens (ADR-0091)
     llama: LlamaServer | None = None
+    coding: CodingServer | None = None  # the coding engine's server (ADR-0102)
     language: LanguageService | None = None
     vision: VisionService | None = None  # the picture reader of the chosen chat model (ADR-0083)
     hub: HubService | None = None
     web: WebService | None = None  # web search: the person's choices and keys (ADR-0083)
     secrets: SecretStore | None = None  # keys and tokens: the keychain or the file (ADR-0092)
     own_keys: OwnKeysService | None = None  # the person's own provider keys (ADR-0095)
+    chat_plan: Any = (
+        None  # the chat on the person's own plan (ADR-0110), made with the text provider
+    )
     audio: AudioEngine | None = None
     video_builder: VideoBuilderService | None = (
         None  # the render engine, installed on request (ADR-0077)
@@ -169,8 +179,12 @@ class DesktopBackends:
             await self.audio.server.close()  # the speech models' memory goes back with the process
             if self.audio.lipsync_sidecar is not None:
                 await self.audio.lipsync_sidecar.close()
+            if self.audio.indic_sidecar is not None:
+                await self.audio.indic_sidecar.close()
         if self.llama is not None:
             await self.llama.close()  # the language model's memory goes back with its process
+        if self.coding is not None:
+            await self.coding.close()  # the coding engine and everything it started
         if self._consumer:
             await self._consumer.stop()
         if self._worker_task:
@@ -228,6 +242,7 @@ def open_desktop(settings: Settings) -> DesktopBackends:
         AudioServer(settings.desktop_dir),
         ComfyMusic(products / "wasifyai-voice" / "workflows", lambda: models.sidecar),
         LipSyncSidecar(settings.desktop_dir),
+        IndicSidecar(settings.desktop_dir),
     )
     models.audio = audio
     discovery = DiscoveryService(SqliteSettingsStore(engine), models)
@@ -302,6 +317,11 @@ def open_desktop(settings: Settings) -> DesktopBackends:
         discovery=discovery,
         styles=StylesService(settings.models_dir / "loras", SqliteSettingsStore(engine)),
         llama=llama,
+        coding=CodingServer(
+            settings.desktop_dir,
+            coding_files(products),
+            proxy=InstallProxy(harness_hosts=harness_hosts()),
+        ),
         audio=audio,
         video_builder=VideoBuilderService(settings.desktop_dir),
         model3d=Model3dService(settings.desktop_dir),
@@ -450,6 +470,8 @@ def _build_worker(d: DesktopBackends):
         owners["audio"] = d.audio.stop  # the speech runtime is another owner of the one slot
         if d.audio.lipsync_sidecar is not None:
             owners["lipsync"] = d.audio.lipsync_sidecar.stop
+        if d.audio.indic_sidecar is not None:
+            owners["indic"] = d.audio.indic_sidecar.stop  # Indic Parler-TTS: 3 to 7 GB
 
     async def can_share(small: str, need: int, resident: str) -> bool:
         """A speech model may stay in memory beside the chat model when the two fit (ADR-0083,
@@ -507,13 +529,14 @@ async def get_file(key: str, e: int, s: str, request: Request) -> Response:
     files: LocalFileStorage = services_of(request).local_files
     if not files.verify(key, e, s):
         raise HTTPException(403, "this link is not valid or has expired")
-    try:
-        data = await files.get(key)
-    except FileNotFoundError:
-        raise HTTPException(404, "file not found") from None
+    path = files.path_of(key)
+    if not path.is_file():
+        raise HTTPException(404, "file not found")
     ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
-    return Response(
-        data,
+    # read from disk as it is sent, and in ranges: an hour of a meeting's recording is about 115 MB,
+    # and a player asks for the part it plays
+    return FileResponse(
+        path,
         media_type=ctype,
         headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
     )

@@ -10,6 +10,7 @@ import logging
 from typing import Any
 
 from wasifyai_platform_sdk import Identity, search_text
+from wasifyai_platform_sdk.filenames import shown_name, shown_stem
 
 from wasifyai_voice import audio_input
 from wasifyai_voice.runtime import PRODUCT_ID
@@ -36,7 +37,7 @@ async def add_recording(
     key = f"music/{tid}.wav"
     with deps.acting_as(identity, PRODUCT_ID):
         await deps.storage.put(key, wav, "audio/wav")
-    label = title.strip()[:120] or name.rsplit(".", 1)[0][:120] or "Recording"
+    label = shown_name(title, "", 120) or shown_stem(name, "Recording")
     t = await asyncio.to_thread(
         store.add_track, identity.tenant_id, identity.user_id, title=label,
         mode="imported", description=f"Added from the file {name[:100]}", lyrics="",

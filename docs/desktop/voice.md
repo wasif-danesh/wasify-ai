@@ -9,6 +9,8 @@ model from a list. Evidence: `docs/spikes/voice-v0.md`, `docs/phase2-voice-plan.
 
 | Piece | Where | What it does |
 |---|---|---|
+| Language first (stage L2 of `docs/voice-languages-plan.md`) | `packages/ui/src/voice/LanguageField.tsx`, used by Text to speech and Audiobook | the screen opens on the language used last on either screen (`wasifyai.voice.language`, English the first time); ready languages are listed first, then every other language the app names. The language filters the models, and the model's voices (`voicesFor`). Where no ready model speaks it, a note offers the models that would (Get one, or Use one in the cloud) and, in the window, opens the model list. Picking a model that does not speak the language switches to one it speaks. The words box takes the language (`lang`, `dir="auto"`). Not yet sent to the model: L7 |
+| Indian languages (stages L3 to L8 of `docs/voice-languages-plan.md`) | `wasifyai_api/indic_runtime.py` and `indic_server/` (a sidecar on loopback, optional part `indic`, `/desktop/indic`); lock `indic_server/indic.lock.txt` from `scripts/lock-indic.sh` | Indic Parler-TTS speaks and IndicConformer 600M writes down Bengali, Hindi, Marathi, Telugu, Tamil and Gujarati. Both models are gated on Hugging Face (a token is needed). Speech to text and Dub ask the language; Bengali and Hindi must be told. Read aloud picks the reader by the text's script. Check by hand with `scripts/indic_round_trip.py`. Intel Macs are left out |
 | Model descriptors | `products/wasifyai-voice/models.yaml` (`voice:` block of an entry) | tasks, languages, voices, options, sample rate, measured speed and memory, and the weights' licence with `commercial_use` (yes, conditional, no, unreviewed) and its evidence. Only `yes` can be recommended. Types and request checks: `platform-sdk/voice_models.py` |
 | Spec data | `products/wasifyai-voice/specs/` | audio.cpp `v0.9.0` spec files; a test checks that voices, options and the package file agree |
 | Runtime | `wasifyai_api/audio_runtime.py`, pins in `audio_pins.json` | installer (size and SHA-256 shown first, confirm to download, unpacked safely, checked by running `--version`), or "use the copy already on this computer" (same tag, same hash); one `audiocpp_server` with every model that is present, lazy loading, one model in memory, loopback; the `audio` owner of the one slot (starting it stops a resident chat model, and the reverse) |
@@ -24,6 +26,30 @@ silently (the recommended one is only the starting choice).
 Recordings: the runtime reads WAV only. Other formats are converted with ffmpeg when it is on the computer, else with
 macOS's `afconvert`; with neither the person is told to install ffmpeg or save a WAV. Bundling ffmpeg is an open
 question for the owner (licence and size).
+
+### Voice on cloud models (ADR-0100, stage CP7)
+
+With a Runware, WaveSpeed or fal.ai key (Settings › Cloud keys, under Media), each voice task can run on a
+cloud model, chosen in its own picker. Four cloud products carry them, each with its own model in use:
+
+| Product (Settings › Your keys) | Tasks | Models and offers |
+|---|---|---|
+| Voice | Speak | Kokoro (fal.ai), ElevenLabs v4 (WaveSpeed, fal.ai), Gemini 3.8 Flash TTS (fal.ai, WaveSpeed), Chatterbox (fal.ai, WaveSpeed), MiniMax Speech 2.8 HD (Runware, fal.ai, WaveSpeed) |
+| Copy or design a voice | Clone, design | Qwen3-TTS (copy and design on Runware, design on fal.ai), Chatterbox (copy on WaveSpeed), MiniMax voice (copy and design on fal.ai and WaveSpeed) |
+| Speech to text | Transcribe | Scribe v2 (fal.ai), Whisper (WaveSpeed) |
+| Change a voice | Convert | Chatterbox (fal.ai, WaveSpeed) |
+
+Each speaking model offers its own named voices (`own_keys_voice.py`, `SPEAKERS`); Chatterbox has one. A MiniMax voice
+costs $1.50 to $3.10 to make, so it is made once: the voice MiniMax keeps is remembered by the recording or the words
+that made it (`own_keys.voices` in the settings), and later speech in it goes to MiniMax Speech 2.8 HD on the provider
+where it was made, per character. Recordings go to fal.ai's and WaveSpeed's stores first and to Runware with its
+`mediaStorage` task. Scribe's timed words are joined into sentences for the transcript. Dubbing and Audiobook use
+whichever models their steps resolve, so they follow these choices. Edit speech and splitting stay on this computer.
+
+Not built: ElevenLabs' voice changer (it changes to its own named voices, and the screen changes to a recorded voice);
+Wizper (its price is not listed); Qwen3-TTS copying on fal.ai (two requests, a voice file and then speech). Not yet
+known, for CP13: WaveSpeed's field names for ElevenLabs, Gemini, Scribe, Whisper and Chatterbox's speech to speech, and
+whether WaveSpeed takes ElevenLabs' voices by name. Checked against fakes only.
 
 ### Dictation: the Mic in the chat box (ADR-0083, stage CO4)
 
@@ -73,6 +99,24 @@ Not built: the ComfyUI ACE-Step workflow as a second engine for the same list, m
 others), a watermark decision for generated audio, a song longer than 4 minutes, and a listening check of the
 quality (sung lyrics in order cannot be tested by machine).
 
+### Music on cloud models (ADR-0100, stage CP8)
+
+Four cloud products carry the music tools, each with its own model in use (Settings › Your keys, or the Cloud tab of
+the Music group on the Models page). Each job runs on the cheapest offer with a key; a refusal before running hands it
+to the next. The requests are `services/api/.../own_keys_music.py`; the engine is `KeyedSpeechEngine` (`music`,
+`music_edit`, `separate`).
+
+| Product (engine id) | Models and offers | Notes |
+|---|---|---|
+| Music (`key:music`) | MiniMax Music 2.6 (Runware, WaveSpeed, fal.ai), MiniMax Music 3 (WaveSpeed $0.15 a song, fal.ai $0.002 a second), ElevenLabs Music v2.5 (WaveSpeed, fal.ai), Mureka v9.5 (WaveSpeed, fal.ai) | MiniMax and Mureka pick the length; MiniMax 3 is priced at the length shown (120 s), so WaveSpeed wins. Mureka sings only given lyrics; an instrumental goes to its own endpoint, and on fal.ai it costs $0.50, so WaveSpeed's $0.225 wins |
+| Sound effects (`key:sfx`) | ElevenLabs Sound Effects v3 (WaveSpeed, fal.ai), Mirelo SFX 2.0 (WaveSpeed, fal.ai), Stable Audio 3 small (fal.ai), ElevenLabs Sound Effects v2 (fal.ai) | priced per second except Stable Audio (a clip) |
+| Split into parts (`key:split`) | Demucs (six parts, fal.ai), SAM Audio (the singing and the rest, fal.ai), Mureka stems (the singing and the backing; WaveSpeed, fal.ai) | the recording goes up first; each stem the provider answers is fetched and kept as a track, as with the models on this computer |
+| Edit music (`key:musicedit`) | ACE-Step 1.5 repaint (Runware, fal.ai), Stable Audio 3 inpainting (fal.ai) | one stretch of a clip at a time; it is listed with the music models that can change a clip (Change it) |
+
+Field names not shown on the providers' pages are marked "(CP13)" in `own_keys_music.py` and checked in the real run
+(stage CP13): fal.ai's Mureka, Mirelo, Stable Audio and ACE-Step inpaint names, and what Mureka stems answers. Not
+built: Mureka's own song edit (it edits only Mureka's songs; dropped in FA0), ACE-Step's extend and cover on the cloud.
+
 ### Audio tools (stage V4)
 
 Three tools work on a recording the person already has: a track, a speech, or a file added with **Add a recording**
@@ -106,16 +150,16 @@ Windows and Linux with a graphics card, where the pinned audio.cpp build runs on
 ### Lip sync (stage V5)
 
 A picture and a voice make a video of the face saying it. The model is chosen from the list like every other
-(EchoMimic v3 flash, the only one; it replaced MuseTalk on 2026-11-10, ADR-0066); the engine is an **optional component**, not part of the app.
+(MuseTalk 1.5, MIT, the only one so far); the engine is an **optional component**, not part of the app.
 
 | Piece | What it does |
 |---|---|
-| The engine | EchoMimic v3's code at an exact commit and a hashed package lock (the `lipsync` part of `components/manifests/<platform>.yaml`, `lipsync_server/echomimic.lock.txt`), set up on a click after the size is shown, with the app's own `uv`, into `<app data>/engine/lipsync` (its own environment: torch must not touch the engine's). Apple-silicon Macs only for now (the one measured). The engine does this itself, like the speech runtime, not the shell like the image engine. A copy set up by hand is used as it is when `WASIFYAI_LIPSYNC_HOME` names it (development: `src/` the code, `venv/`, `weights/`) |
-| The weights | the catalogue entry `echomimic-v3-flash` (7 files, 9.4 GB: the EchoMimic v3 flash-pro transformer and its config, the Wan 2.1 VAE and CLIP image encoder, chinese-wav2vec2-base) fetched in Models after the person sees their size; when the server starts they are linked under `weights/`. The two fixed prompts ship encoded in `lipsync_server/echomimic_prompts.safetensors`, so the 11 GB text encoder is not needed |
-| The process | one `uvicorn` server on loopback (`lipsync_server/`), started on demand, stopped when something else takes the memory (it is its own owner of the one slot: about 29 GB at 720p from a near-square picture, 41 GB at 720x1280) and when a run is cancelled |
+| The engine | MuseTalk's code at an exact commit and a hashed package lock (`musetalk_pins.json`, `lipsync_server/musetalk.lock.txt`), set up on a click after the size (about 2.1 GB on disk) is shown, with the app's own `uv`, into `<app data>/engine/musetalk` (its own environment: torch must not touch the engine's). Apple-silicon Macs only for now (the one measured). The engine does this itself, like the speech runtime, not the shell like the image engine. A copy set up by hand is used as it is when `WASIFYAI_MUSETALK_HOME` names it (development) |
+| The weights | the catalogue entry `musetalk-v15` (11 files, 4.2 GB: MuseTalk 1.5, the VAE, whisper-tiny, the face parser, ResNet18, and the face detector and landmark model) fetched in Models after the person sees their size; when the server starts they are linked to where MuseTalk reads them |
+| The process | one `uvicorn` server on loopback (`lipsync_server/`), started on demand, stopped when something else takes the memory (it is its own owner of the one slot, about 12 GB) and when a run is cancelled. Measured 2026-11-13 on a 64 GB Mac: loads in 30 s, 3.7 s of work per video second at 720p and 5.5 s at 9:16 480p for a 5 s voice, 9.9 GB footprint at rest and 16 GB at its peak |
 | The picture | added with `POST /pictures`: checked, flattened to a clean PNG (no location or camera data), at most 1024 pixels; kept until a clip uses it, or for a day |
-| The shape and size | as the picture (kept between 9:16 and 16:9), 9:16, 16:9, 1:1 or 4:5, at 480p or 720p on the short side (the model's `lipsync.sizes`, default 720). The engine works out the size (`lipsync_frame`) and the server crops the picture to it, centred across and 40% down; the screen shows the same crop and the size in pixels |
-| The voice | words (made into speech here with the default model, and kept as a speech), or a recording from the library; at most 60 seconds (the model's `max_voice_s`) |
+| The shape and size | as the picture (kept between 9:16 and 16:9), 9:16, 16:9, 1:1 or 4:5, at 480p or 720p on the short side (the model's `lipsync.sizes`, default 720). The engine works out the size (`lipsync_frame`) and the server cuts the picture to it, centred across and 40% down, then MuseTalk redraws the mouth at its own 256 px; the screen shows the same crop and the size in pixels |
+| The voice | words (made into speech here with the default model, and kept as a speech), or a recording from the library; at most 5 minutes |
 | The clip | `clips` in `voice.db` (schema 5): the video, the picture (its poster), what the voice came from, the person's answers, the time taken; `GET/PATCH/DELETE /clips`, `/clips/{id}/download`; My creations search finds it by title and words (kind `lipsync`) |
 
 **Consent and the mark (ADR-0044, ADR-0066 decision 8).** Before anything is made the person says **what the picture
@@ -128,7 +172,7 @@ must say `mark: required` or it does not load, and there is no switch. The syste
 moderation, daily limit) are not part of the desktop; consent and the mark are.
 
 **In the cloud (2026-11-12).** With a fal.ai key saved for Lip sync, the picker's Cloud tab offers VEED Fabric 1.0
-Fast, Kling Avatar v2, OmniHuman 1.5 and InfiniteTalk. Lip sync is fal.ai only (owner, 2026-11-12); LongCat and WaveSpeed's models were taken off. Each row says
+Fast, Kling Avatar v2, OmniHuman 1.5 and InfiniteTalk. LongCat was taken off (owner, 2026-11-12); the cheaper offers on WaveSpeed and Runware came back with ADR-0100 (below). Each row says
 its price and, where measured, its time per video second (`docs/spikes/lipsync-cloud-race.md`: Fabric 5 to 25 s (25 s used for the estimate),
 Kling about 40 s, OmniHuman about 45 s, InfiniteTalk about 50 s at 480p). Before Make the screen says the time and
 the cost of this voice at the chosen size; no length is forced. The picture and the voice go up to fal.ai's file
@@ -137,8 +181,20 @@ sent, so the screen hides the shape and sends a square picture; Kling and Infini
 pick, and the screen says their measured size as "about" (`frame`, `frame_short`). On the web the admin puts
 the same four on fal.ai in Admin › Media (row `speech.lipsync`, `docs/runbooks/web-notebooks-voice.md`).
 
-Not built on this computer: other lip sync models (InfiniteTalk, LivePortrait, the CUDA `liveavatar`), video as the input,
-faster settings that keep the face (at 720p a clip costs about 2.5 minutes of work per second of video on a 64 GB M5 Pro, 6.7 minutes in portrait; 448 px is ten times faster but changes the face), choosing where the crop is, several faces, a CUDA lock for Windows and Linux, and
+**The cheaper offers (ADR-0100, stage CP6).** The same four models also run where they are cheaper, with fal.ai kept as
+the fallback: Fabric 1.0 on WaveSpeed ($0.07 a second at 480p), InfiniteTalk on WaveSpeed ($0.03), Kling Avatar v2
+on Runware ($0.044) and OmniHuman 1.5 on Runware ($0.132). A Media key on any of the
+three providers is enough. Each job goes to the cheapest offer with a key, and a provider that refuses before running
+hands it to the next. The screen's price per second is the cheapest keyed offer's at each size, and its "where" is the
+provider of the default size. WaveSpeed is sent `image`, `audio` and the size (and InfiniteTalk a prompt), both
+uploaded to its store first; Runware is sent a `videoInference` task with the picture inside it and the voice uploaded
+first (`mediaStorage`). The measured times and frame sizes are fal.ai's; WaveSpeed's Fabric at 720p is priced at double
+its 480p until the price refresh (CP12) reads it. Checked against fakes only; the real run is CP13.
+
+Not built on this computer: other lip sync models (EchoMimic v3 was built on 2026-11-10 and removed on 2026-11-13:
+too heavy for 16 and 24 GB Macs; InfiniteTalk, LivePortrait, the CUDA `liveavatar`), video as the input, moving the
+head (MuseTalk redraws the mouth and keeps the head still; the cloud models move it), choosing where the crop is,
+several faces, a CUDA lock for Windows and Linux, and
 languages: nothing was tested beyond English.
 
 ### Dubbing (stage V6)
@@ -152,7 +208,7 @@ changed before anything is spoken.
 | The script (`dub_script`) | the voice is separated from the background (Mel-Band RoFormer by default; both parts are kept in Your music), what is said is written down with times (Parakeet), and each line is translated by the chat model, in batches of 40 with a length hint per line, a line at a time where a batch does not come back as the right number of lines. The result is a list of lines: start, end, what was said, what it becomes |
 | The dub (`dub`) | each line (as the person left it) is spoken, fitted to its time (played up to 1.3 times faster if it runs over; the largest overrun is reported), and mixed with ffmpeg over the background at its time into a 44.1 kHz stereo track |
 | The voice | the **original speaker's**, copied from the longest stretch of the separated voice that the model takes (needs the person's word that it is theirs or that they have permission; kept with the track), a **saved** voice (a cloned one, or a designed one), or a **built-in** voice (only for a language the model has voices in) |
-| The languages | the ones a speaking or copying model on this computer knows, from the descriptors; today English (Kokoro, built-in voices), and English, Chinese, Japanese, Korean, German, French, Russian, Portuguese, Spanish and Italian (Qwen3-TTS, copying a voice). Writing down the original needs the speech to text model's languages (25 European ones) |
+| The languages | the ones a speaking or copying model on this computer knows, from the descriptors, named from the one shared list (`platform-sdk/languages.py` and `packages/ui/src/voice/languages.ts`, stage L1 of `docs/voice-languages-plan.md`; each shown with its own name, "Bengali (বাংলা)"); today English (Kokoro, built-in voices), and English, Chinese, Japanese, Korean, German, French, Russian, Portuguese, Spanish and Italian (Qwen3-TTS, copying a voice). Writing down the original needs the speech to text model's languages (25 European ones) |
 | The track | `mode: dubbed`, `parent_id`, the script, the language, the fit and the consent in its `edit` record; its translated words are searchable |
 
 Needs ffmpeg on the computer (the dub says so in words when it is missing). One speaker only: the lines of two
@@ -173,3 +229,15 @@ or a cloned one.
 
 Not built: chapter markers inside the whole-book file, MP3 or M4A in one go (save each track in Your music), reading
 from the notebooks' sources, several voices in one book, and pronunciation notes.
+
+
+## What made it (ADR-0111, MW2)
+
+Each speech, transcript, song (and sound, edit, part, dub, chapter) and talking video keeps `made_with` (voice store
+version 7: a `made_with` column on `speeches`, `transcripts`, `tracks` and `clips`, on SQLite and in the `voice` schema on
+Postgres). A run on this computer names its model and the time it took (`made_of` in `wasifyai_voice/made.py`); a cloud
+run on the person's key names the catalogue's model, the provider and the list price (`KeyedSpeechEngine._made`). A dub or
+an audiobook adds up the price of every line or piece (`Tally`); a dub names the text model that translated it ("words
+by"), a talking video made from words the speech model ("voice by"). The routes send the price on the desktop and, on
+the web, to admins only (`priced` in `routes.py`); the Library details show Model, Ran on and Took. Search finds an item
+by its model's name. Older items whose model is one of this computer's get a record once at start (MW4).

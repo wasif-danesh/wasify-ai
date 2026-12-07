@@ -15,6 +15,7 @@ without one the graph draws it, so the recipe always holds the seed that made th
 | Postgres columns | migration `0017_image_recipes` |
 | SQLite columns on an older file | migration 1 of the image store (`SQLITE_MIGRATIONS`, `columns=`), run by the SDK's `migrate` (stage J1) |
 | "Make it again" | text images with a recipe only: an edit's source picture is deleted once the image is saved |
+| What made it (ADR-0111, MW1) | `made_with` on each picture (migration `0028_made_with`; migration 2 of the SQLite store), filled from the job's record and, for a model on this computer, the model chosen and its name from `models.yaml`; shown as Model, Ran on and Took in the details and as one line under the result. The price is sent on the desktop and, on the web, to admins only (`sees_prices` in `routes.py`). An Ideogram caption's text model is a "words by" helper (MW3); a picture from before gets a record once at start from its run's cloud cost or the model its recipe names (MW4); "Make it again" says which model made it when another is in use |
 
 The graph asks for a capability, not a model. Since ADR-0097 the recipe also keeps the model the person chose
 (`model`, the product's first when it was left out), so "Make it again" uses the same one. The same seed gives the
@@ -91,3 +92,35 @@ Vary re-runs the recipe with a new seed; Edit this result makes the picture Edit
 `docs/phase2-stage-c-plan.md`.
 
 The window may `PATCH`: the desktop CORS list includes it (the self-test found it was missing).
+
+## Cloud models (ADR-0100, stage CP4)
+
+With a Runware, WaveSpeed or fal.ai key (Settings › Cloud keys, under Media), the picker's
+Cloud tab offers GPT Image 2.5, Nano Banana 2.1, Grok Imagine Image 2.0, FLUX.3 klein and Z-Image Turbo and, since
+2026-11-30, GPT Image 2.6 Sunburst and Flare, Nano Banana Pro, FLUX.3, MAI-Image-2.7 and its Flash, Qwen-Image 2.1 and
+Ideogram 4.6, each once, "from" its lowest price with the keys there are. Each job runs on the cheapest offer that can
+do it: make, change (Edit) and combine (Reference) on every model except Z-Image Turbo; Inpaint (`mask`) on GPT Image
+2.5 and 2.6, Ideogram 4.6 and Z-Image Turbo only, so the screen blocks Inpaint before Make for the others. A provider that refuses before running hands the job to the next
+offer. The requests are `services/media-worker/.../cloud_recipes.py` (the field names of each provider's schema,
+`docs/spikes/fal-v1-fa0-inputs.md` and `docs/spikes/cloud-v1-cp0.md`); input pictures go to fal.ai's and WaveSpeed's
+file stores first and inside the task on Runware; GPT Image 2.5's mask is turned into its clear-where-it-changes form (2.6 takes ours as it is, white where it changes;
+Ideogram on fal.ai takes it black where it changes, `docs/spikes/image-models-2026-11.md`; the eight added on
+2026-11-30 were each run for real on every offer that day, the same note). Looks
+taught on this computer are for this computer's models and are refused on a cloud model; looks taught on a cloud
+trainer are used as below. Checked against fakes only; the real run is CP13.
+
+### Looks taught on a cloud model (ADR-0100, stage CP10)
+
+With a key for Train models (Settings › Your keys) and a cloud trainer chosen under "Where it is taught" on the
+pictures card (the Training group of the model picker: "This computer (AI Toolkit)" or, under Cloud, "FLUX.3 klein
+look" or "Z-Image look"; `apps/desktop/src/choices/train-choices.ts`), Teach it sends the pictures and their captions as one zip (`001.png` beside `001.txt`) to the cheapest trainer with a
+key instead of AI Toolkit on this computer: FLUX.3 klein on fal.ai; Z-Image on Runware (style looks only) or fal.ai
+(style or a person or thing). It is priced per step and writes a `cloud.cost` usage event; a cloud run cannot be
+paused. The look's file is kept beside the other styles as `wasify-cloud-<title>-<run>.safetensors` with where the
+provider keeps it and the cloud model it is for (`cloud` in the styles list). On Images, a cloud look is chosen like
+any style; the job carries its address (`lora_urls`) and runs on fal.ai's `lora` endpoint of that model, even when
+another key is cheaper. A look taught on this computer, or for another cloud model, is refused in words. The code is
+`services/api/.../cloud_train.py` (`CloudLookTrainer`), `desktop_styles.py` and `OfferRunner._check_looks` in the
+media worker. Not built: video looks (no cloud video model in the catalogue takes a look since LTX-2 left in CP5);
+the web's Train cards on the cloud come with CP11. Checked against fakes only; Runware's `modelTraining` task and its
+answer field, fal.ai's trainer fields and `training_type` are checked in the real run (CP13).

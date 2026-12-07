@@ -1,8 +1,12 @@
 import type {
   BuilderProject,
+  CodeExtension,
+  CodeSchedule,
+  CodeSession,
   CreativeProject,
   ImageSummary,
   LipSyncCard,
+  MeetingSummary,
   Model3d,
   NotebookSummary,
   Recent,
@@ -26,6 +30,10 @@ export type Entry =
   | { kind: "model3d"; id: string; createdAt: string; model3d: Model3d }
   | { kind: "composition"; id: string; createdAt: string; composition: BuilderProject }
   | { kind: "creative_project"; id: string; createdAt: string; project: CreativeProject }
+  | { kind: "code_session"; id: string; createdAt: string; session: CodeSession }
+  | { kind: "code_extension"; id: string; createdAt: string; extension: CodeExtension }
+  | { kind: "code_schedule"; id: string; createdAt: string; schedule: CodeSchedule }
+  | { kind: "meeting"; id: string; createdAt: string; meeting: MeetingSummary }
   | { kind: "notebook"; id: string; createdAt: string; notebook: NotebookSummary }
   | { kind: "taught"; id: string; createdAt: string; taught: TrainedModel };
 
@@ -40,6 +48,10 @@ export type Filter =
   | "models3d"
   | "compositions"
   | "creativeProjects"
+  | "codeSessions"
+  | "codeExtensions"
+  | "codeSchedules"
+  | "meetings"
   | "notebooks"
   | "taught";
 
@@ -62,6 +74,10 @@ export function kindOf(filter: Filter): string | undefined {
     models3d: "model3d",
     compositions: "composition",
     creativeProjects: "creative_project",
+    codeSessions: "code_session",
+    codeExtensions: "code_extension",
+    codeSchedules: "code_schedule",
+    meetings: "meeting",
     notebooks: "notebook",
     taught: "taught",
   } as const;
@@ -80,9 +96,29 @@ export const FILTER_KIND: Record<Filter, Entry["kind"] | null> = {
   models3d: "model3d",
   compositions: "composition",
   creativeProjects: "creative_project",
+  codeSessions: "code_session",
+  codeExtensions: "code_extension",
+  codeSchedules: "code_schedule",
+  meetings: "meeting",
   notebooks: "notebook",
   taught: "taught",
 };
+
+/** A track's own name in the Library: a dub or an audiobook is kept with the music, but is not music. */
+const TRACK_LABEL: Record<string, string> = {
+  dubbed: "Dub",
+  audiobook: "Audiobook",
+  chapter: "Audiobook chapter",
+  stem: "Song part",
+  imported: "Recording",
+  converted: "Changed voice",
+  edited: "Edited speech",
+  joined: "Recording",
+};
+
+export function trackLabel(song: SongCard): string {
+  return TRACK_LABEL[song.mode ?? ""] ?? KIND_LABEL.song;
+}
 
 /** What each kind is called in the Library, one word a person would use (design/DESIGN.md's nouns). */
 export const KIND_LABEL: Record<Entry["kind"], string> = {
@@ -95,6 +131,10 @@ export const KIND_LABEL: Record<Entry["kind"], string> = {
   model3d: "3D model",
   composition: "Motion graphics",
   creative_project: "Creative Studio",
+  code_session: "Coding session",
+  code_extension: "Coding skill",
+  code_schedule: "Coding schedule",
+  meeting: "Meeting",
   notebook: "Notebook",
   taught: "Taught model",
 };
@@ -127,7 +167,7 @@ export function toRow(entry: Entry): Row {
     case "song":
       return {
         ...base,
-        kindLabel: KIND_LABEL.song,
+        kindLabel: trackLabel(entry.song),
         title: entry.song.title,
         detail: entry.song.style ?? "",
         status: "done",
@@ -193,6 +233,30 @@ export function toRow(entry: Entry): Row {
         detail: entry.composition.template,
         status: "done",
       };
+    case "code_session":
+      return {
+        ...base,
+        kindLabel: KIND_LABEL.code_session,
+        title: entry.session.title || entry.session.project,
+        detail: entry.session.project,
+        status: entry.session.working ? "working" : "done",
+      };
+    case "code_extension":
+      return {
+        ...base,
+        kindLabel: KIND_LABEL.code_extension,
+        title: entry.extension.title || entry.extension.name,
+        detail: entry.extension.description,
+        status: "done",
+      };
+    case "code_schedule":
+      return {
+        ...base,
+        kindLabel: KIND_LABEL.code_schedule,
+        title: entry.schedule.title,
+        detail: `${entry.schedule.project} · ${entry.schedule.rule_words}`,
+        status: entry.schedule.running ? "working" : "done",
+      };
     case "creative_project":
       return {
         ...base,
@@ -203,6 +267,26 @@ export function toRow(entry: Entry): Row {
           entry.project.status === "planned"
             ? "done"
             : entry.project.status === "planning"
+              ? "working"
+              : "failed",
+      };
+    case "meeting":
+      return {
+        ...base,
+        kindLabel: KIND_LABEL.meeting,
+        title: entry.meeting.title || entry.meeting.source_name || "Meeting",
+        detail: [
+          entry.meeting.seconds ? clock(entry.meeting.seconds) : "",
+          entry.meeting.speakers.length
+            ? `${entry.meeting.speakers.length} ${entry.meeting.speakers.length === 1 ? "speaker" : "speakers"}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        status:
+          entry.meeting.status === "done"
+            ? "done"
+            : entry.meeting.status === "working"
               ? "working"
               : "failed",
       };

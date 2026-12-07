@@ -66,12 +66,17 @@ from wasifyai_platform_sdk.providers.litellm import LiteLLMTextProvider
 
 from wasifyai_api.actions_engine import build_executor
 from wasifyai_api.admin import AdminStore, PostgresAdminStore
-from wasifyai_api.admin_providers import AdminProviders
+from wasifyai_api.admin_providers import AdminProviders, CloudPlanSink
 from wasifyai_api.auth import Claims
+from wasifyai_api.coding_gateway import CodingGateway, known_in_catalogue
+from wasifyai_api.coding_harness import HarnessAccounts
+from wasifyai_api.components.coding import CodingComponent, coding_files
 from wasifyai_api.components.comfyui import ComfyUiComponent
 from wasifyai_api.components.desktop import service_components
+from wasifyai_api.components.harness import HarnessComponent
 from wasifyai_api.components.llamacpp import LlamaCppComponent
 from wasifyai_api.components.manifest import load_manifest
+from wasifyai_api.components.node import NodeComponent
 from wasifyai_api.config import Settings, get_settings
 from wasifyai_api.creation_index import (
     ContextIndexer,
@@ -109,6 +114,7 @@ from wasifyai_api.media_access import MediaAccess, media_capabilities_from, medi
 from wasifyai_api.model_access import ModelAccess, load_defaults
 from wasifyai_api.own_keys_engines import KeyedModel3d, KeyedSpeechEngine
 from wasifyai_api.own_keys_text import KeyedTextProvider
+from wasifyai_api.plan_chat import PlanChat, PlanTextProvider
 from wasifyai_api.rag import DIMENSIONS, RagService
 from wasifyai_api.routes import HEARTBEAT_S
 from wasifyai_api.run_tracing import Langfuse
@@ -365,6 +371,12 @@ async def _shared(
             SqlSecretStore(db, SecretBox(settings.media_secrets_key)), EnvSecretStore()
         )
     s.secrets = secrets
+    if not desktop:
+        # the web runs only cloud models (ADR-0099, stage CP11): the service's media keys in
+        # Admin › Media, and each picture or clip job sent with the offers it may run on
+        s.admin_providers = AdminProviders(settings_store, secrets, settings.default_tenant_id)
+        s.own_keys = s.admin_providers
+        sink.sink = CloudPlanSink(sink.sink, s.admin_providers)
     deps = ProviderDeps(
         products_dir=pdir,
         usage=recorder,
@@ -381,7 +393,10 @@ async def _shared(
     models = given.model_access
     if models is None:
         base = settings.ollama_base_url.rstrip("/")
-        defaults = load_defaults({"OLLAMA_BASE_URL": base, "OLLAMA_OPENAI_BASE_URL": f"{base}/v1"})
+        defaults = load_defaults({
+            "OLLAMA_BASE_URL": base, "OLLAMA_OPENAI_BASE_URL": f"{base}/v1",
+            "EMBEDDER_BASE_URL": settings.embedder_base_url.rstrip("/"),
+        })  # fmt: skip
         if injected or desktop:  # tests, desktop: no gateway to seed
             models = ModelAccess(InMemoryModelBackend(), defaults)
         else:
@@ -393,8 +408,7 @@ async def _shared(
     s.products_dir = pdir  # the picker names the models a product ships (models_in_use)
     bindings = InMemoryMediaBindingStore() if injected or desktop else PostgresMediaBindingStore(db)
     box = SecretBox(settings.media_secrets_key)
-    if not desktop:  # speaking and 3D follow the admin's rows on the web (ADR-0095, K5)
-        s.admin_providers = AdminProviders(bindings, box, settings.default_tenant_id)
+    if s.admin_providers is not None:  # kept current: the admin may save on another replica
         r.background.append(asyncio.create_task(s.admin_providers.run()))
     s.media = given.media_access or MediaAccess(
         bindings,
@@ -403,7 +417,6 @@ async def _shared(
         settings.comfyui_base_url,
         video_local_url=settings.comfyui_video_base_url,
         checks=settings_store,
-        changed=s.admin_providers.changed if s.admin_providers else None,
         models=lambda: media_models_from(reg, pdir, settings.product_env),
     )
     s.caps = {}
@@ -474,6 +487,8 @@ async def _shared(
         for pid, make in reg.index_sources().items()
         if pid in enabled(list(reg.products()))
     }
+    if not injected and s.products_dir is not None:  # older items' records, once (ADR-0111)
+        r.background.append(asyncio.create_task(_fill_older(db, s.products_dir, s)))
     if not injected and index_sources:
         r.background.append(
             asyncio.create_task(
@@ -489,10 +504,26 @@ async def _shared(
         r.background.append(asyncio.create_task(sweep_forever(s.uploads, store)))
     s.engine = db
     s.storage = store
+    if desktop and not injected:
+        _start_code_timer(s)  # scheduled coding runs, when a schedule is on
     if not desktop and store is not None:  # the styles an admin adds for everyone (ADR-0091 S5)
         s.service_styles = ServiceStyles(settings_store, store.backing)
     s.heartbeat_s = given.heartbeat_s
     return r
+
+
+async def _fill_older(db: Any, products_dir: Path, state: Any) -> None:
+    """What made the items kept before there was a record (ADR-0111, MW4), once, after the start
+    (the stores open first); search then finds their model's name as it goes round."""
+    from wasifyai_api.made_with_backfill import fill_older
+
+    await asyncio.sleep(5)
+    try:
+        filled = await fill_older(db, products_dir, state)
+        if any(filled.values()):
+            log.info("older items given a record: %s", filled)
+    except Exception:
+        log.warning("older items could not be given a record", exc_info=True)
 
 
 def _creation_index(
@@ -709,6 +740,8 @@ async def _web_services(s: ApiServices, settings: Settings, r: _Running, given: 
         await _web_voice(s, settings, queue)
     if (pdir / "wasifyai-notebooks").is_dir():
         _web_notebooks(s, settings)
+    if (pdir / "wasifyai-meetings").is_dir():
+        await _web_meetings(s, settings)
     if queue is None:
         return
     if (pdir / "wasifyai-model3d").is_dir():
@@ -766,7 +799,7 @@ async def _web_voice(s: ApiServices, settings: Settings, queue: Callable[[], Eng
         local = build_local_engine(settings, Path(pdir))
         s.audio = CombinedSpeechEngine(local, hosted) if hosted is not None else local
     if s.audio is not None and s.admin_providers is not None:  # Speak on fal.ai (K5)
-        s.audio = KeyedSpeechEngine(s.audio, s.admin_providers, admin=True)
+        s.audio = KeyedSpeechEngine(s.audio, s.admin_providers, admin=True, usage=s.usage)
 
 
 def _web_notebooks(s: ApiServices, settings: Settings) -> None:
@@ -791,6 +824,23 @@ def _web_notebooks(s: ApiServices, settings: Settings) -> None:
     )
 
 
+async def _web_meetings(s: ApiServices, settings: Settings) -> None:
+    try:
+        from wasifyai_meetings.runtime import STALE_MIN, WebMeetings
+        from wasifyai_meetings.store import MeetingStore
+    except ImportError:  # meetings are not part of this build
+        log.warning("the meetings product is not installed: no meetings on the web")
+        return
+    assert s.storage is not None
+    # meetings (ADR-0108 decisions 7 and 13): from a file only, written down with speakers by the
+    # cloud model on the key; the rows in Postgres, the recordings in storage
+    store = await asyncio.to_thread(MeetingStore.on_postgres, settings.database_url, "meetings")
+    s.meetings_store = store
+    s.meetings_web = WebMeetings(Path(tempfile.gettempdir()) / "meetings", s.storage.backing)
+    # work a gone replica left going: failed, to make again
+    await asyncio.to_thread(store.fail_stale, STALE_MIN)
+
+
 async def _web_model3d(s: ApiServices, settings: Settings, queue: Callable[[], EngineQueue]):
     try:
         from wasifyai_model3d.blobs import StorageBlobs
@@ -808,7 +858,7 @@ async def _web_model3d(s: ApiServices, settings: Settings, queue: Callable[[], E
     s.model3d_blobs = StorageBlobs(s.storage)
     s.model3d = RemoteModel3dEngine(queue(), s.storage.backing, s.engine_workers, usage=s.usage)
     if s.admin_providers is not None:  # 3D models on fal.ai when the admin chose it (K5)
-        s.model3d = KeyedModel3d(s.model3d, s.admin_providers, admin=True)
+        s.model3d = KeyedModel3d(s.model3d, s.admin_providers, admin=True, usage=s.usage)
     await sweep_model3d(s)
 
 
@@ -864,6 +914,10 @@ async def _web_training(s: ApiServices, settings: Settings, queue: Callable[[], 
     tq, tdir, backing = queue(), s.engine_workers, s.storage.backing
     s.video_training = RemoteVideoTrainer(tq, backing, tdir, usage=s.usage)
     s.training = RemoteImageTrainer(tq, backing, tdir, usage=s.usage)
+    if s.admin_providers is not None:  # picture looks on the cloud trainer (ADR-0100, CP10, CP11)
+        from wasifyai_api.cloud_train import CloudLookTrainer
+
+        s.training = CloudLookTrainer(s.training, s.admin_providers, usage=s.usage)
     s.language_training = RemoteWritingTrainer(tq, backing, tdir, usage=s.usage)
     s.decision_training = RemoteDecisionTrainer(tq, backing, tdir, usage=s.usage)
     # a run a gone service left going is failed, and its worker job stopped
@@ -913,9 +967,12 @@ def _desktop_text(desktop: Desktop | None, recorder: Any) -> Any:
     if desktop is None or desktop.language is None:
         return None
     local = LocalTextProvider(desktop.language, recorder)
-    if desktop.own_keys is None:
-        return local
-    return KeyedTextProvider(local, desktop.own_keys, recorder)
+    inner = (
+        local if desktop.own_keys is None else KeyedTextProvider(local, desktop.own_keys, recorder)
+    )
+    # the chat on the person's own Claude or ChatGPT plan, in front of both (ADR-0110)
+    desktop.chat_plan = PlanChat(desktop.settings.desktop_dir)
+    return PlanTextProvider(inner, desktop.chat_plan)
 
 
 def _taught_in(s: ApiServices, run: str) -> dict[str, str] | None:
@@ -936,6 +993,11 @@ def _desktop_services(s: ApiServices, desktop: Desktop) -> None:
     if desktop.styles is not None:  # what Train taught in each run: only a look gets the warning
         desktop.styles.taught = lambda run: _taught_in(s, run)
     s.llama_server = desktop.llama
+    s.coding_server = desktop.coding  # the coding engine (ADR-0102), for the coding product
+    if desktop.coding is not None:  # the person's own agent programs' sign-in (ADR-0107)
+        s.coding_harnesses = HarnessAccounts(desktop.settings.desktop_dir)
+    _desktop_coding(s, desktop)
+    s.chat_plan = desktop.chat_plan  # the chat on the person's own plan (ADR-0110)
     s.audio = desktop.audio  # the speech runtime (ADR-0066); products reach it here
     s.video_builder = desktop.video_builder  # the render engine (ADR-0077)
     s.model3d = desktop.model3d  # the 3D engine (ADR-0080)
@@ -952,15 +1014,20 @@ def _desktop_services(s: ApiServices, desktop: Desktop) -> None:
     if desktop.video_builder is not None:  # and the model it asks to fill a template
         desktop.video_builder.language = desktop.language
         desktop.video_builder.usage = s.usage
+        desktop.video_builder.own_keys = desktop.own_keys
     s.desktop_language = desktop.language
     s.desktop_vision = desktop.vision
     s.desktop_hub = desktop.hub
     s.own_keys = desktop.own_keys  # the person's own provider keys (ADR-0095)
     if desktop.own_keys is not None:  # speaking and 3D follow theirs too (K4)
         if desktop.audio is not None:
-            s.audio = KeyedSpeechEngine(desktop.audio, desktop.own_keys)
+            s.audio = KeyedSpeechEngine(desktop.audio, desktop.own_keys, usage=desktop.usage)
         if desktop.model3d is not None:
-            s.model3d = KeyedModel3d(desktop.model3d, desktop.own_keys)
+            s.model3d = KeyedModel3d(desktop.model3d, desktop.own_keys, usage=desktop.usage)
+        if desktop.training is not None:  # picture looks taught on a cloud model (ADR-0100, CP10)
+            from wasifyai_api.cloud_train import CloudLookTrainer
+
+            s.training = CloudLookTrainer(desktop.training, desktop.own_keys, usage=desktop.usage)
     if desktop.web is not None:  # web search: off until the person allows it (ADR-0083)
         desktop.web.usage = s.usage
         s.web = desktop.web
@@ -971,6 +1038,63 @@ def _desktop_services(s: ApiServices, desktop: Desktop) -> None:
     s.export_dir = Path(os.environ.get("WASIFYAI_EXPORT_DIR") or Path.home() / "Downloads")
     # the optional components, on the one installer (stage F2)
     s.components = _desktop_components(s, desktop)
+
+
+def _desktop_coding(s: ApiServices, desktop: Desktop) -> None:
+    """What a coding session needs beside the coding engine (ADR-0101, ADR-0102; stage C1b): the
+    gateway that holds the model key, and the product's rows. The rows are in
+    `<app data>/code`, which the sandbox closes to the engine; `<app data>/coding` is the
+    engine's own folder and holds nothing of ours."""
+    if desktop.coding is None or desktop.secrets is None:
+        return
+    settings = desktop.settings
+    own_keys = desktop.own_keys
+
+    async def listed(vendor: str) -> list[tuple[str, str]]:
+        """Every chat model `vendor` lists on the key saved for Chat and writing."""
+        from wasifyai_api.own_keys import PROVIDERS
+
+        if own_keys is None or vendor not in PROVIDERS:
+            return []
+        return await own_keys.vendor_models("chat", PROVIDERS[vendor])
+
+    s.coding_gateway = CodingGateway(
+        secrets=desktop.secrets,
+        usage=desktop.usage,
+        # this engine as a program on this computer reaches it; the port is the window's
+        base_url=lambda: _loopback(settings.desktop_public_url),
+        language=desktop.language,  # the Model hub's chosen model is the one on this computer
+        lister=listed,
+        known=known_in_catalogue,
+    )
+    try:
+        from wasifyai_code.store import CodeStore
+    except ImportError:  # a build without the coding product
+        return
+    # opened at the start, so that a turn a closed app left in the middle is closed in words
+    s.code_store = CodeStore.in_folder(Path(settings.desktop_data_dir) / "code")
+
+
+def _start_code_timer(s: ApiServices) -> None:
+    """Scheduled runs (ADR-0105): when a schedule is on, its timer serves from the app's start.
+    With none, nothing is started; making the first schedule starts it."""
+    if s.code_store is None or s.coding_server is None or s.coding_gateway is None:
+        return
+    try:
+        if not s.code_store.schedules_on():
+            return
+        from wasifyai_code.runtime import scheduled_for
+
+        scheduled_for(s).start()
+    except Exception:  # noqa: BLE001  (a fault here must never keep the app from starting)
+        log.warning("the timer for scheduled coding runs could not be started", exc_info=True)
+
+
+def _loopback(public_url: str) -> str:
+    """This engine's own address for a program on this computer: always by number, because the
+    sandbox the coding engine runs in lets the network through to this computer only."""
+    port = urlparse(public_url).port
+    return f"http://127.0.0.1:{port}" if port else ""
 
 
 def engine_bundle(products_dir: Path | None) -> Path | None:
@@ -995,6 +1119,19 @@ def _desktop_components(s: ApiServices, desktop: Desktop) -> Registry:
     uv = os.environ.get("WASIFYAI_UV") or shutil.which("uv")
     comfy = ComfyUiComponent(data_dir, manifest, engine_bundle(s.products_dir), uv)
     registry.add(comfy, comfy.installer)
+    if desktop.coding is not None:
+        coding = CodingComponent(
+            data_dir, manifest, coding_files(s.products_dir), uv, desktop.coding
+        )
+        registry.add(coding, coding.installer)
+        # Node is for coding projects only: it is offered where the coding engine is
+        node = NodeComponent(data_dir, manifest)
+        registry.add(node, node.installer)
+        # the person's own agent programs (ADR-0107): offered where the coding engine is
+        harness = HarnessComponent(
+            data_dir, manifest, coding_files(s.products_dir), desktop.coding.supported
+        )
+        registry.add(harness, harness.installer)
     for part in service_components(s, desktop):
         registry.add(part)
     events = s.events
@@ -1025,8 +1162,16 @@ async def _close(
     await asyncio.gather(*r.background, return_exceptions=True)
     if consumer:
         await consumer.stop()
+    if s.code_sessions is not None:  # turns in flight end before the coding engine does
+        await s.code_sessions.close()
     if desktop:
         await desktop.stop()
+    if s.coding_gateway is not None:
+        await s.coding_gateway.close()
+    if s.coding_harnesses is not None:
+        await s.coding_harnesses.close()
+    if s.code_store is not None:
+        await asyncio.to_thread(s.code_store.close)
     elif s.voice_store is not None:
         web_audio: Any = s.audio
         if web_audio is not None:  # the hosted client, and the local models' memory
@@ -1036,7 +1181,13 @@ async def _close(
     if s.engine_workers is not None:
         await s.engine_workers.close()
     if not desktop:
-        for kept in (s.model3d_store, s.training_store, s.builder_store, s.creative_store):
+        for kept in (
+            s.model3d_store,
+            s.training_store,
+            s.builder_store,
+            s.creative_store,
+            s.meetings_store,
+        ):
             close_kept = getattr(kept, "close", None)
             if close_kept is not None:
                 await asyncio.to_thread(close_kept)

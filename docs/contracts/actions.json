@@ -175,6 +175,20 @@
             ],
             "default": null,
             "title": "Model"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The language of the book (bn, hi, en ...): a model and a voice that read it.",
+            "title": "Language"
           }
         },
         "required": [
@@ -379,6 +393,1618 @@
       ],
       "consent": "",
       "help": "docs/help/audiobook.plan.md"
+    },
+    {
+      "id": "code.extension.add",
+      "title": "Add an extension from a folder",
+      "summary": "Copy a skill from a folder of this computer into Wasify AI.",
+      "description": "Add a skill the person has in a folder: a folder with a SKILL.md that names the skill, says what it is for, and holds the text for the agent. The folder is copied into Wasify AI; the person's folder is not changed and nothing comes from the internet. With session_id it is switched on for that session's project. A plugin (a folder with .plugin/plugin.json) can be added too; one that brings a hook or a tool connection stays off until the person has approved it in Code › Extensions.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "description": "The whole path of a folder that holds a SKILL.md.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          },
+          "session_id": {
+            "default": "",
+            "description": "A coding session: the skill is switched on for its project.",
+            "maxLength": 64,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "title": "ExtAddIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "extension_id": {
+            "title": "Extension Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "extension_id",
+          "title",
+          "description",
+          "on"
+        ],
+        "title": "ExtAddOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "folder": "/Users/me/Documents/house-style"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.extensions",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.extension.add.md"
+    },
+    {
+      "id": "code.extension.list",
+      "title": "List the coding agent's extensions",
+      "summary": "Say which skills the coding agent can be taught, and which are on.",
+      "description": "List the extensions offered for coding: skills that teach the agent a way of working (Wasify AI's own, a few of the public OpenHands catalogue, and the ones the person added). With session_id it says for that session's project whether each is on. With extension_id it also returns the whole text that skill gives the agent, so the person can read it before switching it on.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "default": "",
+            "description": "A coding session: says for its project whether each extension is on.",
+            "maxLength": 64,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "extension_id": {
+            "default": "",
+            "description": "One extension's id, to read the whole text it gives the agent.",
+            "maxLength": 120,
+            "title": "Extension Id",
+            "type": "string"
+          }
+        },
+        "title": "ExtListIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "ExtRow": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string"
+              },
+              "description": {
+                "title": "Description",
+                "type": "string"
+              },
+              "on": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "On"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "source",
+              "description"
+            ],
+            "title": "ExtRow",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/ExtRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExtListOut",
+        "type": "object"
+      },
+      "examples": [
+        {},
+        {
+          "session_id": "0b7c1f9e000040008000000000000000"
+        }
+      ],
+      "effect": "read",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.extensions",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.extension.list.md"
+    },
+    {
+      "id": "code.extension.switch",
+      "title": "Switch an extension on or off",
+      "summary": "Switch a skill on or off for one coding project.",
+      "description": "Switch an extension on or off for the project of a coding session. A skill that is on is offered to the agent in that project and used when a message is about it. A skill is text: it can steer how the agent works and cannot widen what the agent may do. The change holds from the session's next message.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "A coding session of the project.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "extension_id": {
+            "description": "The extension's id, from code.extension.list.",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Extension Id",
+            "type": "string"
+          },
+          "on": {
+            "description": "True switches it on for the project, false off.",
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "extension_id",
+          "on"
+        ],
+        "title": "ExtSwitchIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "extension_id": {
+            "title": "Extension Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "extension_id",
+          "title",
+          "project",
+          "on"
+        ],
+        "title": "ExtSwitchOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "extension_id": "catalogue:code-review",
+          "on": true
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.extensions",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.extension.switch.md"
+    },
+    {
+      "id": "code.project.new",
+      "title": "Start a new coding project",
+      "summary": "Make a new project from a starter in a new folder, with a session on it.",
+      "description": "Make a new project in a new, empty folder and open a coding session on it. The starter `web` is a small web app with no build step: one page with its script and styles, tests, and a preview that loads again when a file changes. Give the folder the new one is made in (parent) and the project's name. Nothing is written anywhere else, and a folder that already holds files is refused. The project's check and preview commands are set. It returns the session's id.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "parent": {
+            "description": "The whole path of a folder that exists; the new project's folder is made inside it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Parent",
+            "type": "string"
+          },
+          "name": {
+            "description": "The project's name, which becomes the new folder's name. Letters, digits, spaces, dots, dashes, underlines.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "starter": {
+            "default": "web",
+            "description": "What to start from: web (a small web app).",
+            "maxLength": 32,
+            "title": "Starter",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "The model to work with. Empty: the first choice.",
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parent",
+          "name"
+        ],
+        "title": "NewIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "product_id",
+          "uri",
+          "title",
+          "folder",
+          "mode",
+          "model"
+        ],
+        "title": "StartOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "parent": "/Users/me/Projects",
+          "name": "bakery-site"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.project.new.md"
+    },
+    {
+      "id": "code.schedule.add",
+      "title": "Schedule a coding run",
+      "summary": "Have the coding agent do something in a project at set times.",
+      "description": "Make a schedule: a request the coding agent is given in a project at set times (every day at a time, on chosen weekdays, every month on a day, every few hours, or once). Each run works alone on a copy of the project and never touches the project; what it changed waits until the person applies it or lets it go in Code › Scheduled. Nobody is there to answer during a run, so a step that would have to be asked is refused. Runs happen while Wasify AI is open. Start from a template or give the request and the rule.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "A coding session of the project it runs in.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "template": {
+            "default": "",
+            "description": "A template's id, from code.schedule.list: its request and rule are the start, and request and rule given here replace them.",
+            "maxLength": 64,
+            "title": "Template",
+            "type": "string"
+          },
+          "request": {
+            "default": "",
+            "description": "What the agent is asked to do at each run.",
+            "maxLength": 20000,
+            "title": "Request",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When it runs, as a plain rule: {\"kind\": \"daily\", \"time\": \"09:00\"}, {\"kind\": \"weekdays\", \"days\": [0, 2, 4], \"time\": \"09:00\"} (0 is Monday), {\"kind\": \"monthly\", \"day\": 1, \"time\": \"09:00\"}, {\"kind\": \"every\", \"hours\": 2}, {\"kind\": \"every\", \"minutes\": 30} (five at least), or {\"kind\": \"once\", \"date\": \"2027-03-14\", \"time\": \"09:00\"}.",
+            "title": "Rule"
+          },
+          "title": {
+            "default": "",
+            "description": "A short name for it.",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "SchedAddIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "schedule_id": {
+            "title": "Schedule Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Next Due"
+          }
+        },
+        "required": [
+          "schedule_id",
+          "title",
+          "project",
+          "when",
+          "enabled"
+        ],
+        "title": "SchedOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "template": "nightly-check"
+        },
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "request": "Update the README to match the code.",
+          "rule": {
+            "kind": "weekdays",
+            "days": [
+              0
+            ],
+            "time": "08:00"
+          }
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.scheduled",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.schedule.add.md"
+    },
+    {
+      "id": "code.schedule.change",
+      "title": "Change or pause a scheduled coding run",
+      "summary": "Pause a coding schedule, start it again, or change what it asks or when.",
+      "description": "Change a schedule of the coding agent: pause it (enabled false), start it again, or change its request, its rule or its name. Its next time is worked out again from now; nothing that passed while it was paused is run.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule_id": {
+            "description": "From code.schedule.list.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Schedule Id",
+            "type": "string"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "False pauses it, true starts it again.",
+            "title": "Enabled"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "As in code.schedule.add.",
+            "title": "Rule"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          }
+        },
+        "required": [
+          "schedule_id"
+        ],
+        "title": "SchedChangeIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "schedule_id": {
+            "title": "Schedule Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Next Due"
+          }
+        },
+        "required": [
+          "schedule_id",
+          "title",
+          "project",
+          "when",
+          "enabled"
+        ],
+        "title": "SchedOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "schedule_id": "0b7c1f9e000040008000000000000000",
+          "enabled": false
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.scheduled",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.schedule.change.md"
+    },
+    {
+      "id": "code.schedule.list",
+      "title": "List the scheduled coding runs",
+      "summary": "Say which coding schedules there are and when each runs next.",
+      "description": "List the person's schedules for the coding agent: what each asks, in which project, when it runs next and how its last run ended. With schedule_id the runs of that schedule are returned too. It also returns the short list of templates a new schedule can start from.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule_id": {
+            "default": "",
+            "description": "A schedule: its runs are returned too, the newest first.",
+            "maxLength": 64,
+            "title": "Schedule Id",
+            "type": "string"
+          }
+        },
+        "title": "SchedListIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "SchedRow": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              },
+              "project": {
+                "title": "Project",
+                "type": "string"
+              },
+              "when": {
+                "title": "When",
+                "type": "string"
+              },
+              "enabled": {
+                "title": "Enabled",
+                "type": "boolean"
+              },
+              "next_due": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Due"
+              },
+              "last_result": {
+                "default": "",
+                "title": "Last Result",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "project",
+              "when",
+              "enabled"
+            ],
+            "title": "SchedRow",
+            "type": "object"
+          },
+          "SchedRunRow": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "due_at": {
+                "title": "Due At",
+                "type": "string"
+              },
+              "state": {
+                "title": "State",
+                "type": "string"
+              },
+              "result": {
+                "default": "",
+                "title": "Result",
+                "type": "string"
+              },
+              "note": {
+                "default": "",
+                "title": "Note",
+                "type": "string"
+              },
+              "changed": {
+                "default": 0,
+                "title": "Changed",
+                "type": "integer"
+              },
+              "open": {
+                "default": false,
+                "title": "Open",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "due_at",
+              "state"
+            ],
+            "title": "SchedRunRow",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/SchedRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "runs": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/SchedRunRow"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "templates": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SchedListOut",
+        "type": "object"
+      },
+      "examples": [
+        {}
+      ],
+      "effect": "read",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.scheduled",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.schedule.list.md"
+    },
+    {
+      "id": "code.schedule.run",
+      "title": "Run a coding schedule now",
+      "summary": "Start a scheduled coding run at once, as it would run at its time.",
+      "description": "Run a schedule now: the same run as at its time, on a copy of the project. It is refused while the schedule's earlier run is still going. The result and the changes are in Code › Scheduled.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule_id": {
+            "description": "From code.schedule.list.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Schedule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schedule_id"
+        ],
+        "title": "SchedRunIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "state"
+        ],
+        "title": "SchedRunOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "schedule_id": "0b7c1f9e000040008000000000000000"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.scheduled",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.schedule.run.md"
+    },
+    {
+      "id": "code.session.check",
+      "title": "Set or run a project's check",
+      "summary": "Set the command that checks a coding project, and run it.",
+      "description": "A coding project's check is one command (for example `npm test`) that the app runs after every turn that changed files; when it fails the agent is told and fixes it, up to three rounds. This action reads the check, sets it with command, and with run (the default) runs it now and gives the result and the end of its output. The check runs inside the project's sandbox: it can write only inside the project. Without command and with run false it only says which check is set and what the project's files suggest.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "The coding session.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The project's check command, for example `npm test` or `python3 -m pytest`. Leave it out to keep the one that is set. An empty text removes the check.",
+            "title": "Command"
+          },
+          "run": {
+            "default": true,
+            "description": "Run the check now and wait for its result.",
+            "title": "Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "suggested": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested",
+            "type": "array"
+          },
+          "ran": {
+            "title": "Ran",
+            "type": "boolean"
+          },
+          "result": {
+            "default": "",
+            "title": "Result",
+            "type": "string"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Exit Code"
+          },
+          "seconds": {
+            "default": 0.0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "command",
+          "suggested",
+          "ran"
+        ],
+        "title": "CheckOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "command": "npm test"
+        },
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "run": false
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.session.check.md"
+    },
+    {
+      "id": "code.session.preview",
+      "title": "Start or stop a project's preview",
+      "summary": "Run a coding project on this computer and say where it can be seen.",
+      "description": "Start a coding project's own run command (for example `npm run dev`) inside the project's sandbox, and say on which port of this computer it listens; the person sees the page in the session's Preview tab. With do stop it ends the preview and everything it started; with do state it only says where it is. The preview reaches the internet only to install packages.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "The coding session.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "do": {
+            "default": "start",
+            "description": "Start the preview, stop it, or only say where it is.",
+            "enum": [
+              "start",
+              "stop",
+              "state"
+            ],
+            "title": "Do",
+            "type": "string"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The command that starts the project, for example `npm run dev`. Left out, the one that is set, or the one the project's files suggest.",
+            "title": "Command"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Port"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
+          "open_to_network": {
+            "default": false,
+            "title": "Open To Network",
+            "type": "boolean"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "command",
+          "state"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000"
+        },
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "do": "stop"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.session.preview.md"
+    },
+    {
+      "id": "code.session.send",
+      "title": "Ask the coding agent",
+      "summary": "Send a coding session a message and get the agent's answer.",
+      "description": "Send a message to a coding session and wait for the agent's answer. Use it for questions about a project (\"analyse this codebase\", \"where is the login handled?\"), for a plan of a change and, in a session whose mode is ask or own, for the change itself. The agent reads the files it needs; in a plan session it changes nothing. It can take from seconds to several minutes. With a cloud model, the parts of the files the agent reads are sent to that model's provider, and the session's cost is counted and limited. After a turn that changed files the app runs the project's check and sends a failure back to the agent, up to three rounds. It returns how the turn ended (finished, stopped, step_limit, refused), the answer, the number of steps, how many files were changed, the check's result and the cost so far.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "The coding session.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "text": {
+            "description": "What to ask the agent, in plain words: a question about the code, or a plan to make.",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "text"
+        ],
+        "title": "SendIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "string"
+          },
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "result": {
+            "default": "",
+            "title": "Result",
+            "type": "string"
+          },
+          "rounds": {
+            "default": 0,
+            "title": "Rounds",
+            "type": "integer"
+          },
+          "needs_you": {
+            "default": false,
+            "title": "Needs You",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "turn_id",
+          "ended",
+          "answer",
+          "truncated",
+          "steps",
+          "cost_usd"
+        ],
+        "title": "SendOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000",
+          "text": "Analyse this codebase."
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "costly",
+        "leaves_device",
+        "private"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.session.send.md"
+    },
+    {
+      "id": "code.session.start",
+      "title": "Start a coding session",
+      "summary": "Open a project's folder for the coding agent to read.",
+      "description": "Start a coding session on one folder of this computer. By default the session only reads (mode plan): the agent can find and read the files of that folder and cannot change a file. With mode ask or own it can also change files of that folder and run commands there, inside a sandbox that keeps it to that folder; every turn can be undone. Nothing runs yet and nothing is read until a message is sent with code.session.send. Give the folder's whole path. The home folder, a whole disk and the app's own folders are refused. It returns the session's id.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "description": "The project's folder on this computer, as a whole path. The agent may read this folder and nothing else of the person's.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "A name for the session.",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "The model to work with. Leave empty for the first choice.",
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          },
+          "cost_limit_usd": {
+            "default": 0,
+            "description": "The most this session may cost, in US dollars. 0 uses the usual limit.",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Cost Limit Usd",
+            "type": "number"
+          },
+          "mode": {
+            "default": "plan",
+            "description": "How much the agent may do. plan: it only reads. ask: it changes files, and a change Undo cannot put back waits for the person's yes on the Code screen. own: it changes files and asks nothing.",
+            "enum": [
+              "plan",
+              "ask",
+              "own"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "title": "StartIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "product_id",
+          "uri",
+          "title",
+          "folder",
+          "mode",
+          "model"
+        ],
+        "title": "StartOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "folder": "/Users/me/Projects/bakery-site"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.session.start.md"
+    },
+    {
+      "id": "code.session.stop",
+      "title": "Stop the coding agent",
+      "summary": "Stop what a coding session is doing.",
+      "description": "Stop the turn a coding session is working on. It takes effect at once, whatever the agent is doing. The session stays and can be sent another message. Stopping a session that is not working does nothing.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "The coding session.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "StopIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "stopped",
+          "state"
+        ],
+        "title": "StopOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.session.stop.md"
+    },
+    {
+      "id": "code.session.undo",
+      "title": "Undo a coding turn",
+      "summary": "Put a project's files back to how they were before the agent's turn.",
+      "description": "Undo what a turn of a coding session changed: every file it changed, added or deleted goes back to how it was before that turn. Only the newest turn that changed files can be undone; leave turn_id empty for that one. Files the project ignores (such as .env) and changes the person made themselves since the turn are part of what goes back or stays; the result says so. An undo can be brought back on the Code screen.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "description": "The coding session.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "default": "",
+            "description": "The turn to undo. Leave empty for the newest turn that changed files.",
+            "maxLength": 64,
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "UndoIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "own_changes": {
+            "title": "Own Changes",
+            "type": "boolean"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "turn_id",
+          "files",
+          "own_changes",
+          "notes"
+        ],
+        "title": "UndoOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "session_id": "0b7c1f9e000040008000000000000000"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-code"
+        },
+        {
+          "kind": "runtime",
+          "name": "coding"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-code",
+      "ui": "code.projects",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant"
+      ],
+      "consent": "",
+      "help": "docs/help/code.session.undo.md"
     },
     {
       "id": "creative.add_media",
@@ -1138,7 +2764,7 @@
               },
               "track_id": {
                 "default": "",
-                "description": "The song, from Your music. For a story, the narration once it is made.",
+                "description": "The song, from the Library. For a story, the narration once it is made.",
                 "maxLength": 64,
                 "title": "Track Id",
                 "type": "string"
@@ -2234,6 +3860,20 @@
             "description": "Separate the voice from the music behind it first.",
             "title": "Background",
             "type": "boolean"
+          },
+          "source_language": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The language the recording is in (bn, hi ...). Give it for Bengali and Hindi; otherwise the model finds it.",
+            "title": "Source Language"
           }
         },
         "required": [
@@ -2316,6 +3956,18 @@
             ],
             "default": null,
             "title": "Background Track"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
           }
         },
         "required": [
@@ -3612,7 +5264,8 @@
               "composition",
               "model3d",
               "lora",
-              "creative_project"
+              "creative_project",
+              "meeting"
             ],
             "title": "Kind",
             "type": "string"
@@ -3698,7 +5351,8 @@
               "composition",
               "model3d",
               "lora",
-              "creative_project"
+              "creative_project",
+              "meeting"
             ],
             "title": "Kind",
             "type": "string"
@@ -3798,7 +5452,8 @@
               "composition",
               "model3d",
               "lora",
-              "creative_project"
+              "creative_project",
+              "meeting"
             ],
             "title": "Kind",
             "type": "string"
@@ -4009,7 +5664,8 @@
               "composition",
               "model3d",
               "lora",
-              "creative_project"
+              "creative_project",
+              "meeting"
             ],
             "title": "Kind",
             "type": "string"
@@ -4134,7 +5790,8 @@
               "composition",
               "model3d",
               "lora",
-              "creative_project"
+              "creative_project",
+              "meeting"
             ],
             "title": "Kind",
             "type": "string"
@@ -4583,6 +6240,1086 @@
       ],
       "consent": "",
       "help": "docs/help/lipsync.make.md"
+    },
+    {
+      "id": "meetings.add_template",
+      "title": "Keep a report template",
+      "summary": "Keep a report template of your own for meetings.",
+      "description": "Keep a template of the person's own for meeting reports: a name and what the report says, in plain words. Then write a report with it (meetings.write_report with the template id this returns).",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "The template's name.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "instructions": {
+            "description": "What the report says, in plain words.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "instructions"
+        ],
+        "title": "TemplateIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "title"
+        ],
+        "title": "TemplateOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "title": "Client update",
+          "instructions": "What the client asked for, what we promised and by when."
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.add_template.md"
+    },
+    {
+      "id": "meetings.add_to_notebook",
+      "title": "Add a meeting to a notebook",
+      "summary": "Make a meeting a source of a notebook, to ask across many.",
+      "description": "Add a meeting (its speakers, transcript and reports) to a notebook as a source, or to a new notebook. Then it can be asked about there with the notebook's other sources, with citations (notebook.ask).",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "notebook_id": {
+            "default": "",
+            "description": "The notebook to add it to (notebook.list gives ids); empty makes a new one.",
+            "maxLength": 64,
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "The new notebook's name; empty uses the meeting's title.",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id"
+        ],
+        "title": "ToNotebookIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "notebook_title": {
+            "title": "Notebook Title",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "notebook_id",
+          "notebook_title",
+          "document_id"
+        ],
+        "title": "ToNotebookOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "meeting_id": "00000000000000000000000000000000"
+        },
+        {
+          "meeting_id": "00000000000000000000000000000000",
+          "notebook_id": "n1"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        },
+        {
+          "kind": "notebooks",
+          "name": ""
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.add_to_notebook.md"
+    },
+    {
+      "id": "meetings.ask",
+      "title": "Ask about a meeting",
+      "summary": "Ask a question that one meeting's transcript answers.",
+      "description": "Ask about one meeting: who said what, what was decided, what someone asked for. The answer is written from the meeting's transcript only, with [n] labels that point at its lines, by a notebook the meeting is in (a new notebook named after it when it is in none). Use notebook.ask to ask across many meetings.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "question"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "question_id",
+          "reply",
+          "notebook_id"
+        ],
+        "title": "AskOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "meeting_id": "00000000000000000000000000000000",
+          "question": "What did Asha agree to do?"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        },
+        {
+          "kind": "notebooks",
+          "name": ""
+        },
+        {
+          "kind": "chat",
+          "name": ""
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.ask.md"
+    },
+    {
+      "id": "meetings.delete_report",
+      "title": "Delete a report of a meeting",
+      "summary": "Delete one report of a meeting.",
+      "description": "Delete one report of a meeting; the meeting stays. Always asks the person.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "report_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Report Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id"
+        ],
+        "title": "DeleteReportIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "DeleteReportOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "report_id": "00000000000000000000000000000000"
+        }
+      ],
+      "effect": "destroy",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.delete_report.md"
+    },
+    {
+      "id": "meetings.forget_person",
+      "title": "Forget a person",
+      "summary": "Delete a person and every voiceprint of them.",
+      "description": "Delete a person from People with every voiceprint of them and all that was learnt of their voice. Meetings keep their name as words. Always asks the person.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "title": "ForgetIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "forgotten": {
+            "title": "Forgotten",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "forgotten"
+        ],
+        "title": "ForgetOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "person_id": "00000000000000000000000000000000"
+        }
+      ],
+      "effect": "destroy",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.people",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.forget_person.md"
+    },
+    {
+      "id": "meetings.make",
+      "title": "Make a meeting from a recording",
+      "summary": "Write down a recording and tell its speakers apart, as a meeting.",
+      "description": "Make a meeting from a recording of the library (a track or a speech): it is written down with the chosen speech-to-text model and its speakers are told apart on this computer (up to 4 in one recording), then kept in Meetings and in search. It takes about a minute for every 20 minutes of recording. The speakers are called Speaker 1, Speaker 2 ... until a person names them (meetings.name_speaker). Returns the speakers, how long each spoke, and the start of the transcript.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "source_kind": {
+            "default": "track",
+            "description": "Whether the recording is a track (an imported or made sound) or a speech.",
+            "enum": [
+              "track",
+              "speech"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_id": {
+            "description": "The id of the recording.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "A name for the meeting.",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "language": {
+            "default": "",
+            "description": "The language spoken (en, bn, hi ...), when the chosen speech model needs it.",
+            "maxLength": 20,
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "MakeIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "SpeakerOut": {
+            "properties": {
+              "key": {
+                "title": "Key",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "seconds": {
+                "title": "Seconds",
+                "type": "number"
+              }
+            },
+            "required": [
+              "key",
+              "name",
+              "seconds"
+            ],
+            "title": "SpeakerOut",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/$defs/SpeakerOut"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "uri",
+          "title",
+          "seconds",
+          "speakers",
+          "text"
+        ],
+        "title": "MeetingOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "source_kind": "track",
+          "source_id": "5d1c0e7a-0000-4000-8000-000000000000"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        },
+        {
+          "kind": "model",
+          "name": "transcribe"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.make.md"
+    },
+    {
+      "id": "meetings.make_recorded",
+      "title": "Make a meeting from a recording made in the app",
+      "summary": "Make a meeting from a recording of Meetings › Record that is waiting.",
+      "description": "Make a meeting from a recording made in Meetings › Record that was not made into one yet (the window was closed, or the speaker model was missing). The person starts and stops recording themselves in the app; this cannot record. The microphone is the speaker You and the computer's sound is split into Speaker 2, 3 ... Without a name the newest waiting recording is used. Returns the speakers and the start of the transcript.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "default": "",
+            "description": "The recording's name (rec-....wav); empty takes the newest one waiting.",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "A name for the meeting.",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "language": {
+            "default": "",
+            "description": "The language spoken (en, de ...), when the chosen speech model needs it.",
+            "maxLength": 20,
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "title": "RecordedIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "SpeakerOut": {
+            "properties": {
+              "key": {
+                "title": "Key",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "seconds": {
+                "title": "Seconds",
+                "type": "number"
+              }
+            },
+            "required": [
+              "key",
+              "name",
+              "seconds"
+            ],
+            "title": "SpeakerOut",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/$defs/SpeakerOut"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "uri",
+          "title",
+          "seconds",
+          "speakers",
+          "text"
+        ],
+        "title": "MeetingOut",
+        "type": "object"
+      },
+      "examples": [
+        {},
+        {
+          "name": "rec-1763300000-0a1b2c3d.wav",
+          "title": "Stand-up"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        },
+        {
+          "kind": "model",
+          "name": "transcribe"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.record",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.make_recorded.md"
+    },
+    {
+      "id": "meetings.name_speaker",
+      "title": "Name a speaker",
+      "summary": "Give a speaker of a meeting a name.",
+      "description": "Give one speaker of a meeting their name. They become that person in People (one already there with the name, or a new one) and their voice is kept, so later meetings suggest them. Use it when the person says who a speaker is; never guess a name from what was said. An empty name gives back Speaker N.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "speaker": {
+            "description": "The speaker's key in the meeting: \"S1\", \"S2\" ...",
+            "maxLength": 4,
+            "minLength": 2,
+            "title": "Speaker",
+            "type": "string"
+          },
+          "name": {
+            "description": "Their name; empty gives back Speaker N.",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "speaker",
+          "name"
+        ],
+        "title": "NameIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "SpeakerOut": {
+            "properties": {
+              "key": {
+                "title": "Key",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "seconds": {
+                "title": "Seconds",
+                "type": "number"
+              }
+            },
+            "required": [
+              "key",
+              "name",
+              "seconds"
+            ],
+            "title": "SpeakerOut",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/$defs/SpeakerOut"
+            },
+            "title": "Speakers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "speakers"
+        ],
+        "title": "NameOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "meeting_id": "00000000000000000000000000000000",
+          "speaker": "S1",
+          "name": "Asha"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.name_speaker.md"
+    },
+    {
+      "id": "meetings.people",
+      "title": "List the people of meetings",
+      "summary": "The people Meetings knows by voice.",
+      "description": "The people named in meetings: each with how many meetings they were named in and how many voiceprints of them are kept. A speaker of a later meeting is suggested as one of them; the person confirms.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "Empty",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "PersonOut": {
+            "properties": {
+              "person_id": {
+                "title": "Person Id",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "meetings": {
+                "title": "Meetings",
+                "type": "integer"
+              },
+              "voices": {
+                "title": "Voices",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "person_id",
+              "name",
+              "meetings",
+              "voices"
+            ],
+            "title": "PersonOut",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/$defs/PersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "title": "PeopleOut",
+        "type": "object"
+      },
+      "examples": [
+        {}
+      ],
+      "effect": "read",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.people",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.people.md"
+    },
+    {
+      "id": "meetings.rename_person",
+      "title": "Rename a person",
+      "summary": "Give a person of People a new name, in every meeting.",
+      "description": "Change a person's name in People and in every meeting they were named in (meetings.people gives their id).",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Person Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
+        ],
+        "title": "RenamePersonIn",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "PersonOut": {
+            "properties": {
+              "person_id": {
+                "title": "Person Id",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "meetings": {
+                "title": "Meetings",
+                "type": "integer"
+              },
+              "voices": {
+                "title": "Voices",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "person_id",
+              "name",
+              "meetings",
+              "voices"
+            ],
+            "title": "PersonOut",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/$defs/PersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "title": "PeopleOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "person_id": "00000000000000000000000000000000",
+          "name": "Asha Rahman"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.people",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.rename_person.md"
+    },
+    {
+      "id": "meetings.write_report",
+      "title": "Write a report of a meeting",
+      "summary": "A summary, minutes, action items or another report of a meeting.",
+      "description": "Write a report of a meeting from a template with the chosen chat model: summary, minutes, actions (action items), decisions, standup, sales (a sales call), or the person's own template. It uses only what was said, in the meeting's language. A long meeting is read in parts first. The report is kept on the meeting's page and found by search. Returns the report.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "template": {
+            "default": "summary",
+            "description": "Which report: summary, minutes, actions, decisions, standup, sales, or the id of the person's own template (own-...).",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id"
+        ],
+        "title": "ReportIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "report_id": {
+            "title": "Report Id",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id",
+          "meeting_id",
+          "title",
+          "text"
+        ],
+        "title": "ReportOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "meeting_id": "00000000000000000000000000000000"
+        },
+        {
+          "meeting_id": "00000000000000000000000000000000",
+          "template": "actions"
+        }
+      ],
+      "effect": "make",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-meetings"
+        },
+        {
+          "kind": "runtime",
+          "name": "meetings"
+        },
+        {
+          "kind": "chat",
+          "name": ""
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-meetings",
+      "ui": "meetings.list",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/meetings.write_report.md"
     },
     {
       "id": "model3d.generate",
@@ -7881,7 +10618,7 @@
         "additionalProperties": false,
         "properties": {
           "track_id": {
-            "description": "The song in Your music.",
+            "description": "The song in the Library.",
             "maxLength": 64,
             "minLength": 1,
             "title": "Track Id",
@@ -9075,7 +11812,7 @@
       "id": "speech.join",
       "title": "Join speech",
       "summary": "Join speeches into one recording, with a pause after each.",
-      "description": "Put speeches of the library one after another, each followed by a pause, and keep them as one recording in Your music: a narration where each line can be a different voice. It says where each part starts and ends. It takes a few seconds.",
+      "description": "Put speeches of the library one after another, each followed by a pause, and keep them as one recording in the Library: a narration where each line can be a different voice. It says where each part starts and ends. It takes a few seconds.",
       "input": {
         "$defs": {
           "JoinPart": {
@@ -9265,6 +12002,20 @@
             "description": "A model id; the best ready one.",
             "title": "Model"
           },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The language of the text (bn, hi, en ...): a model and a voice that speak it.",
+            "title": "Language"
+          },
           "options": {
             "anyOf": [
               {
@@ -9414,6 +12165,20 @@
             ],
             "default": null,
             "title": "Title"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The language of the recording (bn, hi, de ...). Give it for Bengali and Hindi: found by itself, one is taken for the other.",
+            "title": "Language"
           }
         },
         "title": "TranscribeIn",

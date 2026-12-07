@@ -7,10 +7,10 @@ never kept as sent. The picture is put in search at once (ADR-0041)."""
 import asyncio
 import logging
 import re
-from pathlib import Path
 from uuid import uuid4
 
 from wasifyai_platform_sdk import Identity, process_image
+from wasifyai_platform_sdk.filenames import shown_stem
 
 from wasifyai_image.images import ImageRecord, ImageStore, thumbnail_of
 from wasifyai_image.index import index_text
@@ -21,8 +21,7 @@ log = logging.getLogger(__name__)
 
 def title_of(name: str | None) -> str:
     """A picture's name from its file name: no extension, no underscores, at most 120 letters."""
-    stem = Path(name or "").stem
-    title = re.sub(r"\s+", " ", re.sub(r"[_\-\x00-\x1f]+", " ", stem)).strip()[:120]
+    title = re.sub(r"\s+", " ", re.sub(r"[_\-]+", " ", shown_stem(name, ""))).strip()[:120]
     return title or "My picture"
 
 

@@ -21,6 +21,7 @@ import { Button } from "../components/button";
 import { Checkbox } from "../components/checkbox";
 import { Label } from "../components/label";
 import { MakeScreen } from "../components/make-screen";
+import { Notice } from "../components/notice";
 import { Player } from "../components/player";
 import { RadioGroup } from "../components/radio-group";
 import { type RecentItem, RecentStrip } from "../components/recent-strip";
@@ -29,19 +30,13 @@ import { Spinner } from "../components/spinner";
 import { Stage, type StageState } from "../components/stage";
 import { Stepper } from "../components/stepper";
 import { Textarea } from "../components/textarea";
+import { DETECT, LanguageField } from "./LanguageField";
 import { LoadingModels, ModelPicker, NotReadyText } from "./ModelPicker";
 import { type Library, SourcePicker } from "./SourcePicker";
 import { clock, pickModel, stepProgress } from "./format";
+import { languageLabel, languageName, languagesOf, speaks } from "./languages";
 import { useElapsed } from "./use-elapsed";
 import { useVoiceModels } from "./use-voice-models";
-
-export const LANGUAGE_NAMES: Record<string, string> = {
-  bg: "Bulgarian", cs: "Czech", da: "Danish", de: "German", el: "Greek", en: "English",
-  es: "Spanish", et: "Estonian", fi: "Finnish", fr: "French", hr: "Croatian", hu: "Hungarian",
-  it: "Italian", ja: "Japanese", ko: "Korean", lt: "Lithuanian", lv: "Latvian", mt: "Maltese",
-  nl: "Dutch", pl: "Polish", pt: "Portuguese", ro: "Romanian", ru: "Russian", sk: "Slovak",
-  sl: "Slovenian", sv: "Swedish", uk: "Ukrainian", zh: "Chinese",
-}; // biome-ignore format: a table
 
 export type DubbingWorkspaceProps = {
   api: VoiceApi;
@@ -51,20 +46,12 @@ export type DubbingWorkspaceProps = {
   onGetModel?: (id: string) => void;
   initialModel?: string | null;
   onModelChosen?: (id: string) => void;
-  /** a recording chosen elsewhere (Your music), to start with */
+  /** a recording chosen elsewhere (the Library), to start with */
   initialSource?: AudioSource | null;
   onOpenLibrary?: () => void;
   title?: string;
   lead?: string;
 };
-
-const base = (code: string) => code.toLowerCase().split(/[-_]/)[0] ?? code;
-
-/** The languages a model speaks, as two-letter codes; "multi" is every one the app can name. */
-function spoken(languages: string[]): string[] {
-  const codes = languages.map(base);
-  return codes.includes("multi") ? Object.keys(LANGUAGE_NAMES) : codes;
-}
 
 const STEPS = ["Recording", "Language", "Script", "Voice"];
 type View = "setup" | "script" | "voice";
@@ -89,6 +76,8 @@ export function DubbingWorkspace({
   const [library, setLibrary] = useState<Library | null>(null);
   const [source, setSource] = useState<AudioSource | null>(initialSource ?? null);
   const [language, setLanguage] = useState("");
+  // the language of the recording: found by the model, or told (Bengali must be, L7)
+  const [spokenIn, setSpokenIn] = useState(DETECT);
   const [keepBackground, setKeepBackground] = useState(true);
   const [voiceFrom, setVoiceFrom] = useState<VoiceFrom>("speaker");
   const [saved, setSaved] = useState<SavedVoice[]>([]);
@@ -111,6 +100,7 @@ export function DubbingWorkspace({
   const task = voiceFrom === "builtin" ? "speak" : "clone"; // copying a voice, saved or not, is "clone"
   const voices = useVoiceModels(api, task);
   const speakers = useVoiceModels(api, "speak");
+  const writers = useVoiceModels(api, "transcribe");
   const clones = useVoiceModels(api, "clone");
 
   const loadLibrary = () =>
@@ -128,12 +118,8 @@ export function DubbingWorkspace({
   }, [api]);
 
   // the languages a voice can be made in: what some speaking or copying model knows
-  const languages = [
-    ...new Set([...speakers.models, ...clones.models].flatMap((m) => spoken(m.languages))),
-  ]
-    .filter((c) => LANGUAGE_NAMES[c])
-    .sort((a, b) => (LANGUAGE_NAMES[a] ?? a).localeCompare(LANGUAGE_NAMES[b] ?? b));
-  const usable = voices.models.filter((m) => !language || spoken(m.languages).includes(language));
+  const languages = languagesOf([...speakers.models, ...clones.models]);
+  const usable = voices.models.filter((m) => !language || speaks(m.languages, language));
   const chosen = usable.find((m) => m.id === modelId) ?? pickModel(usable, task, modelId);
   const ready = chosen?.state === "ready";
   const savedUsable = saved.filter((v) => v.kind === "clone");
@@ -178,7 +164,12 @@ export function DubbingWorkspace({
       // copying the speaker's voice needs the voice on its own, so the background is separated then
       const r = await dubScript(
         runs,
-        { source, language, background: keepBackground || voiceFrom === "speaker" },
+        {
+          source,
+          language,
+          background: keepBackground || voiceFrom === "speaker",
+          ...(spokenIn !== DETECT ? { sourceLanguage: spokenIn } : {}),
+        },
         signal,
         setStep,
       );
@@ -275,7 +266,7 @@ export function DubbingWorkspace({
     ...(onOpenLibrary
       ? [
           {
-            label: "Open Your music",
+            label: "Open the Library",
             onSelect: onOpenLibrary,
             icon: <FolderOpen aria-hidden="true" />,
           },
@@ -328,10 +319,10 @@ export function DubbingWorkspace({
                   {made.fit.max_overflow_s > 0.3
                     ? `. One line runs ${made.fit.max_overflow_s.toFixed(1)} seconds past its place: shorten it in the script and make the dub again.`
                     : "."}{" "}
-                  It is kept in Your music.
+                  It is kept in the Library.
                 </span>
               ) : (
-                <span className="text-xs">{clock(made.track.seconds)} · kept in Your music</span>
+                <span className="text-xs">{clock(made.track.seconds)} · kept in the Library</span>
               )}
             </div>
           ),
@@ -344,7 +335,7 @@ export function DubbingWorkspace({
             caption: (
               <div className="grid gap-1">
                 <span>
-                  {lines.length} lines in {LANGUAGE_NAMES[language] ?? language}.{" "}
+                  {lines.length} lines in {languageName(language)}.{" "}
                   {view === "script"
                     ? "Change any line; the times stay."
                     : "Go back to Script to change a line."}
@@ -450,7 +441,7 @@ export function DubbingWorkspace({
                     className="underline underline-offset-4"
                     onClick={onOpenLibrary}
                   >
-                    open Your music
+                    open the Library
                   </button>
                   .
                 </p>
@@ -464,13 +455,25 @@ export function DubbingWorkspace({
                   value={language || undefined}
                   placeholder="Choose a language…"
                   disabled={working}
-                  options={languages.map((c) => ({ value: c, label: LANGUAGE_NAMES[c] ?? c }))}
+                  options={languages.map((c) => ({ value: c, label: languageLabel(c) }))}
                   onValueChange={(c) => {
                     setLanguage(c);
                     restart();
                   }}
                 />
               </div>
+              <LanguageField
+                label="It is spoken in"
+                models={writers.models}
+                value={spokenIn}
+                detect
+                ready="Ready to write down"
+                disabled={working}
+                onChange={(c) => {
+                  setSpokenIn(c);
+                  restart();
+                }}
+              />
               <Checkbox
                 label="Keep the music and sounds behind the voice"
                 checked={keepBackground}
@@ -484,6 +487,11 @@ export function DubbingWorkspace({
             <p className="m-0 text-muted-foreground text-sm">
               Read the script on the right and change any line you like. Then choose the voice.
             </p>
+          ) : null}
+          {view === "script" && script?.note ? (
+            <Notice tone="info" title="Not quite as asked">
+              {script.note}
+            </Notice>
           ) : null}
 
           {view === "voice" ? (
@@ -523,8 +531,8 @@ export function DubbingWorkspace({
               ) : null}
               {usable.length === 0 ? (
                 <p role="alert" className="m-0 text-destructive text-sm">
-                  No voice model speaks {LANGUAGE_NAMES[language] ?? language} this way. Get one in
-                  the Model hub or choose another voice.
+                  No voice model speaks {languageName(language)} this way. Get one in the Model hub
+                  or choose another voice.
                 </p>
               ) : null}
               {voiceFrom === "builtin" && builtinVoices.length > 0 ? (

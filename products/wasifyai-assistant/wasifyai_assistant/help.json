@@ -24,7 +24,7 @@
   "fields": [
    "text"
   ],
-  "body": "# Make an audiobook\n\nAction: `audiobook.make`\n\n## What it is for\n\nRead a long text aloud, one track per chapter, optionally one track of the whole.\n\n## Steps in the app\n\n1. Open **Voice › Audiobook**.\n2. **Text**: give the book a title, paste or open the text, and choose **Find the chapters**.\n3. **Chapters**: read them on the right; rename, join or remove them, then choose **Next: the voice**.\n4. **Voice**: choose a voice in the list (Hear it plays a short line), then **Make the audiobook**. It can take\n   a long time; the screen says which chapter it is on, and each chapter is kept in the Library as it is done.\n\n## Fields\n\n- `text`: The book.\n- `title`: A name.\n- `whole`: Also one track of everything.\n- `voice`: A built-in voice.\n- `saved_voice`: A saved voice.\n\n## Limits\n\n- Up to 400,000 characters.\n- One track of the whole is for books up to about two hours.\n\n## Needs\n\n- A speech model (Models).\n\n## Examples\n\n- Read this story as an audiobook.\n\n## Problems\n\n- **Stopped halfway** Chapters already done are kept in your library."
+  "body": "# Make an audiobook\n\nAction: `audiobook.make`\n\n## What it is for\n\nRead a long text aloud, one track per chapter, optionally one track of the whole.\n\n## Steps in the app\n\n1. Open **Voice › Audiobook**.\n2. **Text**: give the book a title, paste or open the text, and choose **Find the chapters**.\n3. **Chapters**: read them on the right; rename, join or remove them, then choose **Next: the voice**.\n4. **Voice**: choose the language of the book and a voice in the list (Hear it plays a short line), then **Make the audiobook**. It can take\n   a long time; the screen says which chapter it is on, and each chapter is kept in the Library as it is done.\n\n## Fields\n\n- `text`: The book.\n- `title`: A name.\n- `whole`: Also one track of everything.\n- `voice`: A built-in voice.\n- `saved_voice`: A saved voice.\n- `language`: Optional: the language of the book (`bn`, `hi`, `en` ...); a ready model and a voice that read it\n  are chosen.\n\n## Limits\n\n- Up to 400,000 characters.\n- One track of the whole is for books up to about two hours.\n\n## Needs\n\n- A speech model (Models).\n\n## Examples\n\n- Read this story as an audiobook.\n\n## Problems\n\n- **Stopped halfway** Chapters already done are kept in your library."
  },
  {
   "action": "audiobook.plan",
@@ -39,6 +39,261 @@
    "text"
   ],
   "body": "# Find the chapters\n\nAction: `audiobook.plan`\n\n## What it is for\n\nFind the chapters of a long text and how long each takes to read aloud. Nothing is spoken.\n\n## Steps in the app\n\n1. Open **Voice › Audiobook**.\n2. Paste or open the text and choose **Find the chapters**; they are listed on the right to read and change.\n\n## Fields\n\n- `text`: The book.\n- `target`: About how long a chapter is, when the text has no headings.\n\n## Limits\n\n- Up to 400,000 characters; 200 chapters.\n\n## Needs\n\n- Nothing.\n\n## Examples\n\n- How many chapters is this book?\n\n## Problems\n\n- **Too long** Split the text into two books."
+ },
+ {
+  "action": "code.extension.add",
+  "title": "Add an extension from a folder",
+  "screen": "code.extensions",
+  "synonyms": [
+   "add a skill",
+   "add an extension",
+   "import a skill",
+   "my own skill",
+   "skill from a folder",
+   "install a skill",
+   "SKILL.md"
+  ],
+  "fields": [
+   "folder"
+  ],
+  "body": "# Add an extension from a folder\n\nAction: `code.extension.add`\n\n## What it is for\n\nAdd a skill or a plugin you have in a folder of this computer. A folder is a skill when it has a file called `SKILL.md`: a few lines that name it and say what it is for, then the text for the agent. Wasify AI copies the folder in and shows you its text before it is switched on anywhere.\n\n## Steps in the app\n\n1. Open **Code › Extensions** and choose \"Add from a folder\".\n2. Pick the folder. You are shown what was found and the whole text.\n3. Choose whether to switch it on for the project at the top, then \"Add the skill\".\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `folder`: The whole path of a folder that holds a `SKILL.md`.\n- `session_id`: A coding session. The skill is switched on for its project.\n\n## Limits\n\n- The folder is copied; your own folder is not changed, and changes you make to it later are not picked up. Remove it and add it again to bring them in.\n- A folder of at most 5 MB and 200 files. Links in it are not followed.\n- A plugin (a folder with `.plugin/plugin.json`) can be added too. It can bring skills, hooks (a command the coding engine runs by itself before or after a step) and tool connections. One that brings a hook or a tool connection stays off until you have read what it brings and approved it in its details; only you can approve it, not the assistant.\n- A hook must be a plain command. It runs inside the same closed sandbox as the agent and is stopped after one second. A plugin with a hook that asks a model, or one that runs on in the background, is refused.\n- Tool connections of a plugin are named for you and are not connected in this version.\n- Two skills cannot have the same name.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts). The public skills come with it.\n\n## Examples\n\n- Add the skill in /Users/me/Documents/house-style.\n- Add my house style folder as a skill and switch it on for the bakery site.\n\n## Problems\n\n- **There is no such extension** Ask for the list first; an id looks like `own:explain-in-plain-words`.\n- **There is no SKILL.md in that folder** Choose the folder that holds the file itself.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.extension.list",
+  "title": "List the coding agent's extensions",
+  "screen": "code.extensions",
+  "synonyms": [
+   "extensions",
+   "skills",
+   "list skills",
+   "what skills are there",
+   "coding skills",
+   "agent skills",
+   "plugins"
+  ],
+  "fields": [],
+  "body": "# List the coding agent's extensions\n\nAction: `code.extension.list`\n\n## What it is for\n\nSee which skills the coding agent can be taught and which are on for a project. A skill is a short text that tells the agent a way of working: how to explain something in plain words, how to review a change, how to write tests first. With one extension named you get the whole text it gives the agent, to read before you switch it on.\n\n## Steps in the app\n\n1. Open **Code › Extensions**.\n2. Choose the project at the top (\"For\"). Each row says whether it is on for that project.\n3. Choose \"Details\" on a row to read its text.\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `session_id`: A coding session. Says for its project whether each extension is on.\n- `extension_id`: One extension, to read its whole text.\n\n## Limits\n\n- The list is short on purpose: Wasify AI's own, a few of the public OpenHands catalogue, and what you added.\n- Everything listed is already on this computer. Nothing is fetched from the internet.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts). The public skills come with it.\n\n## Examples\n\n- Which extensions does the coding agent have?\n- Show me what the code review skill tells the agent.\n\n## Problems\n\n- **There is no such extension** Ask for the list first; an id looks like `own:explain-in-plain-words`.\n- **There is no SKILL.md in that folder** Choose the folder that holds the file itself.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.extension.switch",
+  "title": "Switch an extension on or off",
+  "screen": "code.extensions",
+  "synonyms": [
+   "switch a skill on",
+   "enable a skill",
+   "turn off a skill",
+   "disable an extension",
+   "enable code review",
+   "use a skill"
+  ],
+  "fields": [
+   "session_id",
+   "extension_id",
+   "on"
+  ],
+  "body": "# Switch an extension on or off\n\nAction: `code.extension.switch`\n\n## What it is for\n\nSwitch a skill on or off for one coding project. A skill that is on is offered to the agent in that project, and its text is used when your message is about it.\n\n## Steps in the app\n\n1. Open **Code › Extensions** and choose the project at the top.\n2. Use the switch on a row. Or choose \"Details\" to read its text first; the same switch is there for each of your projects.\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `session_id`: A coding session of the project.\n- `extension_id`: The extension's id, from `code.extension.list`.\n- `on`: True switches it on, false off.\n\n## Limits\n\n- A change holds from a session's next message. A turn that is running keeps the skills it started with.\n- When the skills of a project change, the agent begins a new conversation with the next message and is given the last answer to go on from.\n- A skill is text. It can steer how the agent works; it cannot widen what the agent may do.\n- A plugin that brings a hook or a tool connection cannot be switched on until you have approved it: open its details in **Code › Extensions**, read what it brings, and choose \"Approve what it brings\".\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts). The public skills come with it.\n\n## Examples\n\n- Switch the code review skill on for the bakery site.\n- Turn off \"Explain in plain words\" for this project.\n\n## Problems\n\n- **There is no such extension** Ask for the list first; an id looks like `own:explain-in-plain-words`.\n- **There is no SKILL.md in that folder** Choose the folder that holds the file itself.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.project.new",
+  "title": "Start a new coding project",
+  "screen": "code.projects",
+  "synonyms": [
+   "new project",
+   "start a new app",
+   "make a web app",
+   "new coding project",
+   "start from scratch",
+   "empty folder",
+   "scaffold a project",
+   "create a website"
+  ],
+  "fields": [
+   "parent",
+   "name"
+  ],
+  "body": "# Start a new coding project\n\nAction: `code.project.new`\n\n## What it is for\n\nMake a new project in a new, empty folder, and open a coding session on it. You name the project and choose the\nfolder it is made in. Wasify AI writes a starter's files there, sets the project's check and its preview, and\nthe agent can go on from your first message.\n\nThe starter today is **a small web app**: one page with its script and its styles, tests, and a preview that\nloads again when a file changes. It has no build step and nothing to install.\n\n## Steps in the app\n\n1. Open **Code › Projects** and choose \"Start in a new, empty folder\".\n2. Give the project a name. It becomes the name of the new folder.\n3. Choose the folder it is made in, then \"Make the project\".\n4. The session opens. Ask for what you want built; open the Preview tab to see it run.\n\nYou can also ask the assistant in the chat: \"Start a new web app called bakery-site in ~/Projects\".\n\n## Fields\n\n- `parent`: The whole path of a folder that exists. The new project's folder is made inside it.\n- `name`: The project's name: letters, digits, spaces, dots, dashes and underlines, up to 64 characters.\n- `starter`: What to start from. `web` is the small web app.\n- `model`: The model to work with. Left empty, the first choice is used.\n\n## Limits\n\n- One starter for now.\n- A folder of that name that already holds files is refused. Nothing in it is changed.\n- The app's own folders, your Library and hidden folders of your home folder cannot hold a project.\n- The starter needs Node. If your own Node is in your home folder (nvm and the like), the agent cannot read\n  it there: set up \"Node for coding projects\" in Settings, under Optional parts.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts), and a model that is ready.\n- Node for coding projects (Settings, under Optional parts), or a Node in a system folder.\n\n## Examples\n\n- Start a new web app called bakery-site in /Users/me/Projects.\n- Make a new project named \"Tax Shop\" in my Projects folder.\n\n## Problems\n\n- **The folder already holds files** Choose another name.\n- **There is no folder at that path** Choose a folder that exists to make the project in.\n- **Give the project a name of letters, digits, spaces, dots, dashes or underlines** Use a plain name."
+ },
+ {
+  "action": "code.schedule.add",
+  "title": "Schedule a coding run",
+  "screen": "code.scheduled",
+  "synonyms": [
+   "schedule a run",
+   "every night",
+   "automate",
+   "run every day",
+   "nightly check",
+   "do this every week",
+   "recurring task",
+   "cron"
+  ],
+  "fields": [
+   "session_id"
+  ],
+  "body": "# Schedule a coding run\n\nAction: `code.schedule.add`\n\n## What it is for\n\nHave the coding agent do something in a project by itself at set times: every day at a time, on chosen weekdays, every month on a day, every few minutes or hours, or once. You can start from a template and change its words and its time.\n\n## Steps in the app\n\n1. Open **Code › Scheduled** and choose \"New schedule\".\n2. Choose the project and say what should be done, or start from a template.\n3. Choose when: one of five plain kinds of rule. There is no cron text.\n4. \"Save the schedule\". The list shows when it will run next.\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `session_id`: A coding session of the project it runs in.\n- `template`: A template's id, from `code.schedule.list`. Its request and rule are the start.\n- `request`: What the agent is asked at each run.\n- `rule`: When it runs, for example `{\"kind\": \"daily\", \"time\": \"09:00\"}` or `{\"kind\": \"weekdays\", \"days\": [0, 2, 4], \"time\": \"09:00\"}` (0 is Monday).\n- `title`: A short name.\n\n## Limits\n\n- Schedules run only while Wasify AI is open and this computer is awake. A time that passes otherwise is written down as missed; a schedule can run once when the app is back, if less than a day has passed.\n- A run works on a copy of the project and never touches the project. Its changes wait in **Code › Scheduled** until you apply them or let them go.\n- Nobody is there to answer during a run. A step that a chat would ask about (deleting, installing, a picture) is refused and written down, unless you allowed that kind for the project.\n- One run of a schedule at a time: a time that comes while the earlier run is still going is skipped.\n- Times are clock times in this computer's time zone, also when the clocks change. \"Every so many minutes\" is five minutes at the least and is counted from when the schedule is saved.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts), and a project opened in Code › Projects.\n\n## Examples\n\n- Run the check on the bakery site every night at two.\n- Every Monday morning, bring the README up to date.\n\n## Problems\n\n- **There is no such schedule** Ask for the list first.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.schedule.change",
+  "title": "Change or pause a scheduled coding run",
+  "screen": "code.scheduled",
+  "synonyms": [
+   "pause a schedule",
+   "stop the nightly run",
+   "resume a schedule",
+   "change the time",
+   "switch a schedule off",
+   "change what it does"
+  ],
+  "fields": [
+   "schedule_id"
+  ],
+  "body": "# Change or pause a scheduled coding run\n\nAction: `code.schedule.change`\n\n## What it is for\n\nPause a schedule, start it again, or change what it asks, when it runs or its name.\n\n## Steps in the app\n\n1. Open **Code › Scheduled**.\n2. Use the switch on a row to pause it or start it again.\n3. To change its words or its time, open \"History\" on the row and choose \"Change\".\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `schedule_id`: From `code.schedule.list`.\n- `enabled`: False pauses it, true starts it again.\n- `request`, `rule`, `title`: What to change.\n\n## Limits\n\n- The next time is worked out again from now. Nothing that passed while it was paused is run.\n- A schedule stays in its project: to move it, delete it and make it again.\n- Deleting a schedule is done on its History page, not by the assistant.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts), and a project opened in Code › Projects.\n\n## Examples\n\n- Pause the nightly check.\n- Move the README schedule to Friday at four.\n\n## Problems\n\n- **There is no such schedule** Ask for the list first.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.schedule.list",
+  "title": "List the scheduled coding runs",
+  "screen": "code.scheduled",
+  "synonyms": [
+   "my schedules",
+   "scheduled runs",
+   "what runs tonight",
+   "automation",
+   "nightly run",
+   "when does it run next",
+   "schedule history"
+  ],
+  "fields": [],
+  "body": "# List the scheduled coding runs\n\nAction: `code.schedule.list`\n\n## What it is for\n\nSee which schedules you have for the coding agent: what each asks, in which project, when it runs next and how its last run ended. It also gives the short list of templates a new schedule can start from.\n\n## Steps in the app\n\n1. Open **Code › Scheduled**. Each row shows the rule in words, the next time and the last run.\n2. Choose \"History\" on a row for every time it came due and what happened.\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `schedule_id`: A schedule. Its runs are returned too, the newest first.\n\n## Limits\n\n- Schedules run only while Wasify AI is open and this computer is awake. A time that passes otherwise is written down as missed; a schedule can run once when the app is back, if less than a day has passed.\n- A run works on a copy of the project and never touches the project. Its changes wait in **Code › Scheduled** until you apply them or let them go.\n- Nobody is there to answer during a run. A step that a chat would ask about (deleting, installing, a picture) is refused and written down, unless you allowed that kind for the project.\n- One run of a schedule at a time: a time that comes while the earlier run is still going is skipped.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts), and a project opened in Code › Projects.\n\n## Examples\n\n- Which coding schedules do I have?\n- How did last night's run of the bakery site go?\n\n## Problems\n\n- **There is no such schedule** Ask for the list first.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.schedule.run",
+  "title": "Run a coding schedule now",
+  "screen": "code.scheduled",
+  "synonyms": [
+   "run it now",
+   "run the schedule now",
+   "try the schedule",
+   "start the nightly run"
+  ],
+  "fields": [
+   "schedule_id"
+  ],
+  "body": "# Run a coding schedule now\n\nAction: `code.schedule.run`\n\n## What it is for\n\nStart a schedule's run at once: the same run as at its time, on a copy of the project.\n\n## Steps in the app\n\n1. Open **Code › Scheduled**.\n2. Choose \"Run now\" on a row. The row says \"Running now\" until it has ended.\n3. Open \"History\" to look at what it changed, and apply it or let it go.\n\nYou can also ask the assistant in the chat.\n\n## Fields\n\n- `schedule_id`: From `code.schedule.list`.\n\n## Limits\n\n- Schedules run only while Wasify AI is open and this computer is awake. A time that passes otherwise is written down as missed; a schedule can run once when the app is back, if less than a day has passed.\n- A run works on a copy of the project and never touches the project. Its changes wait in **Code › Scheduled** until you apply them or let them go.\n- Nobody is there to answer during a run. A step that a chat would ask about (deleting, installing, a picture) is refused and written down, unless you allowed that kind for the project.\n- One run of a schedule at a time: a time that comes while the earlier run is still going is skipped.\n\n## Needs\n\n- The coding engine set up (Settings, under Optional parts), and a project opened in Code › Projects.\n\n## Examples\n\n- Run the nightly check now.\n\n## Problems\n\n- **There is no such schedule** Ask for the list first.\n- **Coding is not available** Set up the coding engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.session.check",
+  "title": "Set or run a project's check",
+  "screen": "code.projects",
+  "synonyms": [
+   "run the tests",
+   "set the check",
+   "change the check command",
+   "check my project",
+   "run the project's check",
+   "test command",
+   "what is the check",
+   "try the check now"
+  ],
+  "fields": [
+   "session_id"
+  ],
+  "body": "# Set or run a project's check\n\nAction: `code.session.check`\n\n## What it is for\n\nA project's check is one command, such as `npm test` or `python3 -m pytest`. After every turn in which the\ncoding agent changed files, Wasify AI runs it. If it fails, the agent gets the command, its exit code and the\nend of the output, and tries again, up to three rounds. The session then says one of four words: passed,\nfailed, not checked, or could not check.\n\nUse this to see which check is set, to set or change it, and to run it now.\n\n## Steps in the app\n\n1. In **Code › Projects**, open the session.\n2. Choose the check's word in the bar at the top (for example \"Not checked\"), or \"Change the check\" on a\n   check card in the chat.\n3. Type the command, or choose one of the suggestions read from the project's files.\n4. Choose \"Try it now\" to run it, then \"Save the check\".\n\nYou can also ask the assistant in the chat: \"Set the check of the bakery site to npm test and run it\".\n\n## Fields\n\n- `session_id`: The coding session.\n- `command`: The check command. Left out, the one that is set is kept. An empty text removes the check.\n- `run`: Run the check now and wait for its result. On unless you say otherwise.\n\n## Limits\n\n- One command for each project. Build, lint and test as separate steps are not built yet.\n- The check runs inside the project's sandbox: it can write only inside the project, cannot read your other\n  folders, and does not reach the internet.\n- A check is stopped after 10 minutes unless you change that. A check that was stopped, that could not start\n  or whose command was not found is never counted as passed.\n- Not while the agent is working. Stop it or wait.\n- The check is kept by Wasify AI, outside the project, where the agent cannot change it.\n\n## Needs\n\n- A coding session.\n\n## Examples\n\n- Set the check of this project to `npm test`.\n- Run the check of the bakery site session now.\n- What is the check for this project?\n\n## Problems\n\n- **Could not check** The command was not found, took too long, or crashed. Change the check, or install what\n  it needs in the Terminal tab.\n- **This project has no check yet** Set one first.\n- **The agent is working** Stop it or wait, then try again."
+ },
+ {
+  "action": "code.session.preview",
+  "title": "Start or stop a project's preview",
+  "screen": "code.projects",
+  "synonyms": [
+   "preview my project",
+   "run my app",
+   "start the dev server",
+   "see the result",
+   "show the site",
+   "run the project",
+   "stop the preview",
+   "open the app"
+  ],
+  "fields": [
+   "session_id"
+  ],
+  "body": "# Start or stop a project's preview\n\nAction: `code.session.preview`\n\n## What it is for\n\nRun a coding project on this computer and see it. The preview starts the project's own command (for example\n`npm run dev`) inside the same protected area as the agent's commands, finds the port it listens on, and shows\nthe page in the session's Preview tab.\n\n## Steps in the app\n\n1. In **Code › Projects**, open the session.\n2. Open the **Preview** tab and choose \"Start the preview\". The command is suggested from the project's files;\n   \"Change the command\" lets you type another.\n3. The page appears in the tab. Choose the phone shape to see it narrow, \"Load again\" to load it again, the\n   arrow to open it in your own browser, and \"Stop\" to end it.\n\nYou can also ask the assistant in the chat: \"Start the preview of the bakery site\".\n\n## Fields\n\n- `session_id`: The coding session.\n- `do`: `start` (the default), `stop`, or `state` to only say where it is.\n- `command`: The command that starts the project. Left out, the one that is set, or the one the project's\n  files suggest.\n\n## Limits\n\n- One preview for each session. Starting again stops the one that runs.\n- It runs inside the project's protected area: it can write only inside the project, cannot read your other\n  folders, and reaches the internet only to install packages.\n- The page is served from this computer. If the program listens on every address of this computer, other\n  computers on your network can open it too; the tab says so when that is the case.\n- The page is loaded again when a turn changes files. A tool that reloads by itself also does.\n- A preview stops when the session is deleted or the app is closed.\n\n## Needs\n\n- A coding session, and the tools the command uses where the protected area can find them (for Node: the\n  optional part \"Node for coding projects\").\n\n## Examples\n\n- Start the preview of the bakery site session.\n- Stop the preview.\n\n## Problems\n\n- **npm was not found** Set up \"Node for coding projects\" in Settings, under Optional parts.\n- **Nothing in the project's files says how to start it** Give the command.\n- **The preview has ended** The tab shows its exit code and the end of what it printed."
+ },
+ {
+  "action": "code.session.send",
+  "title": "Ask the coding agent",
+  "screen": "code.projects",
+  "synonyms": [
+   "ask the coding agent",
+   "analyse this codebase",
+   "explain my code",
+   "map of the project",
+   "where is this in the code",
+   "plan a change",
+   "code question",
+   "read my project",
+   "how does this code work"
+  ],
+  "fields": [
+   "session_id",
+   "text"
+  ],
+  "body": "# Ask the coding agent\n\nAction: `code.session.send`\n\n## What it is for\n\nSend a message to a coding session and get the agent's answer. Use it to understand a project (\"analyse\nthis codebase\", \"where are the prices worked out?\"), to get a plan for a change, or, in a session in \"Ask me\"\nor \"Work on its own\", to have the change made. The agent finds and reads the files it needs. In Plan it\nchanges nothing. In the other two modes it changes files and runs commands inside the project, and after a\nturn that changed files Wasify AI runs the project's check: when it fails, the agent is told and tries again,\nup to three rounds.\n\n## Steps in the app\n\n1. Open **Code › Projects** and open a session, or choose a folder to start one.\n2. Write what you want to know in the box and press Enter. The box says \"Plan\": the agent reads files and\n   changes none.\n3. The agent's steps appear as quiet lines you can open; its answer follows. A card under it says that\n   nothing was changed.\n\nYou can also ask the assistant in the chat; it shows a card first, because the agent reads your files and,\nwith a cloud model, sends what it reads to that model's provider.\n\n## Fields\n\n- `session_id`: The coding session, from `code.session.start`.\n- `text`: What to ask, in plain words.\n\n## Limits\n\n- One message at a time per session. A second message while the agent works is refused: stop the turn or\n  wait for it.\n- A turn stops after 60 tool steps in Plan, and after 120 in the other modes, and says so.\n- When the check still fails after three rounds the turn stops and says \"needs you\". You can ask for three\n  more rounds, undo the turn, or say what to do differently.\n- A project with no check ends a turn that changed files as \"not checked\". Set one with\n  `code.session.check`, or from the check's word at the top of the session.\n- With a cloud model, the parts of files the agent reads leave this computer and go to the model's\n  provider. The model's key never reaches the coding engine.\n- The session's cost is counted call by call. At the session's limit the turn stops and says so.\n- When the model declines a request, the turn ends with the model's own words. It is not an error.\n- After the app has been closed and opened again, the agent does not remember the session's earlier\n  messages; the turn says so.\n\n## Needs\n\n- A coding session, and the coding engine set up (Settings, under Optional parts).\n- For Claude Sonnet 5.5: your own Anthropic key, saved in Settings under Cloud keys.\n\n## Examples\n\n- Ask the coding session: analyse this codebase.\n- Ask it where the opening hours are shown, and what would have to change to say \"Closed today\" on Mondays.\n\n## Problems\n\n- **The agent is still working on the last message** Stop it or wait for it to end.\n- **This session reached its cost limit** Start a session with a higher limit.\n- **The model declined this request** Ask in another way, or ask something else.\n- **The coding engine stopped answering** Send the message again. If it happens again, repair the coding\n  engine in Settings, under Optional parts."
+ },
+ {
+  "action": "code.session.start",
+  "title": "Start a coding session",
+  "screen": "code.projects",
+  "synonyms": [
+   "coding session",
+   "start coding",
+   "open a project",
+   "open my code",
+   "look at my code",
+   "code agent",
+   "coding agent",
+   "read my codebase",
+   "new coding session",
+   "open a folder for the agent"
+  ],
+  "fields": [
+   "folder"
+  ],
+  "body": "# Start a coding session\n\nAction: `code.session.start`\n\n## What it is for\n\nOpen one project's folder for the coding agent. A session has one of three modes, shown in the box you\nwrite in:\n\n- **Plan**: the agent only reads. It can find and read the files of that folder and cannot change one.\n- **Ask me**: the agent also changes files and runs commands in the folder. It asks you before a command that\n  deletes files, before one that installs packages, and before it changes a file that Undo cannot put back\n  (one your project ignores, such as `.env`). You can answer yes, no, or \"Allow for this project\".\n- **Work on its own**: the agent changes files and runs commands and does not ask.\n\nIn every mode the agent cannot leave the folder. Its commands run in a protected area: they can write only\ninside the project, cannot read your other folders, and reach the internet only to install packages from the\nusual package indexes. After a turn that changed files, Wasify AI runs the project's check and tells the agent\nwhen it fails. Every turn that changed files can be undone in the Changes tab. Starting a session reads\nnothing yet and starts nothing. The agent begins when you send it a message.\n\n## Steps in the app\n\n1. Open **Code › Projects** and choose \"Choose a folder\".\n2. Pick the folder of one project in the computer's folder window.\n3. The session opens. Nothing is read until you ask something.\n\nYou can also ask the assistant in the chat (\"Start a coding session on /Users/me/Projects/bakery-site\"); it\nshows a card first.\n\n## Fields\n\n- `folder`: The project's folder on this computer, as a whole path. The agent may read this folder and\n  nothing else of yours.\n- `title`: A name for the session. Left empty, the folder's name is used.\n- `model`: The model to work with. Left empty, the first choice is used (Claude Sonnet 5.5, with your own\n  Anthropic key).\n- `cost_limit_usd`: The most this session may cost, in US dollars. 0 uses the usual limit of 5 dollars.\n- `mode`: `plan`, `ask` or `own`. Asked through the assistant, a session only reads (`plan`) unless you\n  say otherwise. A session you open on the Code screen starts in \"Ask me\".\n\n## Limits\n\n- One folder per session. Choose a project's folder, not your whole home folder or a disk.\n- Some folders cannot be opened: the app's own folders, your Library, and hidden folders at the top of\n  your home folder (such as `.ssh`). They hold keys and settings the agent must never read.\n- In Plan the agent cannot run a command or change a file.\n- A command cannot reach the internet, except an install of packages from PyPI, npm, crates.io, the Go proxy\n  or RubyGems. Tools such as `ps`, `top` and `sudo` do not work inside the protected area.\n- The agent finds the tools your computer has (Python, Node, git). Wasify AI does not install them for it.\n- Undo does not put back files your project ignores (such as `.env`) or changes inside a `.git` folder.\n  That is why \"Ask me\" asks before the agent changes one.\n- Only on Apple-silicon Macs for now.\n\n## Needs\n\n- The coding engine set up: Settings, under Optional parts, \"Coding engine (OpenHands)\", about 375 MB.\n- For Claude Sonnet 5.5: your own Anthropic key, saved in Settings under Cloud keys (the key for Chat and\n  writing is used).\n\n## Examples\n\n- Start a coding session on /Users/me/Projects/bakery-site.\n- Open my project in ~/Projects/shop-api for the coding agent and call it \"Checkout bug\".\n\n## Problems\n\n- **There is no folder at that path** Give the whole path of a folder that exists.\n- **Choose one project's folder, not the whole home folder or a disk** Pick the folder of one project.\n- **That folder holds the app's or the system's own files** Pick another folder.\n- **No key is saved for Claude Sonnet 5.5** Save an Anthropic key in Settings, under Cloud keys.\n- **The coding engine is not set up yet** Set it up in Settings, under Optional parts."
+ },
+ {
+  "action": "code.session.stop",
+  "title": "Stop the coding agent",
+  "screen": "code.projects",
+  "synonyms": [
+   "stop the coding agent",
+   "stop coding",
+   "cancel the agent",
+   "interrupt the agent",
+   "stop the session",
+   "stop reading my code"
+  ],
+  "fields": [
+   "session_id"
+  ],
+  "body": "# Stop the coding agent\n\nAction: `code.session.stop`\n\n## What it is for\n\nStop what a coding session is doing. It takes effect at once, whatever the agent is doing: starting up,\nwaiting for the model or reading files. The session stays, and you can send it another message.\n\n## Steps in the app\n\n1. In **Code › Projects**, open the session that is working.\n2. Choose Stop, in the box you write in.\n\nYou can also ask the assistant in the chat: \"Stop the coding session\".\n\n## Fields\n\n- `session_id`: The coding session.\n\n## Limits\n\n- Stopping a session that is not working does nothing.\n- What the model had already been sent is not taken back, and its cost so far is counted.\n\n## Needs\n\n- A coding session.\n\n## Examples\n\n- Stop the coding session.\n- Stop the agent that is looking at the bakery site.\n\n## Problems\n\n- **There is no such coding session** Check the session, or start a new one."
+ },
+ {
+  "action": "code.session.undo",
+  "title": "Undo a coding turn",
+  "screen": "code.projects",
+  "synonyms": [
+   "undo the agent's changes",
+   "undo this turn",
+   "revert the coding agent",
+   "put my files back",
+   "roll back the agent",
+   "undo coding changes",
+   "restore my project"
+  ],
+  "fields": [
+   "session_id"
+  ],
+  "body": "# Undo a coding turn\n\nAction: `code.session.undo`\n\n## What it is for\n\nPut a project's files back to how they were before a turn of the coding agent. Every file the turn changed\ngoes back, every file it added is removed, and every file it deleted returns, with the same content and the\nsame permissions. If your project uses git, where your branch points and what you had staged go back too.\n\n## Steps in the app\n\n1. In **Code › Projects**, open the session.\n2. Open the **Changes** tab. It lists each turn that changed files, with every file before and after.\n3. Choose \"Undo this turn\".\n\nTo get the changes back, choose \"Bring it back\" on the undone turn. You can also ask the assistant in the\nchat: \"Undo what the coding agent just changed\".\n\n## Fields\n\n- `session_id`: The coding session.\n- `turn_id`: The turn to undo. Left empty, the newest turn that changed files is undone.\n\n## Limits\n\n- One turn at a time, the newest first. To undo an earlier turn, undo the later ones first.\n- Not while the agent is working. Stop it or wait.\n- Files your project ignores (such as `.env`, `node_modules` or build output) are not kept and not put back.\n- If you changed files yourself after the turn, those changes go back with it. \"Bring it back\" returns\n  them. The result says when this happened.\n- An undone turn can be brought back only until a later turn changes files.\n\n## Needs\n\n- A coding session with a turn that changed files.\n\n## Examples\n\n- Undo what the coding agent just changed.\n- Undo the last turn of the bakery site session.\n\n## Problems\n\n- **Only the newest turn that changed files can be undone** Undo the later turns first.\n- **The agent is working** Stop it or wait, then try again.\n- **No turn of this session can be undone** No turn changed a file, or all of them are undone already."
  },
  {
   "action": "creative.add_media",
@@ -107,7 +362,7 @@
   "fields": [
    "project_id"
   ],
-  "body": "# Make a music video\n\nAction: `creative.cut`\n\n## What it is for\n\nMake the video of a project's cut at full size: each piece's chosen picture or clip for its length, with its camera\nmove and fades, the song under it, and the captions and titles drawn on. It is kept with the project so you can watch\nit; keeping it in Your videos is `creative.export`.\n\n## Steps in the app\n\n1. Open **Creative Studio**, open a project and go to **Cut**.\n2. Choose **Make a version to watch**.\n3. Watch it on the stage. After a change to the cut, it says the cut has changed since.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- 1920 by 1080 for landscape, 1080 by 1920 for portrait and 1080 by 1080 for square, at 24 frames a second, H.264\n  with AAC sound.\n- On this Mac a 90-second song of stills took 19 seconds, so a 3-minute song takes about a minute; clips take longer.\n- A piece with no picture yet, or whose picture was deleted, is black, and the screen says how many.\n- Captions are drawn with a plain white font with an outline. Motion graphics templates are not drawn over the cut yet.\n- Only one video, set of stills or preview is made at a time.\n\n## Needs\n\n- A project with at least one still.\n\n## Examples\n\n- Put the video together so I can watch it.\n\n## Problems\n\n- *There are no pictures in the cut yet.* Make the stills first, on the Shots step.\n- *The song is not in Your music any more.* Choose another song in the brief."
+  "body": "# Make a music video\n\nAction: `creative.cut`\n\n## What it is for\n\nMake the video of a project's cut at full size: each piece's chosen picture or clip for its length, with its camera\nmove and fades, the song under it, and the captions and titles drawn on. It is kept with the project so you can watch\nit; keeping it in Your videos is `creative.export`.\n\n## Steps in the app\n\n1. Open **Creative Studio**, open a project and go to **Cut**.\n2. Choose **Make a version to watch**.\n3. Watch it on the stage. After a change to the cut, it says the cut has changed since.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- 1920 by 1080 for landscape, 1080 by 1920 for portrait and 1080 by 1080 for square, at 24 frames a second, H.264\n  with AAC sound.\n- On this Mac a 90-second song of stills took 19 seconds, so a 3-minute song takes about a minute; clips take longer.\n- A piece with no picture yet, or whose picture was deleted, is black, and the screen says how many.\n- Captions are drawn with a plain white font with an outline. Motion graphics templates are not drawn over the cut yet.\n- Only one video, set of stills or preview is made at a time.\n\n## Needs\n\n- A project with at least one still.\n\n## Examples\n\n- Put the video together so I can watch it.\n\n## Problems\n\n- *There are no pictures in the cut yet.* Make the stills first, on the Shots step.\n- *The song is not in the Library any more.* Choose another song in the brief."
  },
  {
   "action": "creative.edit_cut",
@@ -210,7 +465,7 @@
   "fields": [
    "brief"
   ],
-  "body": "# Plan a music video\n\nAction: `creative.plan`\n\n## What it is for\n\nTurn a song and an idea into a plan you can change: the cuts follow the beats, and each shot says what\nis seen, who is in it, where, how the camera moves and whether it holds, moves or sings. Only words are\nmade at this stage, no pictures or clips. Your typed lyrics stay exactly as you wrote them.\n\nIt also makes a video of a **story**: you write the story, a narrator reads it in a saved voice, and words\nin quotes are said by the person named in the same sentence, in their own saved voice. The reading is\nkept in Your music, its lines become the captions, and the cuts fall where the lines start.\n\n**Sing.** In a song, the close ups of the first person of the cast who is there in person sing while a\nline is sung (about one shot in six). In a story, a shot where someone of the cast speaks is a close up of\nthem speaking. These shots are made with lip sync on their part of the sound.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**. Pick a song from Your music, say what the video is about, and add the look,\n   the people and the places. Type the song's words if you have them. Choose the shape and how fast it\n   cuts.\n3. Choose **Plan it**. You can stop at any time and go on later from where it stopped.\n4. Read the plan, then change it: see `creative.edit_plan`.\n\n## Fields\n\n- `brief.skill`: `song` (the default) or `story`.\n- `brief.track_id`: The song in Your music. For a story it is filled in when the reading is made. A\n  song the person names in words (\"my summer road trip song\") is found with `search_creations` first,\n  and its track id goes here; ask only when nothing or more than one matches.\n- `brief.story`: A story's text (a story only). Separate paragraphs with a blank line.\n- `brief.narrator`: The saved voice that reads a story (`voice.list`); left out, the model's own voice.\n- `brief.idea`: What the video is about.\n- `brief.style`: The look, in your own words.\n- `brief.cast`: The people, each with a `name`, fixed words for how they look (`look`),\n  `photos_only` when they are only ever seen in photographs, and `voice`, a saved voice for what they\n  say in a story.\n- `brief.places`: The places, in the order the story visits them.\n- `brief.lyrics`: The words of the song, typed.\n- `brief.shape`: landscape, portrait or square.\n- `brief.cut_speed`: From -2 (few long shots) to 2 (many short ones). 0 is the middle.\n- `title`: A name for the project.\n\n## Limits\n\n- The time depends on the chat model you chose. Measured on an M5 Pro with Qwen3-8B: 44 s for a 3-minute\n  song, 31 to 49 s for a 90 second one. A 27B model on Ollama took about 9 minutes for 90 seconds.\n- The writing is a first draft. Details can drift from shot to shot, and some lines cannot be filmed;\n  expect to change some of them. A shot the model could not write gets plain words and a mark, so you\n  can see which ones to rewrite.\n- Changing how fast it cuts means planning again.\n- Planning draws nothing. Make the stills, the clips and the cut on the Shots and Cut steps.\n- On the web, a song needs song analysis set up on a worker by an admin. A story does not.\n\n- A story is read one part at a time before it is planned: a story of about 150 words (20 parts, 78 s read aloud)\n  was read and planned in about 70 s on an M5 Pro with Qwen3-8B. On the web, a shorter one (8 parts) took 30 s.\n- A quote is said by the person named in the same sentence, outside the quote. With nobody named, the\n  narrator reads it.\n\n## Needs\n\n- Music analysis set up (about 970 MB, shown before it starts).\n- A language model, chosen with the model button.\n- A song in Your music, or for a story a speech model, and saved voices for its narrator and people\n  (Voices).\n\n## Examples\n\n- Plan a music video for my song \"Drive home\": a woman drives home along the coast at dawn.\n- Make a shot list for this track, vertical, with fast cuts.\n- Make a video of my story about Mira and Tom opening the old house, read by my Narrator voice.\n\n## Problems\n\n- **The plan stopped when the app closed** It keeps what it had. Open the project and choose **Go on**.\n- **Choose a language model first** The plan is written by the model you chose.\n- **It is very slow** Choose a smaller chat model with the model button; 8B is the size it was measured on.\n- **Some shots are marked plain** The model's sentence did not pass the checks, so the shot says what the\n  beat says. Rewrite it, or choose **Try another idea** on that part.\n- **A plan is already being made** One plan at a time. Wait for it or stop it."
+  "body": "# Plan a music video\n\nAction: `creative.plan`\n\n## What it is for\n\nTurn a song and an idea into a plan you can change: the cuts follow the beats, and each shot says what\nis seen, who is in it, where, how the camera moves and whether it holds, moves or sings. Only words are\nmade at this stage, no pictures or clips. Your typed lyrics stay exactly as you wrote them.\n\nIt also makes a video of a **story**: you write the story, a narrator reads it in a saved voice, and words\nin quotes are said by the person named in the same sentence, in their own saved voice. The reading is\nkept in the Library, its lines become the captions, and the cuts fall where the lines start.\n\n**Sing.** In a song, the close ups of the first person of the cast who is there in person sing while a\nline is sung (about one shot in six). In a story, a shot where someone of the cast speaks is a close up of\nthem speaking. These shots are made with lip sync on their part of the sound.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**. Pick a song from the Library, say what the video is about, and add the look,\n   the people and the places. Type the song's words if you have them. Choose the shape and how fast it\n   cuts.\n3. Choose **Plan it**. You can stop at any time and go on later from where it stopped.\n4. Read the plan, then change it: see `creative.edit_plan`.\n\n## Fields\n\n- `brief.skill`: `song` (the default) or `story`.\n- `brief.track_id`: The song in the Library. For a story it is filled in when the reading is made. A\n  song the person names in words (\"my summer road trip song\") is found with `search_creations` first,\n  and its track id goes here; ask only when nothing or more than one matches.\n- `brief.story`: A story's text (a story only). Separate paragraphs with a blank line.\n- `brief.narrator`: The saved voice that reads a story (`voice.list`); left out, the model's own voice.\n- `brief.idea`: What the video is about.\n- `brief.style`: The look, in your own words.\n- `brief.cast`: The people, each with a `name`, fixed words for how they look (`look`),\n  `photos_only` when they are only ever seen in photographs, and `voice`, a saved voice for what they\n  say in a story.\n- `brief.places`: The places, in the order the story visits them.\n- `brief.lyrics`: The words of the song, typed.\n- `brief.shape`: landscape, portrait or square.\n- `brief.cut_speed`: From -2 (few long shots) to 2 (many short ones). 0 is the middle.\n- `title`: A name for the project.\n\n## Limits\n\n- The time depends on the chat model you chose. Measured on an M5 Pro with Qwen3-8B: 44 s for a 3-minute\n  song, 31 to 49 s for a 90 second one. A 27B model on Ollama took about 9 minutes for 90 seconds.\n- The writing is a first draft. Details can drift from shot to shot, and some lines cannot be filmed;\n  expect to change some of them. A shot the model could not write gets plain words and a mark, so you\n  can see which ones to rewrite.\n- Changing how fast it cuts means planning again.\n- Planning draws nothing. Make the stills, the clips and the cut on the Shots and Cut steps.\n- On the web, a song needs song analysis set up on a worker by an admin. A story does not.\n\n- A story is read one part at a time before it is planned: a story of about 150 words (20 parts, 78 s read aloud)\n  was read and planned in about 70 s on an M5 Pro with Qwen3-8B. On the web, a shorter one (8 parts) took 30 s.\n- A quote is said by the person named in the same sentence, outside the quote. With nobody named, the\n  narrator reads it.\n\n## Needs\n\n- Music analysis set up (about 970 MB, shown before it starts).\n- A language model, chosen with the model button.\n- A song in the Library, or for a story a speech model, and saved voices for its narrator and people\n  (Voices).\n\n## Examples\n\n- Plan a music video for my song \"Drive home\": a woman drives home along the coast at dawn.\n- Make a shot list for this track, vertical, with fast cuts.\n- Make a video of my story about Mira and Tom opening the old house, read by my Narrator voice.\n\n## Problems\n\n- **The plan stopped when the app closed** It keeps what it had. Open the project and choose **Go on**.\n- **Choose a language model first** The plan is written by the model you chose.\n- **It is very slow** Choose a smaller chat model with the model button; 8B is the size it was measured on.\n- **Some shots are marked plain** The model's sentence did not pass the checks, so the shot says what the\n  beat says. Rewrite it, or choose **Try another idea** on that part.\n- **A plan is already being made** One plan at a time. Wait for it or stop it."
  },
  {
   "action": "creative.preview",
@@ -227,7 +482,7 @@
   "fields": [
    "project_id"
   ],
-  "body": "# Preview a music video\n\nAction: `creative.preview`\n\n## What it is for\n\nJoin the chosen stills into a video over the song, with a camera move on each and cuts on the plan's times. It is\na fast draft to watch, not the finished video.\n\n## Steps in the app\n\n1. Open **Creative Studio**, open a project and go to **Shots**.\n2. Choose **Preview the whole song**.\n3. Watch it above the stills. After a change, it says the shots have changed since, and you can make it again.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- It takes under a minute on a fast Mac and replaces the last preview.\n- A shot with no still is black, and the screen says how many.\n- No captions, and no singing or moving clips unless you added one to a shot. Those come with the Cut step.\n- The preview is 1280 by 720 at 24 frames a second (or the same size for portrait and square).\n\n## Needs\n\n- A project with at least one still.\n\n## Examples\n\n- Show me the whole song with the pictures so far.\n\n## Problems\n\n- *The song is not in Your music any more.* The preview needs it. Choose another song in the brief."
+  "body": "# Preview a music video\n\nAction: `creative.preview`\n\n## What it is for\n\nJoin the chosen stills into a video over the song, with a camera move on each and cuts on the plan's times. It is\na fast draft to watch, not the finished video.\n\n## Steps in the app\n\n1. Open **Creative Studio**, open a project and go to **Shots**.\n2. Choose **Preview the whole song**.\n3. Watch it above the stills. After a change, it says the shots have changed since, and you can make it again.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- It takes under a minute on a fast Mac and replaces the last preview.\n- A shot with no still is black, and the screen says how many.\n- No captions, and no singing or moving clips unless you added one to a shot. Those come with the Cut step.\n- The preview is 1280 by 720 at 24 frames a second (or the same size for portrait and square).\n\n## Needs\n\n- A project with at least one still.\n\n## Examples\n\n- Show me the whole song with the pictures so far.\n\n## Problems\n\n- *The song is not in the Library any more.* The preview needs it. Choose another song in the brief."
  },
  {
   "action": "creative.read_project",
@@ -349,7 +604,7 @@
    "source_id",
    "language"
   ],
-  "body": "# Write the dub script\n\nAction: `dub.script`\n\n## What it is for\n\nThe first step of a dub: write down what is said and translate it line by line, with times, so you can check it.\n\n## Steps in the app\n\n1. Open **Voice › Dub a recording**.\n2. Choose the recording and the language to dub into.\n3. Choose **Write the script**. The lines appear on the right with their times, to read and change.\n\n## Fields\n\n- `source_kind`: track or speech.\n- `source_id`: The recording.\n- `language`: Its code (fr, es, de) or its name (French).\n- `background`: Separate the voice from the music first.\n\n## Limits\n\n- 28 languages.\n- Up to 400 lines.\n\n## Needs\n\n- Transcription and speech models, and the chat model for translation.\n\n## Examples\n\n- Dub that recording into French.\n\n## Problems\n\n- **No voice for the language** Get a speech model that speaks it (Models)."
+  "body": "# Write the dub script\n\nAction: `dub.script`\n\n## What it is for\n\nThe first step of a dub: write down what is said and translate it line by line, with times, so you can check it.\n\n## Steps in the app\n\n1. Open **Voice › Dub a recording**.\n2. Choose the recording and the language to dub into. Under **It is spoken in**, leave **Find it by itself** or\n   choose the language of the recording; choose it for Bengali and Hindi, which are otherwise taken for each\n   other. Bengali and the other Indian languages are written down by **IndicConformer 600M** (Models).\n3. Choose **Write the script**. The lines appear on the right with their times, to read and change.\n\n## Fields\n\n- `source_kind`: track or speech.\n- `source_id`: The recording.\n- `language`: Its code (fr, es, de) or its name (French).\n- `background`: Separate the voice from the music first.\n- `source_language`: Optional: the language the recording is in (`bn`, `hi` ...).\n\n## Limits\n\n- 28 languages.\n- Up to 400 lines.\n\n## Needs\n\n- Transcription and speech models, and the chat model for translation.\n\n## Examples\n\n- Dub that recording into French.\n\n## Problems\n\n- **No voice for the language** Get a speech model that speaks it (Models).\n- **The music behind the voice was not kept** The part that separates a voice from music (Mel-Band RoFormer) is not set up here: the whole recording is used as the voice and the dub has no music behind it. Set it up under Models, or ask the admin on the web."
  },
  {
   "action": "external.call",
@@ -617,7 +872,211 @@
   "fields": [
    "image_id"
   ],
-  "body": "# Lip sync: make a picture say words out loud\n\nAction: `lipsync.make`\n\n## What it is for\n\nMake a picture talk: a video of the face saying words or a recording.\n\n## Steps in the app\n\n1. Open **Video › Lip sync**.\n2. Choose the model with the model button: **On this computer** (EchoMimic v3) or, once a fal.ai key is saved for\n   Lip sync under Your keys in Settings, **Cloud**: Fabric 1.0 Fast, Kling Avatar v2, OmniHuman 1.5 or InfiniteTalk.\n   Each cloud row says its price and how long a second of video takes.\n3. Choose a picture.\n4. Choose the **Shape** (as the picture, Portrait 9:16, Landscape 16:9, Square 1:1 or Social feed 4:5) and the\n   **Size** (480p or 720p). Another shape crops the picture, keeping its upper part; the picture shows the crop.\n   In the cloud, Fabric 1.0 Fast and OmniHuman 1.5 always make a square video, so there is no shape to choose;\n   Kling and InfiniteTalk keep the shape but pick the exact size, so the screen says \"about\" its size.\n5. Type the words or choose a recording.\n6. Choose **Make the video**. It plays on the right; Save MP4, Rename and Delete are under it.\n\n## Fields\n\n- `image_id`: The picture.\n- `text`: Words for the face to say.\n- `source_kind`, `source_id`: Or a recording of the library (a track or a speech).\n- `start`, `end`: Only that part of the recording, in seconds: a line of a song, for Creative Studio's\n  sung shots. At least half a second.\n- `shape`: `picture` (its own shape, the default), `9:16`, `16:9`, `1:1` or `4:5`. A picture's own shape is kept\n  between 9:16 and 16:9.\n- `size`: the short side of the video: `480` (480p) or `720` (720p), as the model offers. On this computer 720p is\n  the default; in the cloud 480p is, where the model has it.\n\n## Limits\n\nIn the cloud (fal.ai only), before Make the screen says the time and cost of this voice at the size chosen; nothing\nis refused for its length below the model's limit:\n\n| Model | Price | Time per second of video (measured) | Longest voice |\n|---|---|---|---|\n| Fabric 1.0 Fast | $0.10 a second at 480p, $0.20 at 720p | 5 to 25 s at 480p (two runs) | 1 minute |\n| Kling Avatar v2 | $0.06 a second | about 40 s | 1 minute |\n| OmniHuman 1.5 | $0.16 a second (720p) | about 45 s | 1 minute |\n| InfiniteTalk | $0.20 a second at 480p, $0.40 at 720p | about 50 s at 480p | 28 seconds |\n\nThe picture and the voice go to fal.ai with your key; fal.ai's terms and prices apply.\n\nOn this computer:\n\n- Voices of up to 60 seconds; the screen shows the limits.\n- It is slow at 720p: about 2.5 minutes of work for each second of video on a 64 GB Mac from a near-square\n  picture (a 10 second voice takes about 25 minutes), and about 6.7 minutes in portrait (720x1280). 480p is about\n  four times quicker (estimated). The screen shows the time for the shape and size chosen.\n\n## Needs\n\n- The lip sync engine (Models).\n\n## Examples\n\n- Make this drawing say: Hello, I am your guide.\n\n## Problems\n\n- **The lip sync engine is not set up** Open **Model hub** and set it up."
+  "body": "# Lip sync: make a picture say words out loud\n\nAction: `lipsync.make`\n\n## What it is for\n\nMake a picture talk: a video of the face saying words or a recording.\n\n## Steps in the app\n\n1. Open **Lip sync** in the menu.\n2. Choose the model with the model button: **On this computer** (MuseTalk 1.5) or, once a Runware, WaveSpeed or fal.ai\n   key is saved for Lip sync under Cloud keys in Settings, **Cloud**: Fabric 1.0 Fast, Kling Avatar v2, OmniHuman 1.5\n   or InfiniteTalk. Each cloud row says its price and how long a second of video takes. On the web, until an admin\n   chooses one, lip sync runs on the cheapest model the saved keys can run at 480p (Kling Avatar v2 with a Runware or\n   fal.ai key, Fabric 1.0 Fast with a WaveSpeed key alone); InfiniteTalk is never the default, only chosen.\n3. Choose a picture.\n4. Choose the **Shape** (as the picture, Portrait 9:16, Landscape 16:9, Square 1:1 or Social feed 4:5) and the\n   **Size** (480p or 720p). Another shape crops the picture, keeping its upper part; the picture shows the crop.\n   In the cloud, Fabric 1.0 Fast and OmniHuman 1.5 always make a square video, so there is no shape to choose;\n   Kling and InfiniteTalk keep the shape but pick the exact size, so the screen says \"about\" its size.\n5. Type the words or choose a recording.\n6. Choose **Make the video**. It plays on the right; Save MP4, Rename and Delete are under it.\n\n## Fields\n\n- `image_id`: The picture.\n- `text`: Words for the face to say.\n- `source_kind`, `source_id`: Or a recording of the library (a track or a speech).\n- `start`, `end`: Only that part of the recording, in seconds: a line of a song, for Creative Studio's\n  sung shots. At least half a second.\n- `shape`: `picture` (its own shape, the default), `9:16`, `16:9`, `1:1` or `4:5`. A picture's own shape is kept\n  between 9:16 and 16:9.\n- `size`: the short side of the video: `480` (480p) or `720` (720p), as the model offers. On this computer 720p is\n  the default; in the cloud 480p is, where the model has it.\n\n## Limits\n\nIn the cloud, before Make the screen says the time and cost of this voice at the size chosen; nothing\nis refused for its length below the model's limit:\n\n| Model | Price (the cheapest provider runs it) | Time per second of video (measured) | Longest voice |\n|---|---|---|---|\n| Fabric 1.0 Fast | WaveSpeed $0.07 a second at 480p, $0.14 at 720p; fal.ai $0.10 and $0.20 | 5 to 25 s at 480p (two runs) | 1 minute |\n| Kling Avatar v2 | Runware $0.044 a second; fal.ai $0.0562 | about 40 s | 1 minute |\n| OmniHuman 1.5 | Runware $0.132 a second; fal.ai $0.16 (720p) | about 45 s | 1 minute |\n| InfiniteTalk | WaveSpeed $0.03 a second at 480p, $0.06 at 720p; fal.ai $0.20 and $0.40 | about 50 s at 480p | 28 seconds |\n\nThe picture and the voice go to the provider with your key; its terms and prices apply.\n\nOn this computer (MuseTalk 1.5, about 12 GB of memory):\n\n- Voices of up to 5 minutes; the screen shows the limits.\n- About 5 seconds of work for each second of video. MuseTalk redraws the mouth and keeps the head still; a cloud\n  model moves the whole head.\n\n## Needs\n\n- The lip sync engine (Models).\n\n## Examples\n\n- Make this drawing say: Hello, I am your guide.\n\n## Problems\n\n- **The lip sync engine is not set up** Open **Model hub** and set it up."
+ },
+ {
+  "action": "meetings.add_template",
+  "title": "Keep a report template",
+  "screen": "meetings.list",
+  "synonyms": [
+   "report template",
+   "my own template",
+   "custom report",
+   "template",
+   "report format"
+  ],
+  "fields": [
+   "title",
+   "instructions"
+  ],
+  "body": "# Keep a report template\n\nAction: `meetings.add_template`\n\n## What it is for\n\nKeep a report template of your own, in plain words: what the report should say. It is offered beside\nthe app's own templates for every meeting.\n\n## Steps in the app\n\n1. Open a meeting in **Meetings › View meetings**.\n2. Under Reports, choose New template, give it a name and say what the report should contain, and\n   choose Save.\n3. Choose it and Write. Delete a template of your own from the same list.\n\n## Fields\n\n- `title`: The template's name.\n- `instructions`: What the report says, in plain words.\n\n## Limits\n\n- Templates are yours; the app's own six cannot be changed.\n\n## Needs\n\n- Nothing more than a meeting to try it on.\n\n## Examples\n\n- Keep a template called Client update: what the client asked for, what we promised and by when.\n\n## Problems\n\n- **There is no such template** It was deleted."
+ },
+ {
+  "action": "meetings.add_to_notebook",
+  "title": "Add a meeting to a notebook",
+  "screen": "meetings.list",
+  "synonyms": [
+   "add to notebook",
+   "notebook source",
+   "ask across meetings",
+   "compare meetings",
+   "research meetings"
+  ],
+  "fields": [
+   "meeting_id"
+  ],
+  "body": "# Add a meeting to a notebook\n\nAction: `meetings.add_to_notebook`\n\n## What it is for\n\nMake a meeting a source of a notebook: its title, date, speakers, the transcript with who said what, and its\nreports. In the notebook it can be asked about with the other sources there (other meetings, documents,\npages), with citations, and used for Studio outputs.\n\n## Steps in the app\n\n1. Open **Meetings › View meetings** and open the meeting.\n2. Choose **Add to a notebook**, then a notebook of yours or a new one.\n3. The page shows the notebooks the meeting is in, with a link to open each.\n\n## Fields\n\n- `meeting_id`: The meeting.\n- `notebook_id`: The notebook (empty makes a new one).\n- `title`: The new notebook's name (empty uses the meeting's title).\n\n## Limits\n\n- The notebook keeps the meeting as it was when added. Names given or reports written later are in it only\n  when it is added again; the newer source is then the one questions on the meeting's page use.\n- Deleting the meeting does not delete it from the notebook: delete the source there.\n\n## Needs\n\n- A finished meeting and Notebooks.\n\n## Examples\n\n- Put this week's three stand-ups in one notebook.\n- Add the sales call to my \"Acme\" notebook.\n\n## Problems\n\n- **The meeting is not made yet** Wait until it is made, then add it.\n- **That notebook is not there** It was deleted: choose another or a new one."
+ },
+ {
+  "action": "meetings.ask",
+  "title": "Ask about a meeting",
+  "screen": "meetings.list",
+  "synonyms": [
+   "ask",
+   "question",
+   "what did",
+   "who said",
+   "who agreed",
+   "what was decided",
+   "find in meeting",
+   "meeting question"
+  ],
+  "fields": [
+   "meeting_id",
+   "question"
+  ],
+  "body": "# Ask about a meeting\n\nAction: `meetings.ask`\n\n## What it is for\n\nAsk a question about one meeting: who said something, what was decided, what someone asked for or promised.\nThe answer is written from the meeting's transcript only, and each point carries a number that shows the\nline it came from.\n\nQuestions are answered by Notebooks: the meeting is a source of a notebook, and the question is put to that\nnotebook with only the meeting's source ticked. A meeting that is in no notebook yet is first added to a new\nnotebook named after it, and the page says so.\n\n## Steps in the app\n\n1. Open **Meetings › View meetings** and open the meeting.\n2. Under Ask, type a question and choose Ask.\n3. The answer appears with its numbers; open a number to see the line it came from. Earlier questions stay\n   on the page. Open the notebook to go on asking there.\n\n## Fields\n\n- `meeting_id`: The meeting.\n- `question`: What you want to know.\n\n## Limits\n\n- One question is answered at a time.\n- The answer uses only what was said in that meeting. To ask across many meetings, add them to one notebook\n  and ask the notebook.\n- The first question of a meeting waits for the notebook to read it (a few seconds to a minute).\n\n## Needs\n\n- A finished meeting, Notebooks, and a chat model (in Models, or on your key in Settings).\n\n## Examples\n\n- What did Asha agree to do in the budget call?\n- Was a date set for the launch?\n\n## Problems\n\n- **The notebook is still reading the meeting** Ask again in a minute.\n- **The notebook could not read the meeting** Add it to a notebook again from the meeting's page."
+ },
+ {
+  "action": "meetings.delete_report",
+  "title": "Delete a report of a meeting",
+  "screen": "meetings.list",
+  "synonyms": [
+   "delete report",
+   "remove summary",
+   "delete minutes"
+  ],
+  "fields": [
+   "report_id"
+  ],
+  "body": "# Delete a report of a meeting\n\nAction: `meetings.delete_report`\n\n## What it is for\n\nDelete one report of a meeting. The meeting and its other reports stay.\n\n## Steps in the app\n\n1. Open the meeting in **Meetings › View meetings**.\n2. Under Reports, choose Delete beside the report, and confirm.\n\n## Fields\n\n- `report_id`: The report.\n\n## Limits\n\n- It cannot be undone; write it again from its template if needed.\n\n## Needs\n\n- A report.\n\n## Examples\n\n- Delete the old summary of the budget call.\n\n## Problems\n\n- **That report is not there** It was already deleted."
+ },
+ {
+  "action": "meetings.forget_person",
+  "title": "Forget a person",
+  "screen": "meetings.people",
+  "synonyms": [
+   "forget person",
+   "delete voiceprint",
+   "delete voice",
+   "remove person",
+   "forget my voice",
+   "privacy"
+  ],
+  "fields": [
+   "person_id"
+  ],
+  "body": "# Forget a person\n\nAction: `meetings.forget_person`\n\n## What it is for\n\nDelete a person from People with every voiceprint of them and all the app learnt about their voice.\nVoiceprints are personal data: this is how to take them away.\n\n## Steps in the app\n\n1. Open **Meetings › People**.\n2. Choose Forget beside the person, and confirm.\n\n## Fields\n\n- `person_id`: The person (from `meetings.people`).\n\n## Limits\n\n- Meetings keep the person's name as words: the transcripts are not changed. Their speakers are no\n  longer linked to anyone, and nobody is suggested from that voice.\n- It cannot be undone. Deleting a meeting also deletes what was learnt from it.\n\n## Needs\n\n- Someone in People.\n\n## Examples\n\n- Forget Ben's voice.\n- Delete everything you know about Asha.\n\n## Problems\n\n- **That person is not in People** They were already forgotten."
+ },
+ {
+  "action": "meetings.make",
+  "title": "Make a meeting from a recording",
+  "screen": "meetings.list",
+  "synonyms": [
+   "meeting",
+   "meeting notes",
+   "transcribe a meeting",
+   "who said what",
+   "speakers",
+   "tell the speakers apart",
+   "diarization",
+   "diarisation",
+   "call recording",
+   "interview",
+   "minutes"
+  ],
+  "fields": [
+   "source_id"
+  ],
+  "body": "# Make a meeting from a recording\n\nAction: `meetings.make`\n\n## What it is for\n\nTurn a recording of a meeting, a call or an interview into a meeting: who spoke when, and what they\nsaid. The speakers are told apart on this computer, and the words are written down with the\nspeech-to-text model you chose. The meeting is kept in Meetings and can be found in search.\n\n## Steps in the app\n\n1. Open **Meetings › View meetings**. The first time, open Models and get the speaker model (about\n   490 MB; the size is shown before it starts), and choose a speech-to-text model if you have none.\n2. Choose New meeting from a file and pick a sound or video file of the meeting.\n3. It is made in the background: reading the recording, telling the speakers apart, writing it down.\n   You can leave the screen.\n4. Open the meeting. Choose a speaker to give them a name, choose a time to play from there, or choose\n   Save as text.\n\n## Fields\n\n- `source_kind`: `track` (a sound you imported or made) or `speech`.\n- `source_id`: The id of the recording in the library.\n- `title`: A name for the meeting. Without one, the recording's name is used.\n- `language`: The language spoken, when the chosen speech model needs to be told it (Bengali, Hindi\n  and the other Indian languages).\n\n## Limits\n\n- Up to four speakers are told apart in one recording. With more people, some are joined together.\n- One meeting is made at a time. A meeting of an hour takes a few minutes on a recent Mac.\n- A stretch where two people talk at once goes to the one who spoke more of it.\n- The speakers are called Speaker 1, Speaker 2 and so on until you name them. Names are not guessed.\n- To record a meeting in the app, use Meetings › Record (`meetings.make_recorded`). People (voices it\n  knows again), reports and asking questions come later.\n\n## Needs\n\n- The speaker model (about 490 MB) and a speech-to-text model, both from Models. Works on the\n  processor; nothing is sent anywhere unless the chosen speech model is a cloud one.\n\n## Examples\n\n- Make a meeting from the recording of this morning's stand-up.\n- Who said what in my interview recording?\n\n## Problems\n\n- **Get the speaker model first** Open Models and get Sortformer 4 speakers.\n- **A meeting is being made** Wait for it to finish, or open it and choose Stop.\n- **That recording could not be read** Use a sound or video file, or save it as a WAV file.\n- **It was stopped when the app closed** Make it again from the recording."
+ },
+ {
+  "action": "meetings.make_recorded",
+  "title": "Record a meeting",
+  "screen": "meetings.record",
+  "synonyms": [
+   "record a meeting",
+   "record a call",
+   "record my call",
+   "meeting recorder",
+   "microphone and computer sound",
+   "zoom call",
+   "teams call",
+   "google meet",
+   "waiting recording",
+   "recorded meeting"
+  ],
+  "fields": [],
+  "body": "# Record a meeting\n\nAction: `meetings.make_recorded`\n\n## What it is for\n\nRecord a call or a meeting on this computer and make it into a meeting: your microphone is recorded as\nYou, and the computer's sound (the people on the call) as everyone else, who are then told apart as\nSpeaker 2, Speaker 3 and so on. The assistant cannot start a recording; you start and stop it. It can\nmake a meeting from a recording that is waiting.\n\n## Steps in the app\n\n1. Open **Meetings › Record**. Choose the language of the meeting if the model needs it.\n2. Choose Start recording. The first time, your computer asks to allow the microphone and, on a Mac,\n   Screen & System Audio Recording for Wasify AI.\n3. While it records, the time and a meter for You and for Others are shown, and the menu bar shows a\n   red dot with the time. Any problem is said in words (the microphone gives no sound, the computer's\n   sound is not allowed).\n4. Choose Stop, here or in the menu bar. The meeting is made and opens.\n5. A recording that could not be made into a meeting (the speaker model was missing, the app was closed)\n   waits under Recordings not made into a meeting: make it into one or throw it away.\n\n## Fields\n\n- `name`: The recording's name (`rec-….wav`). Without one, the newest waiting recording is used.\n- `title`: A name for the meeting. Without one it is called Recorded meeting.\n- `language`: The language spoken, when the chosen speech model needs to be told it.\n\n## Limits\n\n- Your side is one speaker, You, whoever speaks into the microphone.\n- The computer's sound is told apart into up to four speakers.\n- With speakers rather than headphones, the microphone also hears the call; words heard on both sides\n  at nearly the same moment are kept only once, on the call's side.\n- Recording the computer's sound needs macOS 14.2 or later, or Windows. On Linux only the microphone is\n  recorded.\n\n## Needs\n\n- The speaker model and a speech-to-text model, both from Models, to make the meeting. Recording needs\n  neither: a recording waits until they are there.\n\n## Examples\n\n- Make a meeting from the call I just recorded.\n- Make my last recording into a meeting called Weekly sync.\n\n## Problems\n\n- **There is no recording waiting** Record one in Meetings › Record first.\n- **The microphone gives no sound** Allow Wasify AI in System Settings › Privacy & Security ›\n  Microphone, then start again.\n- **The computer's sound is not allowed** Allow Wasify AI in System Settings › Privacy & Security ›\n  Screen & System Audio Recording, then start again."
+ },
+ {
+  "action": "meetings.name_speaker",
+  "title": "Name a speaker",
+  "screen": "meetings.list",
+  "synonyms": [
+   "name a speaker",
+   "who is speaker 1",
+   "rename speaker",
+   "label speaker",
+   "speaker name",
+   "this is me",
+   "is this asha",
+   "suggested speaker",
+   "who is this voice"
+  ],
+  "fields": [
+   "meeting_id",
+   "speaker",
+   "name"
+  ],
+  "body": "# Name a speaker\n\nAction: `meetings.name_speaker`\n\n## What it is for\n\nGive a speaker of a meeting their name, so the transcript says \"Asha\" instead of \"Speaker 1\". The name\nis used in the transcript, in the saved text and in search. The speaker becomes that person in\n**Meetings › People** (one already there with that name, or a new one) and their voice is kept, so a\nlater meeting suggests them.\n\n## Steps in the app\n\n1. Open **Meetings › View meetings** and open the meeting.\n2. Under Speakers, choose the speaker. Listening from one of their lines helps to tell who it is.\n3. Type their name, or choose one of the people listed, and choose Save. An empty name gives back\n   Speaker N and forgets what naming them taught.\n4. When the app suggests someone (\"Is this Asha?\"), choose Yes to name them, or No: the app remembers\n   that it is not her and does not suggest her for that voice again.\n\n## Fields\n\n- `meeting_id`: The meeting.\n- `speaker`: The speaker's key in that meeting: `S1`, `S2` and so on.\n- `name`: Their name.\n\n## Limits\n\n- The app never names a speaker by itself, and an assistant should not guess a name from what was said.\n  A suggestion is only a suggestion: voices from the same room sound alike, and in tests one person in\n  four was suggested wrong from a room microphone.\n- Suggestions need the voiceprint model (about 26 MB, in Models). Without it the names are kept, but no\n  one is suggested.\n\n## Needs\n\n- A finished meeting.\n\n## Examples\n\n- Speaker 2 in the budget meeting is Ravi.\n- Call Speaker 1 of the interview \"Me\".\n\n## Problems\n\n- **That meeting or speaker is not there** The meeting was deleted, or the key is not one of its\n  speakers."
+ },
+ {
+  "action": "meetings.people",
+  "title": "List the people of meetings",
+  "screen": "meetings.people",
+  "synonyms": [
+   "people",
+   "known voices",
+   "who do you know",
+   "voiceprints",
+   "speakers I named",
+   "contacts in meetings"
+  ],
+  "fields": [],
+  "body": "# List the people of meetings\n\nAction: `meetings.people`\n\n## What it is for\n\nSee the people Meetings knows by voice: everyone you named as a speaker, with how many meetings they\nwere named in and how many voiceprints of them are kept. A speaker of a later meeting whose voice is\nclose to one of them is suggested as them.\n\n## Steps in the app\n\n1. Open **Meetings › People**.\n2. Each person shows their meetings and voiceprints. Choose Rename to change a name everywhere, or\n   Forget to delete them and every voiceprint of them.\n\n## Fields\n\n- No fields.\n\n## Limits\n\n- People are made only by naming a speaker; there is no other way to add one.\n- Voiceprints stay on this computer.\n\n## Needs\n\n- The voiceprint model (about 26 MB, in Models) to keep voiceprints. Without it people are kept by\n  name only.\n\n## Examples\n\n- Who do my meetings know?\n- How many meetings was Ravi in?\n\n## Problems\n\n- **Nobody yet** Name a speaker in a meeting first."
+ },
+ {
+  "action": "meetings.rename_person",
+  "title": "Rename a person",
+  "screen": "meetings.people",
+  "synonyms": [
+   "rename person",
+   "change a name",
+   "wrong name",
+   "spell a name",
+   "correct a name"
+  ],
+  "fields": [
+   "person_id",
+   "name"
+  ],
+  "body": "# Rename a person\n\nAction: `meetings.rename_person`\n\n## What it is for\n\nChange a person's name in People and in every meeting they were named in: the transcripts, the saved\ntext and search all use the new name.\n\n## Steps in the app\n\n1. Open **Meetings › People**.\n2. Choose Rename beside the person, type the new name and choose Save.\n\n## Fields\n\n- `person_id`: The person (from `meetings.people`).\n- `name`: Their new name.\n\n## Limits\n\n- Two people with the same name stay two people. To join them, forget one and name their speakers\n  again.\n\n## Needs\n\n- Someone in People.\n\n## Examples\n\n- Ravi's name is Ravindra.\n- Fix the spelling of Asha in all my meetings.\n\n## Problems\n\n- **That person is not in People** They were forgotten, or the id is wrong."
+ },
+ {
+  "action": "meetings.write_report",
+  "title": "Write a report of a meeting",
+  "screen": "meetings.list",
+  "synonyms": [
+   "summary",
+   "summarise",
+   "summarize",
+   "minutes",
+   "action items",
+   "todo",
+   "tasks",
+   "decisions",
+   "stand-up",
+   "standup",
+   "sales call",
+   "report",
+   "recap",
+   "meeting notes"
+  ],
+  "fields": [
+   "meeting_id"
+  ],
+  "body": "# Write a report of a meeting\n\nAction: `meetings.write_report`\n\n## What it is for\n\nWrite a report of a meeting from a template: a summary, minutes, action items, decisions, a stand-up\nor a sales call, or a template of your own. The chosen chat model writes it from the transcript, with the\nspeakers' names, in the language of the meeting, using only what was said.\n\n## Steps in the app\n\n1. Open **Meetings › View meetings** and open the meeting.\n2. Under Reports, choose a template and choose Write.\n3. It is written in the background; a long meeting is read in parts first. You can leave the screen.\n4. Copy the report, save it as a Markdown file, or delete it. A meeting can have many reports.\n\n## Fields\n\n- `meeting_id`: The meeting.\n- `template`: `summary`, `minutes`, `actions`, `decisions`, `standup`, `sales`, or the id of your own\n  template (`own-…`).\n\n## Limits\n\n- One report is written at a time.\n- A small local model may miss things in a long meeting; a larger one, or one on your key, does better.\n- Name the speakers first: a report says \"Speaker 2\" where no name was given.\n\n## Needs\n\n- A finished meeting and a chat model (in Models, or on your key in Settings).\n\n## Examples\n\n- Summarise this morning's stand-up.\n- What are the action items from the budget call?\n\n## Problems\n\n- **The chat model did not answer** Check the chat model in Models and try again.\n- **A report is being written** Wait for it to finish, or stop it on the meeting's page."
  },
  {
   "action": "model3d.generate",
@@ -968,7 +1427,7 @@
   "fields": [
    "track_id"
   ],
-  "body": "# Find the beats of a song\n\nAction: `music.analyse`\n\n## What it is for\n\nWork out what a music video needs to know about a song in Your music: its tempo, every beat and\ndownbeat, where its sections start and end and how loud each one is, and when each typed line is\nsung. The answer is kept with the song, so asking again is instant. Sections have no names such as\nverse or chorus: the tool gives where they change and how loud they are, nothing more.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**, pick a song and type its words if you have them.\n3. Choose **Plan it**. The song is analysed first, as the first step of the plan.\n\n## Fields\n\n- `track_id`: The song in Your music.\n- `lyrics`: The words of the song, typed. Left out, the words the song was made with are used.\n  Speech recognition only finds when they are sung. It never changes them.\n\n## Limits\n\n- Beat times come from beat_this on the computer's processor; a 90 second song takes a few seconds.\n- A steady song gives steady beats. On a song with a loose rhythm the beats can be uneven, and nobody\n  has checked them against a person tapping along.\n- Line times work in the languages the speech model knows, in practice English today. Bengali gets\n  its words but no times. Lines with no times still appear in the plan.\n\n## Needs\n\n- Music analysis set up (a download of about 970 MB, shown before it starts). Only Apple-silicon Macs\n  for now.\n- A speech model only for line times; without one the beats still work.\n\n## Examples\n\n- Find the beats of my song \"Drive home\".\n- What is the tempo of this track, and when does the first line start?\n\n## Problems\n\n- **Set up music analysis first** The download has not been done. Creative Studio offers it, with its\n  size.\n- **The lines have no times** The speech model could not follow the words in fewer than a quarter of\n  the lines. The plan still works; place the words yourself.\n- **Song not found** The song was deleted, or belongs to another account."
+  "body": "# Find the beats of a song\n\nAction: `music.analyse`\n\n## What it is for\n\nWork out what a music video needs to know about a song in the Library: its tempo, every beat and\ndownbeat, where its sections start and end and how loud each one is, and when each typed line is\nsung. The answer is kept with the song, so asking again is instant. Sections have no names such as\nverse or chorus: the tool gives where they change and how loud they are, nothing more.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**, pick a song and type its words if you have them.\n3. Choose **Plan it**. The song is analysed first, as the first step of the plan.\n\n## Fields\n\n- `track_id`: The song in the Library.\n- `lyrics`: The words of the song, typed. Left out, the words the song was made with are used.\n  Speech recognition only finds when they are sung. It never changes them.\n\n## Limits\n\n- Beat times come from beat_this on the computer's processor; a 90 second song takes a few seconds.\n- A steady song gives steady beats. On a song with a loose rhythm the beats can be uneven, and nobody\n  has checked them against a person tapping along.\n- Line times work in the languages the speech model knows, in practice English today. Bengali gets\n  its words but no times. Lines with no times still appear in the plan.\n\n## Needs\n\n- Music analysis set up (a download of about 970 MB, shown before it starts). Only Apple-silicon Macs\n  for now.\n- A speech model only for line times; without one the beats still work.\n\n## Examples\n\n- Find the beats of my song \"Drive home\".\n- What is the tempo of this track, and when does the first line start?\n\n## Problems\n\n- **Set up music analysis first** The download has not been done. Creative Studio offers it, with its\n  size.\n- **The lines have no times** The speech model could not follow the words in fewer than a quarter of\n  the lines. The plan still works; place the words yourself.\n- **Song not found** The song was deleted, or belongs to another account."
  },
  {
   "action": "music.generate",
@@ -1093,9 +1552,17 @@
    "quiz",
    "flashcards",
    "slides",
+   "slide deck",
+   "presentation",
+   "PowerPoint",
+   "Word file",
+   "docx",
+   "export to Word",
+   "PDF file",
    "mind map",
    "study guide",
-   "audio overview"
+   "audio overview",
+   "podcast"
   ],
   "fields": [
    "notebook_id",
@@ -1120,7 +1587,7 @@
    "parts",
    "title"
   ],
-  "body": "# Join speech\n\nAction: `speech.join`\n\n## What it is for\n\nPut speeches from the library one after another, with a short pause after each, and keep them as one\nrecording in Your music. Each speech can be a different voice, so a story can have a narrator and\ncharacters. It says where each part starts and ends, so pictures and captions can follow the words.\nCreative Studio uses it for a story: it speaks each line, then joins them.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**, then **A story**, write the story and choose the voices.\n3. Choose **Plan it**. The story is read aloud and joined before the plan is written.\n\n## Fields\n\n- `parts`: The speeches in order, each with `speech_id` and `pause` (seconds of quiet after it, 0 to 5).\n- `title`: What the recording is called in Your music.\n- `text`: What it says, so search finds it.\n\n## Limits\n\n- Up to 400 speeches. The result is one channel at 24 kHz.\n- The speeches stay in the library; the joined recording is a new song in Your music.\n\n## Needs\n\n- Nothing to download: it only joins what is already made.\n\n## Examples\n\n- Join these three speeches into one narration called \"The key\".\n\n## Problems\n\n- **A speech to join is no longer there** One of the speeches was deleted. Make it again."
+  "body": "# Join speech\n\nAction: `speech.join`\n\n## What it is for\n\nPut speeches from the library one after another, with a short pause after each, and keep them as one\nrecording in the Library. Each speech can be a different voice, so a story can have a narrator and\ncharacters. It says where each part starts and ends, so pictures and captions can follow the words.\nCreative Studio uses it for a story: it speaks each line, then joins them.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**, then **A story**, write the story and choose the voices.\n3. Choose **Plan it**. The story is read aloud and joined before the plan is written.\n\n## Fields\n\n- `parts`: The speeches in order, each with `speech_id` and `pause` (seconds of quiet after it, 0 to 5).\n- `title`: What the recording is called in the Library.\n- `text`: What it says, so search finds it.\n\n## Limits\n\n- Up to 400 speeches. The result is one channel at 24 kHz.\n- The speeches stay in the library; the joined recording is a new recording in the Library.\n\n## Needs\n\n- Nothing to download: it only joins what is already made.\n\n## Examples\n\n- Join these three speeches into one narration called \"The key\".\n\n## Problems\n\n- **A speech to join is no longer there** One of the speeches was deleted. Make it again."
  },
  {
   "action": "speech.speak",
@@ -1138,7 +1605,7 @@
   "fields": [
    "text"
   ],
-  "body": "# Text to speech\n\nAction: `speech.speak`\n\n## What it is for\n\nRead a text aloud in a voice and keep the recording in your library.\n\n## Steps in the app\n\n1. Open **Voice › Text to speech**.\n2. Type or paste the text.\n3. Choose a voice in the list: your own voices first, then the ones that come with the model. **Hear it**\n   speaks a short line in a voice you have not heard yet; a voice heard before plays at once. **Make a voice**\n   at the end of the list describes or copies a new one without leaving the screen.\n4. Choose **Make the speech**. It plays where it appears, with its waveform, and joins Recent speech under it.\n   Speed and seed are under **For experts**.\n\n## Fields\n\n- `text`: What to say.\n- `voice`: A built-in voice of the model.\n- `saved_voice`: One of your saved voices (see `voice.list`).\n- `model`: Optional: a model id.\n\n## Limits\n\n- 5,000 characters.\n- A voice is either built-in or saved, not both.\n\n## Needs\n\n- A speech model (Models) and the speech runtime.\n\n## Examples\n\n- Hello, and welcome.\n- Read this paragraph in my calm narrator voice.\n\n## Problems\n\n- **It says a model is missing** Open **Model hub**, get a speech model, then try again.\n- **The text is too long** Split it, or use the Audiobook screen."
+  "body": "# Text to speech\n\nAction: `speech.speak`\n\n## What it is for\n\nRead a text aloud in a voice and keep the recording in your library.\n\n## Steps in the app\n\n1. Open **Voice › Text to speech**.\n2. Choose the **Language** of the text. The languages a model here speaks come first; for Bengali, Hindi,\n   Marathi, Telugu, Tamil or Gujarati the screen offers **Indic Parler-TTS** (Models) when nothing here speaks\n   it yet, or a cloud model.\n3. Type or paste the text.\n4. Choose a voice in the list: your own voices first, then the ones that come with the model. **Hear it**\n   speaks a short line in a voice you have not heard yet; a voice heard before plays at once. **Make a voice**\n   at the end of the list describes or copies a new one without leaving the screen.\n5. Choose **Make the speech**. It plays where it appears, with its waveform, and joins Recent speech under it.\n   Speed and seed are under **For experts**.\n\n## Fields\n\n- `text`: What to say.\n- `voice`: A built-in voice of the model.\n- `saved_voice`: One of your saved voices (see `voice.list`).\n- `model`: Optional: a model id.\n- `language`: Optional: the language of the text (`bn`, `hi`, `en` ...). A ready model and a voice that speak\n  it are chosen.\n\n## Limits\n\n- 5,000 characters.\n- A voice is either built-in or saved, not both.\n\n## Needs\n\n- A speech model (Models) and the speech runtime.\n\n## Examples\n\n- Hello, and welcome.\n- Read this paragraph in my calm narrator voice.\n\n## Problems\n\n- **It says a model is missing** Open **Model hub**, get a speech model, then try again.\n- **The text is too long** Split it, or use the Audiobook screen.\n- **No model here speaks Bengali yet** Get **Indic Parler-TTS** in Models (it sets up the Indian-language speech\n  engine first), or choose a cloud model that speaks it."
  },
  {
   "action": "speech.transcribe",
@@ -1155,7 +1622,7 @@
    "subtitles"
   ],
   "fields": [],
-  "body": "# Speech to text\n\nAction: `speech.transcribe`\n\n## What it is for\n\nWrite down what a recording in your library says and keep it as a transcript.\n\n## Steps in the app\n\n1. Open **Voice › Speech to text**.\n2. Drop a recording on the screen or choose **Choose a recording**.\n3. Choose **Transcribe**. The text appears with its times, with Copy and Save (.txt, .srt or .vtt), and\n   joins Recent transcripts.\n\n## Fields\n\n- `source_kind`: track or speech.\n- `source_id`: The recording.\n- `path`: For another app connected to Wasify AI: the full path of an audio or video file inside a folder that connection may read (Settings › Other apps), instead of a recording of the library.\n- `title`: Optional name.\n\n## Limits\n\n- The recording must be in your library.\n\n## Needs\n\n- A transcription model (Models).\n\n## Examples\n\n- Write down what that speech says.\n\n## Problems\n\n- **Recording is no longer there** Choose another one."
+  "body": "# Speech to text\n\nAction: `speech.transcribe`\n\n## What it is for\n\nWrite down what a recording in your library says and keep it as a transcript.\n\n## Steps in the app\n\n1. Open **Voice › Speech to text**.\n2. Choose the **Language** of the recording, or leave **Find it by itself**. For Bengali and Hindi choose it:\n   found by itself, one is taken for the other. **IndicConformer 600M** (Models) writes down Bengali, Hindi,\n   Marathi, Telugu, Tamil and Gujarati.\n3. Drop a recording on the screen or choose **Choose a recording**.\n4. Choose **Transcribe**. The text appears with its times, with Copy and Save (.txt, .srt or .vtt), and\n   joins Recent transcripts.\n\n## Fields\n\n- `source_kind`: track or speech.\n- `source_id`: The recording.\n- `path`: For another app connected to Wasify AI: the full path of an audio or video file inside a folder that connection may read (Settings › Other apps), instead of a recording of the library.\n- `title`: Optional name.\n- `language`: Optional: the language of the recording (`bn`, `hi`, `de` ...). A ready model that writes it is\n  chosen, and it is told the language.\n\n## Limits\n\n- The recording must be in your library.\n\n## Needs\n\n- A transcription model (Models).\n\n## Examples\n\n- Write down what that speech says.\n\n## Problems\n\n- **Recording is no longer there** Choose another one."
  },
  {
   "action": "styles.add_from_hub",

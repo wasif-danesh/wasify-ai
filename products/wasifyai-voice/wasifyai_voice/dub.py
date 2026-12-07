@@ -28,10 +28,14 @@ from wasifyai_platform_sdk import (
     check_separate,
     check_speak,
     check_transcribe,
+    languages,
     require_context,
 )
+from wasifyai_platform_sdk.made_with import text_model
+from wasifyai_platform_sdk.voice_models import check_language
 
 from wasifyai_voice import audio_input, dubbing
+from wasifyai_voice.made import Tally, made_of
 from wasifyai_voice.runtime import store_for
 from wasifyai_voice.store import NotFound
 from wasifyai_voice.tools import Kit, Refuse, Source, SourceMissing
@@ -59,8 +63,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
         return sorted(ms, key=lambda m: task not in m["recommended"])
 
     def _langs(m: dict[str, Any]) -> set[str]:
-        langs = {dubbing.base(x) for x in m["languages"]}
-        return set(dubbing.LANGUAGES) if "multi" in langs else langs
+        return languages.spoken(m["languages"])
 
     # ---- the script -------------------------------------------------------------------------
 
@@ -107,7 +110,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
         say("Checking", "check_request")
         eng = engine()
         language = str(state.get("language", ""))
-        if dubbing.base(language) not in dubbing.LANGUAGES:
+        if dubbing.base(language) not in languages.LANGUAGES:
             return refuse_with("unknown_language", "Choose the language to dub into.")
         if not (ready_models("speak", language) or ready_models("clone", language)):
             return refuse_with(
@@ -117,8 +120,23 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
             )
         try:
             source = await kit.load_source(state)
-            transcriber = eng.resolve("transcribe", state.get("transcribe_model") or None)
-            check_transcribe(transcriber, None)
+            spoken_in = str(state.get("source_language") or "")
+            if spoken_in and dubbing.base(spoken_in) not in languages.LANGUAGES:
+                return refuse_with("unknown_language", "Choose the language the recording is in.")
+            wanted = state.get("transcribe_model") or None
+            if spoken_in and not wanted:  # a ready model that writes the original's language
+                able = ready_models("transcribe", spoken_in)
+                if not able:
+                    name = dubbing.language_name(spoken_in)
+                    return refuse_with(
+                        "no_model_for_language",
+                        f"No model here writes down {name} yet. Get one in the Model hub.",
+                    )
+                wanted = str(able[0]["id"])
+            transcriber = eng.resolve("transcribe", wanted)
+            heard_options = check_transcribe(transcriber, None)
+            if spoken_in:  # told, not found: Bengali is otherwise taken for Hindi
+                heard_options["language"] = check_language(transcriber, spoken_in)
         except VoiceEngineError as e:
             raise kit.failed(e) from None
         except SourceMissing as e:
@@ -129,9 +147,27 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
         out: dict[str, Any] = {}
         try:
             heard = source
+            separated = None
             if state.get("background"):
                 say("Separating the voice from the background", "separate")
-                vocals, background = await _separate(source, state, scratch)
+                try:
+                    separated = await _separate(source, state, scratch)
+                except VoiceEngineError as e:
+                    # the separator is not set up here (the web's walk of 2026-11-20 found every dub
+                    # stopped by it, music to keep or not): the whole recording is the voice,
+                    # and the script says the sound behind it could not be kept
+                    if e.code != "model_missing" or not source.track_id:
+                        raise
+                    out["vocals_track"] = source.track_id
+                    # in plain words: the model's own name means nothing to most people
+                    out["note"] = (
+                        "The music and sounds behind the voice could not be kept: the model that "
+                        "takes a voice out of a recording is not set up yet (it is in the Model "
+                        "hub, with the music models). The whole recording is used as the voice, "
+                        "and the dub has no music or sounds behind it."
+                    )
+            if separated is not None:
+                vocals, background = separated
                 out["vocals_track"], out["background_track"] = (
                     vocals["track_id"],
                     background["track_id"],
@@ -145,7 +181,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
                 )
             say("Writing down what is said", "transcribe")
             wav, seconds = await audio_input.at_rate(heard.wav, "voice.wav", 16000, 1)
-            result = await eng.transcribe(transcriber, wav, {})
+            result = await eng.transcribe(transcriber, wav, heard_options)
             raw = [s for s in result.segments if s.text.strip() and s.end > s.start]
             if not raw:
                 return refuse_with("no_speech", "No speech was found in that recording.")
@@ -205,7 +241,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
                 description=f"The {name} of {source.title}", model_id=model.id, options={},
                 seed=None, parent=source.track_id,
                 edit={"action": "separate", "stem": name, "from": source.kind},
-                load_s=result.load_s, elapsed_s=result.elapsed_s,
+                load_s=result.load_s, elapsed_s=result.elapsed_s, made_with=made_of(result, model),
             )  # fmt: skip
 
         v = await keep("vocals", stems["vocals"].wav, stems["vocals"].seconds)
@@ -245,7 +281,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
         assert caps.storage is not None, "storage is required"
         ctx = require_context()
         language = str(state.get("language", ""))
-        if dubbing.base(language) not in dubbing.LANGUAGES:
+        if dubbing.base(language) not in languages.LANGUAGES:
             return refuse_with("unknown_language", "Choose the language to dub into.")
         try:
             dubbing.ffmpeg_path()
@@ -284,6 +320,12 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
             await asyncio.to_thread(shutil.rmtree, work, True)
         name = dubbing.language_name(language)
         title = (state.get("title") or "").strip()[:120] or f"{source.title} ({name})"
+        made = speak.tally.record(speak.model, stats["elapsed_s"])
+        translator = await text_model(
+            caps.text, "chat"
+        )  # the text model put the lines into the language
+        if translator is not None:
+            made = made.with_helper("words", *translator)
         made = await kit.keep(
             wav=wav, rate=44100, seconds=_wav_seconds(wav), title=title, mode="dubbed",
             description=f"{source.title}, dubbed into {name}", model_id=speak.model.id, options={},
@@ -295,6 +337,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
             },
             load_s=0.0, elapsed_s=stats["elapsed_s"],
             lyrics="\n".join(s.text for s in lines),
+            made_with=made,
         )  # fmt: skip
         return {**made, "tracks": [made], "fit": stats, "status": "done"}
 
@@ -312,6 +355,7 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
 
         def __init__(self, model: Any, label: str, call: Any):
             self.model, self.label, self.call = model, label, call
+            self.tally = Tally()  # what each line cost, for the record (ADR-0111)
 
     async def _voice(
         voice_from: str,
@@ -416,12 +460,13 @@ def build_dub(caps: Capabilities, app_state: Any, engine: Any, refuse_with: Refu
         import time
 
         t0 = time.monotonic()
+        tally = speak.tally
         room = dubbing.slots(lines, total)
         placements: list[dubbing.Placement] = []
         sped, over = 0, 0.0
         for i, (line, slot) in enumerate(zip(lines, room, strict=True), 1):
             say(f"Speaking line {i} of {len(lines)}")
-            result = await speak.call(line.text)
+            result = tally.add(await speak.call(line.text))
             path = work / f"line-{i}.wav"
             await asyncio.to_thread(path.write_bytes, result.wav)
             tempo, overflow = dubbing.tempo_for(result.seconds, slot)

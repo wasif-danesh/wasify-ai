@@ -94,6 +94,71 @@ class DoneEvent(_Envelope):
     outputs: dict[str, Any] = Field(default_factory=dict)
 
 
+class CodeStateEvent(_Envelope):
+    """A turn of a coding session changes state (ADR-0101, amendment of 2026-11-14). On a coding
+    session's stream `thread_id` is the session and `run_id` the turn; `state: "done"` is the
+    turn's end, and the stream stays open for the next turn."""
+
+    event: Literal["code_state"] = "code_state"
+    state: Literal["working", "turn_ended", "checking", "done"]
+    why: str = ""  # how the turn ended: finished, stopped, step_limit, error, refused, ...
+    result: str = ""  # the session's word: passed, failed, not_checked, could_not_check, or none
+    detail: str = ""  # a sentence for a person
+    cost_usd: float = 0.0
+    # with `state: "done"`, in a session that may change files: how many files the turn changed
+    changed: int | None = None
+    # the check (stage C3). `round`: how many times the check has run in this turn so far (with
+    # `checking`: the one that begins). `needs_you`: the turn stopped and a person must decide.
+    # `check_why`: why the check has the result it has, when `why` is "finished" (no_change,
+    # no_command, rounds_used, time_limit, missing_command, ...)
+    round: int | None = None
+    needs_you: bool | None = None
+    check_why: str = ""
+
+
+class CodeCheckEvent(_Envelope):
+    """One run of the project's check has ended (ADR-0103; stage C3). The check is run by the
+    app after a turn that changed files; a failed one goes back to the agent."""
+
+    event: Literal["code_check"] = "code_check"
+    id: str  # the check's row: its whole output is read with it
+    round: int  # 1, 2, 3; 0 for a check the person ran by hand
+    rounds: int  # how many rounds a turn may use
+    command: str
+    result: Literal["passed", "failed", "not_checked", "could_not_check"]
+    why: str = ""  # for could_not_check and not_checked
+    exit_code: int | None = None
+    seconds: float = 0.0
+    changed_tests: list[str] = Field(default_factory=list)  # tests the agent changed or deleted
+    tail: str = ""  # the end of the output, cut to 4,000 characters
+
+
+class CodeSkillsEvent(_Envelope):
+    """The person's message switched skills on (ADR-0104; stage X2): the engine put their text
+    into the message because one of their words was in it."""
+
+    event: Literal["code_skills"] = "code_skills"
+    names: list[str]  # the skills' own names
+    titles: list[str] = Field(default_factory=list)  # what a person calls them, in the same order
+
+
+class CodeMessageEvent(_Envelope):
+    """A message of the coding agent is complete. It replaces what the `token` events of that
+    message built; those are not kept on a coding session's stream."""
+
+    event: Literal["code_message"] = "code_message"
+    text: str
+
+
+class CodeRefusalEvent(_Envelope):
+    """The model declined the request, in its own words. Not an error: the turn then ends with
+    `code_state` `done`, `why: "refused"`."""
+
+    event: Literal["code_refusal"] = "code_refusal"
+    message: str
+    category: str = ""
+
+
 SseEvent = Annotated[
     NodeEvent
     | TokenEvent
@@ -103,7 +168,12 @@ SseEvent = Annotated[
     | ToolResultEvent
     | JobProgressEvent
     | ErrorEvent
-    | DoneEvent,
+    | DoneEvent
+    | CodeStateEvent
+    | CodeCheckEvent
+    | CodeSkillsEvent
+    | CodeMessageEvent
+    | CodeRefusalEvent,
     Field(discriminator="event"),
 ]
 

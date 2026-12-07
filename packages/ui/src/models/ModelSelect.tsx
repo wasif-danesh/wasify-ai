@@ -8,6 +8,7 @@ import { Button } from "../components/button";
 import { Modal } from "../components/dialog";
 import { Bar } from "../components/progress-bar";
 import { formatBytes } from "../notebook/format";
+import { AgentTab } from "./AgentTab";
 import { useChoicesChanged } from "./context";
 import { displayName } from "./copy";
 import { ReadyDot, readinessOf } from "./marks";
@@ -17,6 +18,8 @@ import { useModelChoices } from "./use-model-choices";
 /** What a screen can ask of the picker: open the panel (when the person presses the main button with no model). */
 export type ModelSelectHandle = {
   open(): void;
+  /** Open the panel on one tab: Cloud for a key, Your plan / Your agent for the person's own program. */
+  openOn(tab: "cloud" | "agent"): void;
   /** Ask (the download dialog) about one model, for a card that offers it. */
   ask(id: string): void;
 };
@@ -56,7 +59,10 @@ function stateLine(c: ModelChoice): string {
     if (c.works === false) return `Key not working · ${c.providerTitle ?? ""}`;
     return c.chosen ? `In use · ${where}` : where;
   }
-  if (c.state === "ready") return c.chosen ? "In use" : "On this computer";
+  if (c.state === "ready") {
+    const said = c.chosen ? "In use" : "On this computer";
+    return c.detail ? `${said} · ${c.detail}` : said;
+  }
   if (c.state === "too_big") return "Too big for this computer";
   if (c.state === "unavailable") return c.unavailableReason ?? "Not available here";
   if (c.foundIn && c.engineBytes === 0) return `Found in ${c.foundIn}`;
@@ -64,7 +70,9 @@ function stateLine(c: ModelChoice): string {
   return `${formatBytes(c.downloadBytes + c.engineBytes)} to download`;
 }
 
-type Tab = "recommended" | "device" | "cloud" | "more";
+type Tab = "recommended" | "device" | "cloud" | "agent";
+/** The heading of the advanced models not yet on the computer, under On this computer (no More tab, 2026-11-24). */
+const LARGER = "Larger models";
 
 /** The cloud rows by provider, in the order they came: "With your fal.ai key". */
 function byProvider(rows: ModelChoice[]): [string, ModelChoice[]][] {
@@ -97,7 +105,8 @@ export function ModelSelect({
   /** the screen's own choice, when it keeps one: it is the one shown in use */
   value?: string | null;
   /** a model was chosen (the screen can reload what depends on it) */
-  onChanged?: (id: string | null) => void;
+  /** `choice` is the row chosen, for a screen whose own rows may not have it yet */
+  onChanged?: (id: string | null, choice?: ModelChoice) => void;
   className?: string;
 }) {
   const g = groupOf(group);
@@ -109,10 +118,16 @@ export function ModelSelect({
   const [asking, setAsking] = useState<ModelChoice | null>(null);
   const rows = useRef<ModelChoice[]>([]);
   rows.current = m.list?.choices ?? [];
+  // the tab a screen asked to open on, used once
+  const wanted = useRef<Tab | null>(null);
   useImperativeHandle(
     handleRef,
     () => ({
       open: () => setOpen(true),
+      openOn: (t) => {
+        wanted.current = t;
+        setOpen(true);
+      },
       ask: (id) => {
         const c = rows.current.find((x) => x.id === id);
         if (c) setAsking(c);
@@ -134,15 +149,35 @@ export function ModelSelect({
         },
   );
   const cloud = all.filter((c) => c.place === "cloud");
-  const choices = all.filter((c) => c.place !== "cloud");
+  // the person's own agent programs' models (Code, ADR-0107): under Your agent
+  const agent = all.filter((c) => c.place === "agent");
+  const choices = all.filter((c) => c.place !== "cloud" && c.place !== "agent");
   const chosen = all.find((c) => c.chosen) ?? null;
-  const onDevice = choices.filter((c) => c.state === "ready");
+  // a model chosen somewhere else (Code: the Model hub) is listed here ready or not, with why not
+  const elsewhere = api?.elsewhere;
+  const onDevice = elsewhere ? choices : choices.filter((c) => c.state === "ready");
+  // the advanced ones (large models) that are not on the computer yet: listed under On this computer, after it
+  const larger = choices.filter((c) => c.tier === "advanced" && !onDevice.includes(c));
   // only when the panel opens
   // biome-ignore lint/correctness/useExhaustiveDependencies: the tab is chosen once per opening
   useEffect(() => {
     if (open) {
       void m.reload();
-      setTab(chosen?.place === "cloud" ? "cloud" : onDevice.length > 0 ? "device" : "recommended");
+      const asked = wanted.current;
+      wanted.current = null;
+      const usable =
+        asked === "cloud" ? Boolean(api?.cloud) : asked === "agent" && Boolean(api?.agents);
+      setTab(
+        asked && usable
+          ? asked
+          : chosen?.place === "cloud"
+            ? "cloud"
+            : chosen?.place === "agent" && api?.agents
+              ? "agent"
+              : onDevice.some((c) => c.state === "ready")
+                ? "device"
+                : "recommended",
+      );
     }
   }, [open]);
 
@@ -153,19 +188,25 @@ export function ModelSelect({
         ? onDevice
         : tab === "cloud"
           ? cloud
-          : choices.filter((c) => c.tier === "advanced");
+          : [];
 
   const getting = m.working;
+  // a program's model is named after the program: "Claude Code · Sonnet"
   const label = chosen
-    ? chosen.place === "cloud"
-      ? `${displayName(chosen.title)} · ${chosen.providerTitle ?? ""}`
-      : displayName(chosen.title)
+    ? chosen.place === "agent"
+      ? `${chosen.providerTitle ?? ""} · ${chosen.title}`
+      : chosen.place === "cloud"
+        ? `${displayName(chosen.title)} · ${chosen.providerTitle ?? ""}`
+        : elsewhere
+          ? `${displayName(chosen.title)} · On this computer`
+          : displayName(chosen.title)
     : g.select;
 
   async function pick(c: ModelChoice) {
     if (c.state === "ready") {
+      // the screen hears it first: a click on it straight after must already use this model
+      onChanged?.(c.engineId ?? c.id, c);
       await m.choose(c.id);
-      onChanged?.(c.engineId ?? c.id);
       changed();
       setOpen(false);
     } else if (c.state === "needs_download" && c.foundIn && c.engineBytes === 0) {
@@ -234,9 +275,7 @@ export function ModelSelect({
                   ["recommended", "Recommended"],
                   ["device", "On this computer"],
                   ...(api?.cloud ? [["cloud", "Cloud"]] : []),
-                  ...(api?.more || choices.some((c) => c.tier === "advanced")
-                    ? [["more", "More"]]
-                    : []),
+                  ...(api?.agents ? [["agent", api.agentsTab ?? "Your agent"]] : []),
                 ] as [Tab, string][]
               ).map(([key, text]) => (
                 <button
@@ -271,7 +310,7 @@ export function ModelSelect({
               <div className="grid gap-2 text-sm">
                 <p className="m-0 text-muted-foreground">
                   No cloud models yet. Save a provider key for {api?.cloud?.product ?? "this"} in
-                  Settings › Your keys, and its models appear here.
+                  Settings › Cloud keys, and its models appear here.
                 </p>
                 {api?.cloud?.setUp ? (
                   <Button
@@ -284,12 +323,25 @@ export function ModelSelect({
                       api.cloud?.setUp?.();
                     }}
                   >
-                    Open Your keys
+                    Open Cloud keys
                   </Button>
                 ) : null}
               </div>
             ) : null}
-            {m.list && shown.length === 0 && tab !== "more" && tab !== "cloud" ? (
+            {tab === "agent" && api?.agents ? (
+              <AgentTab
+                api={api.agents}
+                rows={agent}
+                {...(api.agentsWords ? { words: api.agentsWords } : {})}
+                onPick={(c) => void pick(c)}
+                onChange={() => void m.reload()}
+              />
+            ) : null}
+            {m.list &&
+            shown.length === 0 &&
+            !(tab === "device" && larger.length) &&
+            tab !== "cloud" &&
+            tab !== "agent" ? (
               <p className="text-muted-foreground text-sm">
                 {tab === "device"
                   ? "Nothing is on this computer yet. Choose one under Recommended."
@@ -297,86 +349,167 @@ export function ModelSelect({
               </p>
             ) : null}
 
-            {(tab === "cloud" ? byProvider(shown) : [["", shown] as [string, ModelChoice[]]]).map(
-              ([provider, rows]) => (
-                <ul
-                  key={provider}
-                  className="m-0 grid list-none gap-1 p-0"
-                  aria-label={
-                    tab === "cloud"
-                      ? `With your ${provider} key`
+            {(tab === "agent"
+              ? []
+              : tab === "cloud"
+                ? byProvider(shown)
+                : tab === "device" && larger.length
+                  ? (
+                      [
+                        ["", shown],
+                        [LARGER, larger],
+                      ] as [string, ModelChoice[]][]
+                    ).filter(([, rows]) => rows.length > 0)
+                  : [["", shown] as [string, ModelChoice[]]]
+            ).map(([provider, rows]) => (
+              <ul
+                key={provider}
+                className="m-0 grid list-none gap-1 p-0"
+                aria-label={
+                  tab === "cloud"
+                    ? `With your ${provider} key`
+                    : provider === LARGER
+                      ? LARGER
                       : tab === "device"
                         ? "On this computer"
                         : "Models"
-                  }
-                >
-                  {tab === "cloud" ? (
-                    <li
-                      className="px-3 pt-1 font-medium text-muted-foreground text-xs"
-                      aria-hidden="true"
-                    >
-                      With your {provider} key
-                    </li>
-                  ) : null}
-                  {rows.map((c) => (
-                    <li key={c.id}>
+                }
+              >
+                {tab === "cloud" ? (
+                  <li
+                    className="px-3 pt-1 font-medium text-muted-foreground text-xs"
+                    aria-hidden="true"
+                  >
+                    With your {provider} key
+                  </li>
+                ) : provider === LARGER ? (
+                  <li
+                    className={cn(
+                      "px-3 pt-1 font-medium text-muted-foreground text-xs",
+                      // a line between it and what is on the computer, not above the first row
+                      shown.length > 0 && "border-t pt-2",
+                    )}
+                    aria-hidden="true"
+                  >
+                    {LARGER}
+                  </li>
+                ) : null}
+                {tab === "device" && elsewhere ? (
+                  <li className="flex items-center justify-between gap-2 px-3 pt-1 text-xs">
+                    <span className="font-medium text-muted-foreground">{elsewhere.heading}</span>
+                    {elsewhere.change ? (
                       <button
                         type="button"
-                        disabled={c.state === "too_big" || c.state === "unavailable"}
-                        aria-current={c.chosen ? "true" : undefined}
-                        className={cn(
-                          "grid w-full grid-cols-[minmax(0,1fr)] gap-0.5 rounded-lg px-3 py-2 text-start outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 disabled:hover:bg-transparent",
-                          c.chosen && "bg-accent",
-                        )}
-                        onClick={() => void pick(c)}
+                        className="rounded text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => {
+                          setOpen(false);
+                          elsewhere.change?.run();
+                        }}
                       >
-                        <span className="flex items-center gap-2">
-                          <span
-                            className="min-w-0 flex-1 truncate font-medium text-sm"
-                            title={c.title}
-                          >
-                            {displayName(c.title)}
-                          </span>
-                          {c.readsPictures ? (
-                            <span title="Can read pictures" className="text-muted-foreground">
-                              <Eye className="size-3.5" aria-label="Can read pictures" />
-                            </span>
-                          ) : null}
-                          {c.tier === "recommended" ? (
-                            <span className="rounded-full border px-2 py-0.5 text-xs">
-                              Recommended
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
-                          {c.plain}
-                        </span>
-                        <span
-                          className={cn(
-                            "flex items-center gap-1.5 text-xs",
-                            c.place === "cloud"
-                              ? c.works === false
-                                ? "text-destructive"
-                                : c.chosen
-                                  ? "text-ok"
-                                  : "text-muted-foreground"
-                              : c.state === "ready"
-                                ? "text-ok"
-                                : "text-muted-foreground",
-                          )}
-                        >
-                          <ReadyDot state={readinessOf(c)} />
-                          {stateLine(c)}
-                          {c.fit === "tight" ? " · may be slow here" : ""}
-                        </span>
+                        {elsewhere.change.label}
                       </button>
-                    </li>
-                  ))}
-                </ul>
-              ),
-            )}
+                    ) : null}
+                  </li>
+                ) : null}
+                {rows.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      disabled={c.state === "too_big" || c.state === "unavailable"}
+                      aria-current={c.chosen ? "true" : undefined}
+                      className={cn(
+                        "grid w-full grid-cols-[minmax(0,1fr)] gap-0.5 rounded-lg px-3 py-2 text-start outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 disabled:hover:bg-transparent",
+                        c.chosen && "bg-accent",
+                      )}
+                      onClick={() => void pick(c)}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="min-w-0 flex-1 truncate font-medium text-sm"
+                          title={c.title}
+                        >
+                          {displayName(c.title)}
+                        </span>
+                        {c.readsPictures ? (
+                          <span title="Can read pictures" className="text-muted-foreground">
+                            <Eye className="size-3.5" aria-label="Can read pictures" />
+                          </span>
+                        ) : null}
+                        {c.note ? (
+                          <span className="shrink-0 rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-xs">
+                            {c.note}
+                          </span>
+                        ) : c.tier === "recommended" ? (
+                          <span className="rounded-full border px-2 py-0.5 text-xs">
+                            Recommended
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
+                        {c.plain}
+                      </span>
+                      <span
+                        className={cn(
+                          "flex items-center gap-1.5 text-xs",
+                          c.place === "cloud"
+                            ? c.works === false
+                              ? "text-destructive"
+                              : c.chosen
+                                ? "text-ok"
+                                : "text-muted-foreground"
+                            : c.state === "ready"
+                              ? "text-ok"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        <ReadyDot state={readinessOf(c)} />
+                        {stateLine(c)}
+                        {c.fit === "tight" ? " · may be slow here" : ""}
+                      </span>
+                    </button>
+                    {c.fix && c.state === "unavailable" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="ms-3 mb-1"
+                        onClick={() => {
+                          setOpen(false);
+                          c.fix?.run();
+                        }}
+                      >
+                        {c.fix.label}
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ))}
 
-            {tab === "more" && api?.more ? <div className="grid gap-2">{api.more}</div> : null}
+            {tab === "device" && elsewhere && m.list?.foot?.length ? (
+              <div className="grid gap-1.5 border-t px-3 pt-2 text-muted-foreground text-xs">
+                {m.list.foot.map((f) => (
+                  <p key={f.text} className="m-0">
+                    {f.text}
+                    {f.link ? (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          className="rounded text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => {
+                            setOpen(false);
+                            f.link?.run();
+                          }}
+                        >
+                          {f.link.label}
+                        </button>
+                      </>
+                    ) : null}
+                  </p>
+                ))}
+              </div>
+            ) : null}
           </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>

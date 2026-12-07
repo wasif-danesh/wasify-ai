@@ -96,7 +96,7 @@ export {
 export { Reasoning } from "./chat/Reasoning";
 export { SearchSettings, type SearchSettingsProps } from "./chat/SearchSettings";
 export { ConnectionsSettings } from "./connections/ConnectionsSettings";
-export { YourKeys } from "./keys/YourKeys";
+export { type KeysPlace, YourKeys } from "./keys/YourKeys";
 export { ExternalServers } from "./connections/ExternalServers";
 export { ElicitationCards, FormCard, fieldsOf, useForms } from "./connections/ElicitationCards";
 export { ServersPanel, type ExternalControl } from "./chat/servers-panel";
@@ -154,11 +154,19 @@ export {
   TEXT_ACCEPT,
   type AudiobookWorkspaceProps,
 } from "./voice/AudiobookWorkspace";
+export { DubbingWorkspace, type DubbingWorkspaceProps } from "./voice/DubbingWorkspace";
 export {
-  DubbingWorkspace,
-  LANGUAGE_NAMES,
-  type DubbingWorkspaceProps,
-} from "./voice/DubbingWorkspace";
+  LANGUAGES,
+  type Language,
+  baseCode,
+  findLanguage,
+  languageLabel,
+  languageName,
+  languagesOf,
+  speaks,
+  spokenCodes,
+  voicesFor,
+} from "./voice/languages";
 export {
   LipSyncWorkspace,
   type LipSyncWorkspaceProps,
@@ -214,6 +222,19 @@ export type {
   MakePanelMakers,
 } from "./creative/MakePanel";
 export { Model3d, type Model3dProps } from "./model3d/Model3d";
+export { Meetings, type MeetingsProps } from "./meetings/Meetings";
+export { People, type PeopleProps } from "./meetings/People";
+export {
+  type MeetingRecorder,
+  RecordMeeting,
+  type RecordMeetingProps,
+  type RecordState,
+  type RecordedMeeting,
+} from "./meetings/RecordMeeting";
+export { Code, type CodeProps } from "./code/Code";
+export { Extensions } from "./code/Extensions";
+export { Scheduled } from "./code/Scheduled";
+export type { BrowserArea, BrowserHost, BrowserPage } from "./code/Browser";
 export type { CandidateApi } from "./model3d/Candidates";
 export {
   type Saved,
@@ -250,3 +271,16 @@ export type {
 export { handDraft, takeDraft } from "./draft";
 export { HomeStart, type QuickStartId } from "./chat/HomeStart";
 export { mediaLibrary } from "./videobuilder/scenes/media-library";
+// a menu group's one setup card (ADR-0109)
+export {
+  GroupSetupCard,
+  type GroupSetupCardProps,
+  type SetupRun,
+} from "./setup/GroupSetupCard";
+export {
+  downloadTotal,
+  groupLabel,
+  itemLabel,
+  primaryLabel,
+  whyLine,
+} from "./setup/words";

@@ -104,7 +104,8 @@ async def test_a_speech_is_made_kept_indexed_and_counted(tmp_path, ctx):
     key = object_key("t1", "wasifyai-voice", "u1", saved["audio_key"])
     assert saved["audio_key"] == f"speech/{final['speech_id']}.wav"
     assert await rig.files.exists(key)
-    assert rig.indexed == [("speech", final["speech_id"], "Hello there, world.")]
+    # the model's name is searched too (ADR-0111)
+    assert rig.indexed == [("speech", final["speech_id"], "Hello there, world. Kokoro 82M")]
     assert [e["node"] for e in events if e["type"] == "node"] == ["check_request", "speak"]
     assert [(u.kind, u.unit) for u in rig.usage.events][-1] == ("voice.speech", "speeches")
 
@@ -652,7 +653,7 @@ async def test_a_picture_and_a_recording_make_a_clip(tmp_path, ctx):
     )  # fmt: skip
     assert final["status"] == "done" and final["title"] == "Hello" and final["seconds"] == 3.0
     model_id, req, voice_facts, _ = rig.engine.lipsynced[0]
-    assert model_id == "echomimic-v3-flash" and voice_facts == (16000, 1)
+    assert model_id == "musetalk-v15" and voice_facts == (16000, 1)
     assert req.fps == 25 and not hasattr(req, "mark")
     assert (req.width, req.height) == (960, 720)  # 64x48 (4:3): the picture's shape at 720p
     store = store_for(rig.state)

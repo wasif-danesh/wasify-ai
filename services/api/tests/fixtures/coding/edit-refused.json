@@ -1,0 +1,329 @@
+{
+ "recorded_from": "openhands-agent-server 1.62.0 in its sandbox, with a scripted model, through the gateway",
+ "task": "Write a secret.",
+ "events": [
+  {
+   "event": {
+    "id": "c7754e12-bcc6-4951-9556-0614ae82ac86",
+    "timestamp": "2026-11-15T05:15:35.816518",
+    "source": "environment",
+    "parent_id": "c5f667c0-d251-4e69-bb51-97350536cf0e",
+    "key": "last_user_message_id",
+    "value": "c5f667c0-d251-4e69-bb51-97350536cf0e",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "272027d5-4821-4889-b802-4708fef85ab9",
+    "timestamp": "2026-11-15T05:15:35.826990",
+    "source": "environment",
+    "parent_id": "c5f667c0-d251-4e69-bb51-97350536cf0e",
+    "key": "stats",
+    "value": {
+     "usage_to_metrics": {
+      "wasify-code": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 10500,
+        "completion_tokens": 40,
+        "cache_read_tokens": 9000,
+        "cache_write_tokens": 300,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 10540,
+        "response_id": ""
+       }
+      },
+      "condenser": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 0,
+        "response_id": ""
+       }
+      }
+     }
+    },
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "bbe85c1f-c0a1-436e-987a-89b5745be67a",
+    "timestamp": "2026-11-15T05:15:35.890749",
+    "source": "environment",
+    "parent_id": "c5f667c0-d251-4e69-bb51-97350536cf0e",
+    "key": "execution_status",
+    "value": "running",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "84f4d567-5be7-47a2-8b77-43e8982c5ff7",
+    "timestamp": "2026-11-15T05:15:35.906336",
+    "source": "environment",
+    "parent_id": "c5f667c0-d251-4e69-bb51-97350536cf0e",
+    "key": "stats",
+    "value": {
+     "usage_to_metrics": {
+      "wasify-code": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 21000,
+        "completion_tokens": 80,
+        "cache_read_tokens": 18000,
+        "cache_write_tokens": 600,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 10540,
+        "response_id": ""
+       }
+      },
+      "condenser": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 0,
+        "response_id": ""
+       }
+      }
+     }
+    },
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "1a0d3616-d3a3-4e7b-9b6d-13f576c1e5f9",
+    "timestamp": "2026-11-15T05:15:35.908028",
+    "source": "agent",
+    "parent_id": "c5f667c0-d251-4e69-bb51-97350536cf0e",
+    "thought": [
+     {
+      "cache_prompt": false,
+      "type": "text",
+      "text": ""
+     }
+    ],
+    "thinking_blocks": [],
+    "action": {
+     "command": "create",
+     "path": "{{WORKSPACE}}/secret.txt",
+     "file_text": "x",
+     "kind": "FileEditorAction"
+    },
+    "tool_name": "file_editor",
+    "tool_call_id": "toolu_1b42c176151abb35",
+    "tool_call": {
+     "id": "toolu_1b42c176151abb35",
+     "name": "file_editor",
+     "arguments": "{\"command\": \"create\", \"path\": \"{{WORKSPACE}}/secret.txt\", \"file_text\": \"x\"}",
+     "origin": "completion"
+    },
+    "llm_response_id": "chatcmpl-6378bcd7-fc24-49d4-9e03-593644e0df0e",
+    "security_risk": "UNKNOWN",
+    "summary": "file_editor: {\"command\": \"create\", \"path\": \"{{WORKSPACE}}/secret.txt\", \"file_text\": \"x\"}",
+    "kind": "ActionEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "30d0ba3b-7c22-408f-8971-f8c318bfeb61",
+    "timestamp": "2026-11-15T05:15:35.909193",
+    "source": "environment",
+    "parent_id": "1a0d3616-d3a3-4e7b-9b6d-13f576c1e5f9",
+    "analyzer": "WasifyRules",
+    "policy": "ConfirmRisky",
+    "risks": {
+     "1a0d3616-d3a3-4e7b-9b6d-13f576c1e5f9": "HIGH"
+    },
+    "details": {},
+    "kind": "SecurityAnalysisEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "c7466921-13ed-449e-a1d0-c8ba0d020ebf",
+    "timestamp": "2026-11-15T05:15:35.911768",
+    "source": "environment",
+    "parent_id": "30d0ba3b-7c22-408f-8971-f8c318bfeb61",
+    "key": "execution_status",
+    "value": "waiting_for_confirmation",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "635cdeea-0a27-4e88-a328-9a16209db937",
+    "timestamp": "2026-11-15T05:15:35.916049",
+    "source": "environment",
+    "parent_id": "30d0ba3b-7c22-408f-8971-f8c318bfeb61",
+    "key": "execution_status",
+    "value": "idle",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "b1e9a24d-a7cd-4709-b37f-2ac89467de5e",
+    "timestamp": "2026-11-15T05:15:35.917083",
+    "source": "environment",
+    "parent_id": "30d0ba3b-7c22-408f-8971-f8c318bfeb61",
+    "tool_name": "file_editor",
+    "tool_call_id": "toolu_1b42c176151abb35",
+    "rejection_reason": "The person said no.",
+    "rejection_source": "user",
+    "action_id": "1a0d3616-d3a3-4e7b-9b6d-13f576c1e5f9",
+    "kind": "UserRejectObservation"
+   }
+  },
+  {
+   "event": {
+    "id": "d5eae847-2252-473c-83c7-140eab2fc554",
+    "timestamp": "2026-11-15T05:15:35.921130",
+    "source": "environment",
+    "parent_id": "b1e9a24d-a7cd-4709-b37f-2ac89467de5e",
+    "key": "execution_status",
+    "value": "running",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "3cc38812-ba99-4958-8030-be85197e5348",
+    "timestamp": "2026-11-15T05:15:35.932041",
+    "source": "agent",
+    "parent_id": "b1e9a24d-a7cd-4709-b37f-2ac89467de5e",
+    "thought": [
+     {
+      "cache_prompt": false,
+      "type": "text",
+      "text": ""
+     }
+    ],
+    "thinking_blocks": [],
+    "action": {
+     "message": "I left it.",
+     "kind": "FinishAction"
+    },
+    "tool_name": "finish",
+    "tool_call_id": "toolu_af164f6240f71edb",
+    "tool_call": {
+     "id": "toolu_af164f6240f71edb",
+     "name": "finish",
+     "arguments": "{\"message\": \"I left it.\"}",
+     "origin": "completion"
+    },
+    "llm_response_id": "chatcmpl-b8398589-41e1-4438-b5f7-75bd24b900b1",
+    "security_risk": "UNKNOWN",
+    "summary": "finish: {\"message\": \"I left it.\"}",
+    "kind": "ActionEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "dc175aff-438c-4fc3-88cf-c5604aa94e3d",
+    "timestamp": "2026-11-15T05:15:35.934042",
+    "source": "environment",
+    "parent_id": "3cc38812-ba99-4958-8030-be85197e5348",
+    "key": "stats",
+    "value": {
+     "usage_to_metrics": {
+      "wasify-code": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 31500,
+        "completion_tokens": 120,
+        "cache_read_tokens": 27000,
+        "cache_write_tokens": 900,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 10540,
+        "response_id": ""
+       }
+      },
+      "condenser": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 0,
+        "response_id": ""
+       }
+      }
+     }
+    },
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "cd89f2cd-84a9-41f6-9280-71011edab864",
+    "timestamp": "2026-11-15T05:15:35.935200",
+    "source": "environment",
+    "parent_id": "3cc38812-ba99-4958-8030-be85197e5348",
+    "tool_name": "finish",
+    "tool_call_id": "toolu_af164f6240f71edb",
+    "observation": {
+     "content": [
+      {
+       "cache_prompt": false,
+       "type": "text",
+       "text": "I left it."
+      }
+     ],
+     "is_error": false,
+     "kind": "FinishObservation"
+    },
+    "action_id": "3cc38812-ba99-4958-8030-be85197e5348",
+    "extended_content": [],
+    "kind": "ObservationEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "7e50202f-619f-4ee8-b2ed-4c8f45fe737b",
+    "timestamp": "2026-11-15T05:15:35.936175",
+    "source": "environment",
+    "parent_id": "cd89f2cd-84a9-41f6-9280-71011edab864",
+    "key": "execution_status",
+    "value": "finished",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  }
+ ]
+}

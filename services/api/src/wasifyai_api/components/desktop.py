@@ -57,14 +57,27 @@ def trainer_part(cid: str, setup: Any) -> ServiceComponent:
 
 
 def lipsync_part(sidecar: Any) -> ServiceComponent:
-    """The lip sync engine's component (EchoMimic v3), here and on an engine worker."""
+    """The lip sync engine's component (MuseTalk), here and on an engine worker."""
     lip = sidecar.installer
     return ServiceComponent(
-        "lipsync", "Lip sync engine (EchoMimic)",
-        (Step("source", "Getting EchoMimic"), Step("unpack", "Unpacking it"),
+        "musetalk", "Lip sync engine (MuseTalk)",
+        (Step("source", "Getting MuseTalk"), Step("unpack", "Unpacking it"),
          Step("environment", "Creating its environment"),
          Step("packages", "Installing its packages"), Step("verify", "Checking that it starts")),
         sidecar.state, lip.start, progress_key="install", stop=_cancel(lip), finish=_waiter(lip),
+    )  # fmt: skip
+
+
+def indic_part(sidecar: Any) -> ServiceComponent:
+    """The Indian-language speech engine's component (Indic Parler-TTS and IndicConformer), here
+    and on an engine worker (voice languages plan, L5)."""
+    inst = sidecar.installer
+    return ServiceComponent(
+        "indic", "Indian-language speech engine",
+        (Step("environment", "Creating its environment"),
+         Step("packages", "Installing its packages"), Step("verify", "Checking that it starts")),
+        sidecar.state, inst.start, progress_key="install", stop=_cancel(inst),
+        finish=_waiter(inst),
     )  # fmt: skip
 
 
@@ -83,6 +96,8 @@ def service_components(services: Any, desktop: Any) -> list[ServiceComponent]:
         ))  # fmt: skip
         if audio.lipsync_sidecar is not None:
             found.append(lipsync_part(audio.lipsync_sidecar))
+        if getattr(audio, "indic_sidecar", None) is not None:
+            found.append(indic_part(audio.indic_sidecar))
     model3d = desktop.model3d
     if model3d is not None:
         inst = model3d.installer

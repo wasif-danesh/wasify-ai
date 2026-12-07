@@ -10,6 +10,10 @@
 //                                                                the stage while it is made and when it is done)
 //   apps/desktop/scripts/ui-audit.sh light video-make           a real clip from the newest picture: Animate this on
 //                                                                Images, the clip made on the stage, then Extend this
+//   apps/desktop/scripts/ui-audit.sh light meetings-make        a real meeting made in the window from the recording
+//                                                                WASIFYAI_AUDIT_MEETING, while it is made and when done
+//   apps/desktop/scripts/ui-audit.sh light meetings-page        the newest finished meeting: its speakers and lines,
+//                                                                naming a speaker (ADR-0108, MT1; light and dark)
 //   apps/desktop/scripts/ui-audit.sh light speech-make          a real speech with its waveform, then a real transcript
 //                                                                of it on Speech to text
 //   apps/desktop/scripts/ui-audit.sh light studio-make          a real dub of the newest speech (into English, or
@@ -22,6 +26,100 @@
 //                                                                edit made, then "Made from" and "Made from this"
 //   apps/desktop/scripts/ui-audit.sh light a11y                 every screen of the window against the accessibility
 //                                                                rules (axe, WCAG 2.2 A and AA); prints what fails
+//   apps/desktop/scripts/ui-audit.sh light coding-setup         The coding engine (ADR-0102, C1a) set up from Settings,
+//                                                               Optional parts, with the real downloads; then
+//                                                               coding-repair and coding-remove the same way
+//   The code-* walks run on the model a new session starts with. On a throwaway data folder with no key that is
+//   Code's "On this computer": set WASIFYAI_AUDIT_LANGUAGE_FILE=<a .gguf> and the walk first chooses that file
+//   in the Model hub, as a person does (the v1 gate's walks ran on Qwen3.8-27B-Q4_0.gguf, LM3)
+//   WASIFYAI_AUDIT_FOLDER=<a project> apps/desktop/scripts/ui-audit.sh light code-plan
+//                                                               Code (ADR-0101, C1b): the first screen, a folder
+//                                                               chosen, a question asked of a real model in Plan
+//                                                               and its answer; needs the coding engine set up and
+//                                                               a model that is ready (the Model hub's chosen
+//                                                               model for the local one); use a throwaway DESKTOP_DATA_DIR
+//   WASIFYAI_AUDIT_FOLDER=<a project> apps/desktop/scripts/ui-audit.sh light code-edit
+//                                                               Code (C2): a session in "Ask me" on a real model: a
+//                                                               change, the card for a file Undo cannot put back
+//                                                               (yes, no, Allow for this project, Stop), the Changes
+//                                                               tab, Undo and Bring it back checked on disk. The
+//                                                               project needs src/pages/home.html, a .env with
+//                                                               OPEN=0 and a .gitignore naming it; a throwaway
+//                                                               DESKTOP_DATA_DIR as for code-plan
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-check
+//                                                               Code (C3): the check set and tried, a question in a
+//                                                               project whose check fails, a failed round that goes
+//                                                               back and a pass, a two-minute check with the screen
+//                                                               live, Stop during a check, "needs you" after three
+//                                                               rounds, the person's terminal, a delete that is
+//                                                               asked first and undone, and git init by the agent;
+//                                                               all read back from disk. A throwaway folder and
+//                                                               DESKTOP_DATA_DIR as for code-plan
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-build
+//                                                               Code (C4): a new project from the starter, its
+//                                                               preview and check, then "a to-do web app with a
+//                                                               logo" built by a real model with the logo made by
+//                                                               Wasify AI's picture product; read back from disk
+//                                                               and used in the running page. Needs the coding
+//                                                               engine, Node for coding projects and a picture
+//                                                               model in DESKTOP_DATA_DIR
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-agent
+//                                                               Code on the person's own Claude Code and Codex
+//                                                               (ADR-0107, H2): the programs set up from the Your
+//                                                               agent tab, then on each program: its model chosen,
+//                                                               the note before the first session, two modes, a
+//                                                               real change on the person's plan read back from
+//                                                               disk, the plan pill, Undo; Projects, Extensions
+//                                                               and Settings › Code. Needs both programs signed in
+//                                                               on this computer; a throwaway DESKTOP_DATA_DIR with
+//                                                               engine/coding and engine/node linked in
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-agent-scheduled
+//                                                               Scheduled on the person's own programs (ADR-0107,
+//                                                               H3): on each program a session makes it the
+//                                                               project's model, then a schedule's Run now runs on
+//                                                               it on a copy, the project read back untouched, the
+//                                                               changes applied. WASIFYAI_AUDIT_PROGRAMS picks
+//                                                               them (claude-code,codex). Same needs as code-agent,
+//                                                               with engine/harness set up
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-agent-install
+//                                                               Installs for a session on Claude Code (ADR-0107,
+//                                                               H4): asked to add an npm package, the program tries
+//                                                               to install and cannot; the card's "Install them"
+//                                                               runs the project's own npm install in Wasify AI's
+//                                                               sandbox, read back from disk, and the program is
+//                                                               told and carries on. Same needs as
+//                                                               code-agent-scheduled
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-extensions
+//                                                               Extensions (X2): the short list for a project, a
+//                                                               public skill's text, one of ours firing in a real
+//                                                               session, ours switched off and a public one on, a
+//                                                               skill added from a folder whose rule the answer
+//                                                               follows, and its removal. A throwaway
+//                                                               DESKTOP_DATA_DIR with the coding engine
+//   WASIFYAI_AUDIT_FOLDER=<an empty folder> apps/desktop/scripts/ui-audit.sh light code-scheduled
+//                                                               Scheduled (C6) and a plugin (X3): a schedule from a
+//                                                               template, Run now on a copy with the project read
+//                                                               back untouched, the changes applied; a plugin with
+//                                                               a hook that stays off until approved, then runs. A
+//                                                               throwaway DESKTOP_DATA_DIR with the coding engine
+//   WASIFYAI_AUDIT_FOLDER=<a project> WASIFYAI_AUDIT_CODE_MODEL="Claude Opus 5.5" \
+//     apps/desktop/scripts/ui-audit.sh light code-models         Code's model button: every model the saved key
+//                                                               lists under Cloud, one chosen, a real session on
+//                                                               it, and Code's line in "What this computer can
+//                                                               do". A throwaway DESKTOP_DATA_DIR with the coding
+//                                                               engine and DESKTOP_SECRET_STORE=keychain (paid)
+//   WASIFYAI_AUDIT_FOLDER=<a project> WASIFYAI_AUDIT_GGUF_FOLDERS=<dir>:<dir> \
+//     apps/desktop/scripts/ui-audit.sh light code-local          Code's model on this computer, the Model hub's
+//                                                               choice (LM2): nothing chosen, Qwen3 8B (the
+//                                                               caution), Qwen3.8 27B (Q4_0) chosen, a session
+//                                                               on it, then on Qwen3 8B with the line that says
+//                                                               so. A throwaway DESKTOP_DATA_DIR with the coding
+//                                                               and language engines; the folders hold the files
+//   apps/desktop/scripts/ui-audit.sh light settings-make        Settings as redesigned on 2026-11-15: each of the six
+//                                                                groups, the Media keys and what they cover, a Privacy
+//                                                                link to its group, Other apps (Connect an app, For
+//                                                                experts, a tool server form), a search; a throwaway
+//                                                                DESKTOP_DATA_DIR (it turns the launcher on and off)
 //   apps/desktop/scripts/ui-audit.sh light u11-make             Settings (what this computer can do, the groups, a
 //                                                                search, the theme, a setting saved as it changes),
 //                                                                the Models page and the picker with their dots
@@ -78,10 +176,10 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const require = createRequire(join(ROOT, "apps", "web", "package.json"));
 const { chromium } = require("@playwright/test");
-const OUT = join(ROOT, "docs", "ui-audit", "desktop");
+const OUT = process.env.WASIFYAI_AUDIT_OUT ?? join(ROOT, "docs", "ui-audit", "desktop");
 const BASE = process.env.WASIFYAI_AUDIT_BASE ?? "http://127.0.0.1:8765";
 const TOKEN = process.env.WASIFYAI_AUDIT_TOKEN ?? "";
-const WINDOW = "http://localhost:1420";
+const WINDOW = process.env.WASIFYAI_AUDIT_WINDOW ?? "http://localhost:1420";
 const only = process.argv[2] ?? "";
 const names = new Set((process.argv[3] ?? "").split(",").filter(Boolean));
 const wanted = (name) => names.size === 0 || names.has(name);
@@ -102,6 +200,9 @@ window.__TAURI_INTERNALS__ = {
       case "update_check": return { state: "not_configured" };
       case "component_status": return { state: "installed", version: "", accelerator: "mps" };
       case "plugin:event|listen": return 1;
+      case "stay_open_get": return { supported: true, on: window.__wasifyStays === true };
+      case "stay_open_set": window.__wasifyStays = !window.__wasifyStays; return { supported: true, on: window.__wasifyStays };
+      case "plugin:dialog|open": return window.__wasifyAuditFolder ?? ${JSON.stringify(process.env.WASIFYAI_AUDIT_FOLDER ?? null)};
       default: return null;
     }
   },
@@ -112,6 +213,38 @@ window.isTauri = true;
 async function engine(path) {
   const res = await fetch(`${BASE}${path}`, { headers: { authorization: `Bearer ${TOKEN}` } });
   return res.ok ? res.json() : null;
+}
+// a change through the engine's own route, as a screen makes it (`method` PUT or POST)
+async function engineSend(method, path, body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
+  return res.json();
+}
+// the GGUF language files in `folders`, as the Model hub's discovery finds them (it is switched on and scanned)
+async function foundGguf(folders) {
+  await engineSend("PUT", "/desktop/discovery/settings", { enabled: true, folders });
+  await engineSend("POST", "/desktop/discovery/scan", {});
+  let items = [];
+  for (let n = 0; n < 120; n++) {
+    const found = await engine("/desktop/discovery");
+    items = (found?.items ?? []).filter((i) => i.kind === "language" && i.format === "gguf");
+    if (!found?.running && items.length) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return items;
+}
+// WASIFYAI_AUDIT_LANGUAGE_FILE: the Model hub's language model for every walk, chosen as a person does (LM3), so
+// Code's "On this computer" runs on it
+if (process.env.WASIFYAI_AUDIT_LANGUAGE_FILE) {
+  const file = process.env.WASIFYAI_AUDIT_LANGUAGE_FILE;
+  const item = (await foundGguf([dirname(file)])).find((i) => i.path === file);
+  if (!item) throw new Error(`the Model hub did not find ${file}`);
+  await engineSend("PUT", "/desktop/language", { item_id: item.id, context: 8192 });
+  console.log(`the Model hub's language model: ${item.name ?? file}`);
 }
 // a saved notebook and a saved chat, so the pictures show real content
 const notebooks = (await engine("/products/wasifyai-notebooks/notebooks")) ?? [];
@@ -153,6 +286,7 @@ const SCREENS = [
   ["train", "/train"],
   ["models", "/models"],
   ["settings", "/settings"],
+  ["meetings", "/meetings"],
 ].filter(([, path]) => path);
 // screens longer than a window: a second picture in a tall window shows the whole of them
 const TALL = new Set([
@@ -179,6 +313,7 @@ const DARK = new Set([
   "train",
   "models",
   "settings",
+  "meetings",
 ]);
 
 async function open(page, path) {
@@ -248,6 +383,108 @@ for (const scheme of ["light", "dark"]) {
       await shot(page, name + suffix);
       if (scheme === "light" && TALL.has(name)) await shot(page, `${name}-tall`, 2000);
     });
+  }
+  if (names.has("first-run")) {
+    // ADR-0109 stage FR5, on a fresh data folder: the Welcome's one button, then Ready. With Ollama running the
+    // button uses its model (no download); without, it downloads the chat model for real.
+    await attempt("first-run", async () => {
+      const log = [];
+      const t = Date.now();
+      page.on("console", (m) => log.push(`${m.type()} ${m.text().slice(0, 200)}`));
+      page.on("pageerror", (e) => log.push(`pageerror ${String(e).slice(0, 300)}`));
+      page.on("request", (r) =>
+        log.push(`> ${Math.round((Date.now() - t) / 100) / 10}s ${r.url().slice(0, 120)}`),
+      );
+      page.on("requestfinished", (r) =>
+        log.push(`< ${Math.round((Date.now() - t) / 100) / 10}s ${r.url().slice(0, 120)}`),
+      );
+      page.on("requestfailed", (r) =>
+        log.push(`x ${r.url().slice(0, 120)} ${r.failure()?.errorText}`),
+      );
+      process.on("exit", () => process.env.WASIFYAI_FIRST_RUN_LOG && console.log(log.join("\n")));
+      await open(page, "/");
+      await page.evaluate(() => localStorage.removeItem("wasify.first-run.done"));
+      await page.reload();
+      await page.getByRole("heading", { name: "Welcome to Wasify AI" }).waitFor({ timeout: 30000 });
+      const t0 = Date.now();
+      await page
+        .getByRole("button", { name: /^Get started/ })
+        .first()
+        .waitFor({ timeout: 45000 })
+        .catch(async (e) => {
+          await shot(page, "first-run-stuck");
+          console.log(
+            "  stuck at:",
+            (await page.locator("#main").innerText()).replace(/\s+/g, " "),
+          );
+          throw e;
+        });
+      console.log(`  the button came after ${Math.round((Date.now() - t0) / 1000)} s`);
+      await shot(page, `first-run-welcome${suffix}`);
+      if (scheme === "light") {
+        console.log("  it says:", (await page.locator("#main").innerText()).replace(/\s+/g, " "));
+        await page.getByRole("button", { name: "Get started", exact: true }).click();
+        await page.getByRole("heading", { name: "You’re ready" }).waitFor({ timeout: 5 * 60_000 });
+        await shot(page, "first-run-ready");
+        await page.getByRole("button", { name: "Start chatting" }).click();
+        await page.waitForTimeout(1500);
+        await shot(page, "first-run-home");
+      }
+    });
+  }
+  if (names.has("setup-groups")) {
+    // ADR-0109 stage FR4: each group's one card in place of its screens, and one group set up for real
+    const cards = [
+      ["music-create", "/music/create", "Music"],
+      ["voice-speak", "/voice/speak", "Voice"],
+      ["voice-edit", "/voice/edit-speech", "Voice"],
+      ["image-create", "/images/create", "Images"],
+      ["video-create", "/video/create", "Video"],
+      ["voice-lipsync", "/voice/lip-sync", "Lip sync"],
+      ["creative", "/creative", "Creative Studio"],
+      ["video-builder", "/video/builder", "Motion graphics"],
+      ["model3d", "/images/3d", "3D model"],
+      ["meetings", "/meetings", "Meetings"],
+      ["notebooks", "/notebooks", "Notebook"],
+      ["code", "/code", "Code"],
+    ];
+    for (const [name, path, label] of cards) {
+      await attempt(`setup-${name}`, async () => {
+        await open(page, path);
+        await page
+          .getByRole("heading", { name: `Get started with ${label}` })
+          .waitFor({ timeout: 15000 });
+        await shot(page, `setup-${name}${suffix}`);
+        if (scheme === "light")
+          console.log(
+            `  ${label}:`,
+            (await page.locator("section[aria-label^='Set up']").innerText()).replace(/\s+/g, " "),
+          );
+      });
+    }
+    if (scheme === "light" && process.env.WASIFYAI_SETUP_GROUP) {
+      // one group set up for real by its button: the card goes, the screen opens, and its other items open too
+      const [path, label, other] = process.env.WASIFYAI_SETUP_GROUP.split("|");
+      await attempt("setup-run", async () => {
+        await open(page, path);
+        const card = page.getByRole("heading", { name: `Get started with ${label}` });
+        await card.waitFor({ timeout: 15000 });
+        await page.getByRole("button", { name: new RegExp(`^Set up ${label}`) }).click();
+        await page.waitForTimeout(3000);
+        await shot(page, "setup-run-working");
+        await card.waitFor({ state: "detached", timeout: 150 * 60_000 });
+        await page.waitForTimeout(2000);
+        await shot(page, "setup-run-done");
+        // every other screen the group should now open, "a,b,c"
+        for (const [n, o] of (other ? other.split(",") : []).entries()) {
+          await open(page, o);
+          await page.waitForTimeout(1500);
+          const again = await page.getByRole("heading", { name: /^Get started with / }).count();
+          console.log(`  ${o} after the setup: ${again ? "still a card" : "the screen"}`);
+          await shot(page, n === 0 ? "setup-run-other" : `setup-run-other-${n}`);
+        }
+      });
+    }
   }
   if (scheme === "light" && names.has("image-make")) {
     // the check of stage U3: a real picture made in the window, the stage pictured while it works and when it is done
@@ -1109,7 +1346,7 @@ for (const scheme of ["light", "dark"]) {
       await page.getByRole("button", { name: "Make the video" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Make the video" }).click();
-      await dialog.getByText("Your video is in the Library").waitFor({ timeout: 180000 });
+      await dialog.getByText("Your video is in the Library").waitFor({ timeout: 45000 });
       seen.video = await dialog.locator("video").getAttribute("src");
       console.log(`ARRANGE ${JSON.stringify(seen)}`);
     });
@@ -1318,7 +1555,7 @@ for (const scheme of ["light", "dark"]) {
       await page.getByRole("button", { name: "Make the video" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Make the video" }).click();
-      await dialog.getByText("Your video is in the Library").waitFor({ timeout: 180000 });
+      await dialog.getByText("Your video is in the Library").waitFor({ timeout: 45000 });
       await shot(page, "motion-editor-made");
       seen.check = await dialog.getByText(/Checked:/).innerText();
       seen.video = await dialog.locator("video").getAttribute("src");
@@ -1493,6 +1730,49 @@ for (const scheme of ["light", "dark"]) {
       await page.getByText("Extend a video").first().waitFor();
       await page.waitForTimeout(1500);
       await shot(page, "video-extend-chosen");
+    });
+  }
+  if (scheme === "light" && names.has("meetings-make")) {
+    // Meetings (ADR-0108, MT1): a real meeting made in the window from WASIFYAI_AUDIT_MEETING (a recording),
+    // pictured while it is made and when it is done
+    await attempt("meetings-make", async () => {
+      const file = process.env.WASIFYAI_AUDIT_MEETING;
+      if (!file) throw new Error("set WASIFYAI_AUDIT_MEETING to a recording");
+      await open(page, "/meetings");
+      await page.getByLabel("Recording of a meeting").setInputFiles(file);
+      await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await shot(page, "meetings-make-working");
+      await page.getByRole("region", { name: "Speakers" }).waitFor({ timeout: 600_000 });
+      await page.waitForTimeout(1200);
+      await shot(page, "meetings-make-done");
+    });
+  }
+  if (names.has("meetings-page")) {
+    // Meetings (ADR-0108, MT1): the newest finished meeting, its speakers and who said what, and naming one
+    await attempt("meetings-page", async () => {
+      const done = ((await engine("/products/wasifyai-meetings/meetings"))?.items ?? []).find(
+        (m) => m.status === "done",
+      );
+      if (!done) throw new Error("no finished meeting: make one from a file first");
+      await open(page, "/meetings");
+      await page
+        .getByRole("button", { name: new RegExp(done.title) })
+        .first()
+        .click();
+      await page.getByRole("region", { name: "Speakers" }).waitFor();
+      await page.waitForTimeout(1200);
+      await shot(page, `meetings-page${suffix}`);
+      if (scheme === "light") {
+        await shot(page, "meetings-page-tall", 2000);
+        await page
+          .getByRole("button", { name: /^Name / })
+          .first()
+          .click();
+        await page.getByRole("dialog").waitFor();
+        await shot(page, "meetings-name-speaker");
+        await page.keyboard.press("Escape");
+      }
     });
   }
   if (scheme === "light" && names.has("speech-make")) {
@@ -1689,6 +1969,150 @@ for (const scheme of ["light", "dark"]) {
       await shot(page, "library-made-from-this");
     });
   }
+  if (scheme === "light" && names.has("made-with")) {
+    // ADR-0111 MW1: the details of each picture and clip say what made it (Model, Ran on, Took)
+    await attempt("made-with", async () => {
+      for (const [filter, kind] of [
+        [/^Pictures/, "picture"],
+        [/^Videos/, "video"],
+      ]) {
+        await open(page, "/creations");
+        await page.getByRole("button", { name: filter }).click();
+        await page.waitForTimeout(800);
+        const cards = page.getByRole("main").getByRole("link");
+        const count = await cards.count();
+        for (let n = 0; n < count; n++) {
+          await page.getByRole("main").getByRole("link").nth(n).click();
+          const detail = page.getByRole("dialog");
+          await detail.locator("dl").waitFor();
+          await page.waitForTimeout(600);
+          const facts = (await detail.locator("dl").innerText()).replace(/\s*\n\s*/g, " | ");
+          console.log(`made-with: ${kind} ${n + 1}: ${facts}`);
+          await shot(page, `made-with-${kind}-${n + 1}`);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(400);
+        }
+      }
+      // the Images screen's result, when one of them is opened from its recent strip
+      await open(page, "/images/create");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      // (only once Images is set up: a fresh folder shows the setup card instead)
+      const recent = page.locator('[data-slot="recent-strip"] li button');
+      await recent
+        .first()
+        .waitFor({ timeout: 15_000 })
+        .catch(() => console.log("made-with: images result: not shown (Images is not set up)"));
+      if ((await recent.count()) > 0) {
+        await recent.first().click();
+        const line = page.locator('[data-slot="made-with"]').first();
+        await line.waitFor({ timeout: 15_000 });
+        console.log(`made-with: images result: ${await line.innerText()}`);
+        await shot(page, "made-with-images-result");
+      }
+    });
+  }
+  if (scheme === "light" && names.has("made-with-real")) {
+    // ADR-0111 MW1 for real: a picture on this computer, a cloud picture and a cloud clip (paid, the owner's yes),
+    // each result's line and each item's details. WASIFYAI_AUDIT_LOCAL / _CLOUD_IMAGE / _CLOUD_VIDEO name the models.
+    const local = process.env.WASIFYAI_AUDIT_LOCAL ?? "FLUX.2 klein 4B";
+    const cloudImage = process.env.WASIFYAI_AUDIT_CLOUD_IMAGE ?? "Nano Banana Pro";
+    const cloudVideo = process.env.WASIFYAI_AUDIT_CLOUD_VIDEO ?? "Kling 3.0";
+    const choose = async (button, tab, title) => {
+      // the model button in the bar: it shows the chosen model's name, or `button` when none is chosen
+      const trigger = page
+        .locator('button[aria-haspopup="dialog"]')
+        .filter({ has: page.locator("svg.lucide-chevron-down") })
+        .first();
+      await trigger.click();
+      const panel = page.getByRole("dialog", { name: button });
+      await panel.getByRole("tablist", { name: "Models" }).getByRole("tab", { name: tab }).click();
+      await page.waitForTimeout(800);
+      await panel
+        .getByRole("listitem")
+        .filter({ has: page.getByText(title, { exact: true }) })
+        .getByRole("button")
+        .first()
+        .click();
+      await page.waitForTimeout(1500);
+      if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+      console.log(`made-with-real: chose ${title}`);
+    };
+    const result = async (name, label) => {
+      const line = page.locator('[data-slot="made-with"]').first();
+      await line.waitFor({ timeout: 60_000 });
+      await page.waitForTimeout(1500); // the item read back through the route replaces the run's result
+      console.log(`made-with-real: ${label} result: ${await line.innerText()}`);
+      await shot(page, name);
+    };
+    const picture = async (title, tab, prompt, label) => {
+      await open(page, "/images/create");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      await choose(/image model/i, tab, title);
+      await page.getByRole("textbox", { name: /prompt/i }).fill(prompt);
+      const began = Date.now();
+      await page.getByRole("button", { name: "Make the picture" }).click();
+      await untilDone(page, page.locator('[data-slot="stage"][data-state="result"] img'), 900_000);
+      console.log(`made-with-real: ${label} made in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      await result(`made-with-real-${label}`, label);
+    };
+    await attempt("made-with-real", async () => {
+      if (!process.env.WASIFYAI_AUDIT_SKIP_LOCAL) {
+        await picture(
+          local,
+          "On this computer",
+          "A red ceramic teapot on a windowsill, morning light",
+          "local-picture",
+        );
+      }
+      if (!process.env.WASIFYAI_AUDIT_SKIP_CLOUD_IMAGE) {
+        await picture(
+          cloudImage,
+          "Cloud",
+          "A lighthouse on a rocky coast at dusk",
+          "cloud-picture",
+        );
+      }
+      await open(page, "/video/create");
+      await choose(/video model/i, "Cloud", cloudVideo);
+      await page
+        .getByRole("textbox", { name: /video show|prompt|describe/i })
+        .first()
+        .fill("A red fox walking through fresh snow");
+      const began = Date.now();
+      await page.getByRole("button", { name: "Make the video" }).click();
+      await untilDone(
+        page,
+        page.locator('[data-slot="stage"][data-state="result"] video'),
+        1_200_000,
+      );
+      console.log(
+        `made-with-real: cloud-clip made in ${((Date.now() - began) / 1000).toFixed(1)} s`,
+      );
+      await result("made-with-real-cloud-clip", "cloud-clip");
+      for (const [filter, kind] of [
+        [/^Pictures/, "picture"],
+        [/^Videos/, "video"],
+      ]) {
+        await open(page, "/creations");
+        await page.getByRole("button", { name: filter }).click();
+        await page.waitForTimeout(800);
+        const count = await page.getByRole("main").getByRole("link").count();
+        for (let n = 0; n < count; n++) {
+          await page.getByRole("main").getByRole("link").nth(n).click();
+          const detail = page.getByRole("dialog");
+          await detail.locator("dl").waitFor();
+          await page.waitForTimeout(600);
+          const facts = (await detail.locator("dl").innerText()).replace(/\s*\n\s*/g, " | ");
+          console.log(`made-with-real: ${kind} ${n + 1}: ${facts}`);
+          await shot(page, `made-with-real-${kind}-${n + 1}`);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(400);
+        }
+      }
+    });
+  }
   if (names.has("a11y")) {
     // the window's screens against the same rules as the web's e2e/a11y.spec.ts (ADR-0093 U12, decision 4)
     const AxeBuilder = require("@axe-core/playwright").default;
@@ -1711,6 +2135,11 @@ for (const scheme of ["light", "dark"]) {
     }
     console.log(`A11Y ${scheme}: ${SCREENS.length} screens, ${failing} rules failing`);
   }
+  // Optional parts shows only the parts set up; "Show all" opens the rest (the Settings redesign, 2026-11-15)
+  async function showAllParts(page) {
+    const more = page.getByRole("button", { name: /^Show all \d+ parts$/ });
+    if (await more.count()) await more.click();
+  }
   if (scheme === "light" && names.has("f2-parts")) {
     // stage F2: every optional part in one list, from the engine's /components
     await attempt("f2-parts", async () => {
@@ -1718,6 +2147,7 @@ for (const scheme of ["light", "dark"]) {
       await page.getByRole("searchbox", { name: "Search settings" }).fill("parts");
       const list = page.getByRole("list", { name: "Optional parts" });
       await list.waitFor();
+      await showAllParts(page);
       const shown = await list.getByRole("listitem").count();
       const listed = (await engine("/components"))?.components?.length ?? -1;
       if (shown !== listed) throw new Error(`${shown} parts shown, ${listed} listed by the engine`);
@@ -1725,9 +2155,1856 @@ for (const scheme of ["light", "dark"]) {
       await shot(page, "f2-parts", 1300);
     });
   }
+  // stage C1a of the coding agent: the coding engine set up, repaired and removed from Settings, Optional
+  // parts, with the real downloads (about 0.4 GB each time). Run each on a throwaway DESKTOP_DATA_DIR.
+  for (const [name, button, after] of [
+    ["coding-setup", "Set up", "Repair"],
+    ["coding-repair", "Repair", "Repair"],
+    ["coding-remove", "Remove", "Set up"],
+  ]) {
+    if (scheme !== "light" || !names.has(name)) continue;
+    await attempt(name, async () => {
+      await open(page, "/settings");
+      await page.getByRole("searchbox", { name: "Search settings" }).fill("parts");
+      await page.getByRole("list", { name: "Optional parts" }).waitFor();
+      await showAllParts(page);
+      const row = page
+        .getByRole("list", { name: "Optional parts" })
+        .getByRole("listitem")
+        .filter({ hasText: "Coding engine" });
+      await row.waitFor();
+      await shot(page, `${name}-before`, 1500);
+      const began = Date.now();
+      await row.getByRole("button", { name: button }).click();
+      if (name === "coding-remove") {
+        await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+      } else {
+        await row.getByText("Setting up").waitFor({ timeout: 15_000 });
+        await page.waitForTimeout(4000);
+        await shot(page, `${name}-during`, 1500);
+      }
+      const failed = row.getByRole("button", { name: "Try again" });
+      await Promise.race([
+        row.getByRole("button", { name: after }).waitFor({ timeout: 1_200_000 }),
+        failed.waitFor({ timeout: 1_200_000 }).then(async () => {
+          throw new Error(`it failed: ${(await row.innerText()).replace(/\s+/g, " ")}`);
+        }),
+      ]);
+      console.log(`${name}: ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      console.log(`  the row says: ${(await row.innerText()).replace(/\s+/g, " ")}`);
+      await shot(page, `${name}-after`, 1500);
+    });
+  }
+  // Code's model button (ADR-0101, amendment of 2026-11-15): the key's own models, one chosen, a real session
+  // on it in Plan, its cost, and Code's line in Settings. The model is WASIFYAI_AUDIT_CODE_MODEL (its title)
+  if (scheme === "light" && names.has("code-models")) {
+    await attempt("code-models", async () => {
+      const wanted = process.env.WASIFYAI_AUDIT_CODE_MODEL ?? "Claude Opus 5.5";
+      await open(page, "/code");
+      await page.getByRole("button", { name: "Choose a folder" }).waitFor();
+      const button = page.getByRole("button", {
+        name: /Claude|Qwen|GPT|Gemini|Select coding model/,
+      });
+      await button.first().waitFor();
+      console.log(`code-models: the button says "${(await button.first().innerText()).trim()}"`);
+      await shot(page, "code-models-start", 1200);
+      await button.first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
+      await page.waitForTimeout(600);
+      await shot(page, "code-models-picker");
+      await dialog.getByRole("tab", { name: "Cloud" }).click();
+      await page.waitForTimeout(600);
+      const rows = await dialog.locator("ul li button").count();
+      console.log(`code-models: ${rows} models under Cloud`);
+      await shot(page, "code-models-cloud", 1400);
+      await dialog.getByText(wanted, { exact: true }).first().click();
+      await page.waitForTimeout(300);
+      const use = dialog.getByRole("button", { name: /^Use/ });
+      if (await use.count()) await use.first().click();
+      await dialog
+        .waitFor({ state: "hidden", timeout: 10_000 })
+        .catch(() => page.keyboard.press("Escape"));
+      await page
+        .getByRole("button", { name: new RegExp(wanted) })
+        .first()
+        .waitFor();
+      await shot(page, "code-models-chosen", 1200);
+      await page.getByRole("button", { name: "Choose a folder" }).click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      await page.getByRole("button", { name: "How much the agent asks: Ask me" }).click();
+      await page.getByRole("menuitemradio", { name: /^Plan/ }).click();
+      await page.getByRole("button", { name: "How much the agent asks: Plan" }).waitFor();
+      const began = Date.now();
+      await box.fill("In two sentences: what is this project?");
+      await box.press("Enter");
+      await page.getByText("Nothing was changed").waitFor({ timeout: 600_000 });
+      console.log(
+        `code-models: ${wanted} answered in ${((Date.now() - began) / 1000).toFixed(1)} s`,
+      );
+      await page.waitForTimeout(800);
+      await shot(page, "code-models-answer", 1200);
+      // the cost in the bar opens to the model and the limit
+      await page
+        .getByRole("button", { name: /^\$\d|tokens$/ })
+        .first()
+        .click();
+      const cost = page.getByRole("dialog", { name: "This session so far" });
+      await cost.waitFor();
+      console.log(`  the cost says: ${(await cost.innerText()).replace(/\s+/g, " ")}`);
+      await shot(page, "code-models-cost", 1200);
+      await open(page, "/settings");
+      const line = page.locator("li", { hasText: /^Code/ }).first();
+      await line.waitFor({ timeout: 20_000 });
+      console.log(`  Settings says: ${(await line.innerText()).replace(/\s+/g, " ")}`);
+      await shot(page, "code-models-can-do", 1200);
+    });
+  }
+  // LM2 (docs/coding-local-model-plan.md): Code's model on this computer is the one chosen in the Model hub
+  if (scheme === "light" && names.has("code-local")) {
+    await attempt("code-local", async () => {
+      const folders = (process.env.WASIFYAI_AUDIT_GGUF_FOLDERS ?? "").split(":").filter(Boolean);
+      await engineSend("PUT", "/desktop/language", { clear: true });
+      const items = await foundGguf(folders);
+      const named = (re) => {
+        const it = items.find((i) => re.test(i.path));
+        if (!it) throw new Error(`no file like ${re} in ${folders.join(", ")}`);
+        return it;
+      };
+      const big = named(/Qwen3\.8-27B-Q4_0\.gguf$/);
+      const small = named(/Qwen3-8B-Q4_K_M\.gguf$/);
+      const button = () =>
+        page.getByRole("button", { name: /On this computer|Select coding model|Claude/ }).first();
+      // the button's panel, open on On this computer, said and pictured
+      const panel = async (name) => {
+        // the walk changes the model through the engine, which the window does not hear: a fresh page reads it
+        await open(page, "/code");
+        await page.reload();
+        await page.locator("#main").waitFor();
+        await page.getByRole("button", { name: "Choose a folder" }).waitFor();
+        console.log(`${name}: the button says "${(await button().innerText()).trim()}"`);
+        await button().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor();
+        await dialog.getByRole("tab", { name: "On this computer" }).click();
+        await page.waitForTimeout(800);
+        console.log(`  the panel says: ${(await dialog.innerText()).replace(/\s+/g, " ")}`);
+        await shot(page, name, 1000);
+        return dialog;
+      };
+      // nothing chosen: the row says so, and its button opens the Model hub
+      const none = await panel("code-local-none");
+      await none.getByRole("button", { name: "Open the Model hub" }).click();
+      await page.waitForURL(/#\/models/, { timeout: 10_000 });
+      console.log(`code-local: the button opened ${new URL(page.url()).hash}`);
+      // a small model: usable, with the caution and the tested one named
+      await engineSend("PUT", "/desktop/language", { item_id: small.id, context: 8192 });
+      await panel("code-local-small");
+      await page.keyboard.press("Escape");
+      // the tested model, chosen for a new session
+      await engineSend("PUT", "/desktop/language", { item_id: big.id, context: 8192 });
+      const chosen = await panel("code-local-chosen");
+      await chosen
+        .getByRole("button", { name: /Qwen3\.8[- ]27B/ })
+        .first()
+        .click();
+      await page.getByRole("button", { name: /Qwen3\.8[- ]27B · On this computer/ }).waitFor();
+      // a session on it, in Plan
+      await page.getByRole("button", { name: "Choose a folder" }).click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      const at = new URL(page.url()).hash.slice(1);
+      await page.getByRole("button", { name: "How much the agent asks: Ask me" }).click();
+      await page.getByRole("menuitemradio", { name: /^Plan/ }).click();
+      const ask = async (words) => {
+        const began = Date.now();
+        const before = await page.getByText("Nothing was changed").count();
+        await box.fill(words);
+        await box.press("Enter");
+        await page.getByText("Nothing was changed").nth(before).waitFor({ timeout: 900_000 });
+        return ((Date.now() - began) / 1000).toFixed(1);
+      };
+      console.log(
+        `code-local: Qwen3.8 27B answered in ${await ask("In one sentence: what is this project?")} s`,
+      );
+      // the Model hub's model changes while the session is open: the session goes on with it, and says so
+      await engineSend("PUT", "/desktop/language", { item_id: small.id, context: 8192 });
+      await open(page, at);
+      await page.reload();
+      await box.waitFor();
+      const line = page.getByText(/^Now on .*, chosen in the Model hub/);
+      await line.waitFor({ timeout: 20_000 });
+      console.log(`code-local: the session says "${(await line.innerText()).trim()}"`);
+      console.log(
+        `code-local: Qwen3 8B answered in ${await ask("Which file would you read first, and why?")} s`,
+      );
+      await page.waitForTimeout(800);
+      await shot(page, "code-local-session", 1100);
+    });
+  }
+  // stage C1b of the coding agent: Code, from the first screen to an answer in Plan, with a real model
+  // the chat on the person's own plan (ADR-0110): Your plan on the main chat's button, a reply, and a card.
+  // Uses the person's own Claude plan; needs the agent programs set up and Claude Code signed in. Run it on a
+  // throwaway DESKTOP_DATA_DIR whose engine/harness is the app's own (a link).
+  if (scheme === "light" && names.has("chat-plan")) {
+    await attempt("chat-plan", async () => {
+      await open(page, "/");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      await page
+        .getByRole("button", { name: /Select chat model|·|Qwen|Gemma/ })
+        .first()
+        .click();
+      await page.getByRole("tab", { name: "Your plan" }).click();
+      const claude = page.getByRole("list", { name: "Claude Code" });
+      await claude.waitFor({ timeout: 60_000 });
+      await shot(page, "chat-plan-tab");
+      await claude.getByRole("button", { name: /^Haiku/ }).click();
+      await page.getByRole("button", { name: /Claude Code · Haiku/ }).waitFor();
+      const box = page.getByRole("textbox").first();
+      await box.fill("Write one short line about the sea, in English and in Bengali.");
+      const began = Date.now();
+      await box.press("Enter");
+      await page.getByText(/[ঀ-৿]/).first().waitFor({ timeout: 120_000 });
+      console.log(`chat-plan: answered in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      await page.waitForTimeout(1500);
+      await shot(page, "chat-plan-reply");
+      const box2 = page.getByRole("textbox").first();
+      await box2.fill("Make a picture of a red cat on a sofa.");
+      await box2.press("Enter");
+      await page.getByRole("button", { name: "Not now" }).waitFor({ timeout: 120_000 });
+      await page.waitForTimeout(800);
+      await shot(page, "chat-plan-card");
+      await page.getByRole("button", { name: "Not now" }).click();
+      await page
+        .getByText(/chose not to/)
+        .first()
+        .waitFor({ timeout: 60_000 });
+      await page.waitForTimeout(4000);
+      await shot(page, "chat-plan-declined");
+    });
+  }
+
+  // ADR-0110's amendment of 2026-11-24: the welcome's plan link opens the chat's button on Your plan, and the card of
+  // an action asked for on the plan does not say it pauses the chat model. Needs Claude Code set up and signed in.
+  if (scheme === "light" && names.has("plan-start")) {
+    await attempt("plan-start", async () => {
+      await open(page, "/");
+      const link = page.getByRole("button", { name: /rather use my Claude or ChatGPT plan/ });
+      await link.waitFor({ timeout: 30_000 });
+      await shot(page, "plan-start-welcome");
+      await link.click();
+      const tab = page.getByRole("tab", { name: "Your plan" });
+      await tab.waitFor();
+      if ((await tab.getAttribute("aria-selected")) !== "true") throw new Error("not on Your plan");
+      const claude = page.getByRole("list", { name: "Claude Code" });
+      await claude.waitFor({ timeout: 60_000 });
+      await shot(page, "plan-start-your-plan");
+      await claude.getByRole("button", { name: /^Sonnet/ }).click();
+      await page.getByRole("button", { name: /Claude Code · Sonnet/ }).waitFor();
+      const box = page.getByRole("textbox").first();
+      await box.fill("Make a picture of a red cat on a sofa.");
+      await box.press("Enter");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      await notNow.waitFor({ timeout: 120_000 });
+      await page.waitForTimeout(800);
+      await shot(page, "plan-start-card");
+      const card = notNow.locator(
+        "xpath=ancestor::*[self::section or self::article or @role='group' or @role='region'][1]",
+      );
+      const said = await card.innerText().catch(() => "");
+      console.log(`plan-start: card says pauses: ${/Pauses the chat model/.test(said)}`);
+      if (/Pauses the chat model/.test(await page.locator("#main").innerText())) {
+        throw new Error("the card still says it pauses the chat model");
+      }
+      await notNow.click();
+    });
+  }
+
+  // ADR-0086's amendment of 2026-11-24: no model button has a More tab. Opens every model button on every screen
+  // that has one, says its tabs, and pictures On this computer (with "Larger models" where there are any).
+  if (scheme === "light" && names.has("model-tabs")) {
+    await attempt("model-tabs", async () => {
+      const paths = [
+        "/",
+        "/notebooks",
+        "/images/create",
+        "/images/edit",
+        "/images/3d",
+        "/video/create",
+        "/video/animate",
+        "/video/builder",
+        "/voice/speak",
+        "/voice/transcribe",
+        "/voice/audiobook",
+        "/voice/dub",
+        "/voice/lip-sync",
+        "/music/create",
+        "/music/lyrics",
+        "/creative",
+        "/meetings",
+        "/code",
+        "/train",
+      ];
+      let buttons = 0;
+      let withMore = 0;
+      for (const path of paths) {
+        await open(page, path);
+        const notNow = page.getByRole("button", { name: "Not now" });
+        if (await notNow.isVisible().catch(() => false)) await notNow.click();
+        const triggers = page.locator('button[aria-haspopup="dialog"]:visible');
+        const count = await triggers.count();
+        const before = buttons;
+        for (let i = 0; i < count; i++) {
+          const t = triggers.nth(i);
+          if (await t.isDisabled().catch(() => true)) continue;
+          await t.click().catch(() => {});
+          const tabs = page.getByRole("tablist", { name: "Models" });
+          if (!(await tabs.isVisible({ timeout: 1500 }).catch(() => false))) {
+            await page.keyboard.press("Escape");
+            continue;
+          }
+          buttons += 1;
+          const said = (await tabs.getByRole("tab").allInnerTexts()).map((x) => x.trim());
+          if (said.includes("More")) withMore += 1;
+          const label = (await t.innerText()).replace(/\s+/g, " ").trim();
+          console.log(`model-tabs: ${path} [${label}] tabs: ${said.join(" | ")}`);
+          await tabs.getByRole("tab", { name: "On this computer" }).click();
+          await page.waitForTimeout(600);
+          const larger = await page.getByRole("list", { name: "Larger models" }).count();
+          console.log(`model-tabs: ${path} On this computer${larger ? " has Larger models" : ""}`);
+          const slug = path === "/" ? "home" : path.slice(1).replaceAll("/", "-");
+          await shot(page, `model-tabs-${slug}-${i}`);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+        }
+        if (buttons === before) {
+          console.log(`model-tabs: ${path} has no model button open to use`);
+          await shot(
+            page,
+            `model-tabs-none-${path === "/" ? "home" : path.slice(1).replaceAll("/", "-")}`,
+          );
+        }
+      }
+      console.log(`model-tabs: ${buttons} model buttons opened, ${withMore} with a More tab`);
+      if (withMore) throw new Error(`${withMore} model buttons still have a More tab`);
+    });
+  }
+
+  // the Images picker's Cloud tab: what it offers with the keys there are (the eight models added on
+  // 2026-11-30 among them); needs Media keys: DESKTOP_SECRET_STORE=keychain, and on a throwaway
+  // DESKTOP_DATA_DIR a copy of secrets.names.json plus an `own_keys` row in system_settings naming them
+  if (scheme === "light" && names.has("images-cloud")) {
+    await attempt("images-cloud", async () => {
+      await open(page, "/images/create");
+      const notNow = page.getByRole("button", { name: "Not now" });
+      if (await notNow.isVisible().catch(() => false)) await notNow.click();
+      await page
+        .getByRole("button", { name: /image model/ })
+        .first()
+        .click();
+      const tabs = page.getByRole("tablist", { name: "Models" });
+      await tabs.getByRole("tab", { name: "Cloud" }).click();
+      await page.waitForTimeout(800);
+      const panel = page.getByRole("dialog");
+      const rows = (await panel.getByRole("listitem").allInnerTexts()).map((x) =>
+        x.replace(/\s+/g, " ").trim(),
+      );
+      for (const r of rows) console.log(`images-cloud: ${r}`);
+      console.log(`images-cloud: ${rows.length} rows`);
+      await shot(page, "images-cloud");
+      await panel.getByRole("listitem").last().scrollIntoViewIfNeeded();
+      await shot(page, "images-cloud-end");
+      await page.keyboard.press("Escape");
+    });
+  }
+
+  if (scheme === "light" && names.has("code-plan")) {
+    await attempt("code-plan", async () => {
+      await open(page, "/code");
+      await page.getByRole("button", { name: "Choose a folder" }).waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, "code-start", 1200);
+      await page.getByRole("button", { name: "Choose a folder" }).click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      // a project opened here starts in "Ask me": this walk is of Plan, chosen from the pill
+      await page.getByRole("button", { name: "How much the agent asks: Ask me" }).click();
+      await page.getByRole("menuitemradio", { name: /^Plan/ }).click();
+      await page.getByRole("button", { name: "How much the agent asks: Plan" }).waitFor();
+      await shot(page, "code-session-new");
+      const began = Date.now();
+      await box.fill(
+        "What is this project, and which file would you change to add opening hours? Keep it short.",
+      );
+      await box.press("Enter");
+      await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(8000);
+      await shot(page, "code-session-working");
+      await page.getByText("Nothing was changed").waitFor({ timeout: 900_000 });
+      console.log(`code-plan: answered in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      await page.waitForTimeout(800);
+      await shot(page, "code-session-plan", 1400);
+      // the Files tab: a folder opened, a file read
+      const tree = page.getByRole("navigation", { name: /^Files in / });
+      await tree.getByRole("button", { name: "src" }).click();
+      await tree.getByRole("button", { name: "pages" }).click();
+      await tree.getByRole("button", { name: "home.html" }).click();
+      await page.getByText(/^Read only\. \d+ lines?\.$/).waitFor();
+      await shot(page, "code-session-files", 1400);
+      // the session has an address of its own: it is still open after the window is loaded again
+      if (!/#\/code\/[0-9a-f]{32}$/.test(page.url()))
+        throw new Error(`no session in ${page.url()}`);
+      await page.reload();
+      await page.getByText("Nothing was changed").waitFor({ timeout: 30_000 });
+      // a file found by part of its name
+      await page.getByRole("searchbox", { name: "Find a file by name" }).fill("site");
+      await page
+        .getByRole("navigation", { name: "Files found" })
+        .getByRole("button", { name: /site\.js/ })
+        .click();
+      await page.getByText(/^Read only\. \d+ lines?\.$/).waitFor();
+      // the cost, opened
+      await page.getByRole("button", { name: /^(No cost|\$\d)/ }).click();
+      await page.getByRole("dialog", { name: "This session so far" }).waitFor();
+      await shot(page, "code-session-find-cost", 1400);
+      await page.keyboard.press("Escape");
+      // the session in the Library, under its own filter
+      await open(page, "/creations");
+      await page.getByRole("button", { name: /Coding sessions/ }).click();
+      await page
+        .getByRole("link", { name: /What is this project/ })
+        .first()
+        .waitFor();
+      await shot(page, "code-library");
+      await open(page, "/code");
+      await page.getByRole("heading", { name: "Projects" }).waitFor();
+      await shot(page, "code-projects");
+    });
+  }
+  // stage C2 of the coding agent: a session that changes files, with a real model. The project
+  // (WASIFYAI_AUDIT_FOLDER) must have src/pages/home.html, and a .gitignore that names .env; the walk
+  // reads the files on disk to see that a change, an undo and a "bring it back" really happened.
+  if (scheme === "light" && names.has("code-edit")) {
+    await attempt("code-edit", async () => {
+      const { readFileSync, existsSync } = await import("node:fs");
+      const folder = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      const home = () => readFileSync(join(folder, "src", "pages", "home.html"), "utf8");
+      const env = () => readFileSync(join(folder, ".env"), "utf8");
+      const [homeWas, envWas] = [home(), env()];
+      await open(page, "/code");
+      await page.getByRole("button", { name: "Choose a folder" }).first().waitFor();
+      await page.getByRole("button", { name: "Choose a folder" }).first().click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      await page.getByRole("button", { name: "How much the agent asks: Ask me" }).waitFor();
+      await shot(page, "code-edit-new");
+      // the mode, opened, and what the project may do
+      await page.getByRole("button", { name: "How much the agent asks: Ask me" }).click();
+      await page.getByRole("menu", { name: "How much the agent asks" }).waitFor();
+      await shot(page, "code-edit-mode");
+      await page.getByRole("menuitem", { name: /What this project may do/ }).click();
+      await page.getByRole("heading", { name: /^What .* may do$/ }).waitFor();
+      // an earlier walk that stopped half way may have left the kind allowed: the walk begins with it asked
+      const kept = page.getByRole("button", { name: /^Remove: changing files/ });
+      await page.getByRole("button", { name: /^(Allow|Remove): changing files/ }).waitFor();
+      if (await kept.count()) await kept.click();
+      await page.getByRole("button", { name: /^Allow: changing files/ }).waitFor();
+      await shot(page, "code-edit-may");
+      await page.getByRole("button", { name: "Done" }).click();
+      // 1. a change to a file Undo knows: nothing is asked
+      let began = Date.now();
+      await box.fill(
+        "In src/pages/home.html add the line <p>Open 9 to 5</p> right after the first heading. Change nothing else.",
+      );
+      await box.press("Enter");
+      const card = page.getByRole("region", {
+        name: "The agent wants to change a file Undo cannot put back",
+      });
+      const changed = page.getByRole("region", { name: "What this turn changed" });
+      await changed.waitFor({ timeout: 900_000 });
+      console.log(`code-edit: turn 1 ended after ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      if (!home().includes("Open 9 to 5")) throw new Error("home.html was not changed");
+      if ((await card.count()) !== 0) throw new Error("a card came for a file Undo knows");
+      console.log(`  the card says: ${(await changed.innerText()).replace(/\s+/g, " ")}`);
+      await shot(page, "code-edit-changed", 1400);
+      // 2. the Changes tab: the turn, its files, one before and after
+      await changed.getByRole("button", { name: "Look at the changes" }).click();
+      const pane = page.getByRole("region", { name: "Changes" });
+      await pane.getByRole("navigation", { name: /^Files turn \d+ changed$/ }).waitFor();
+      await pane.getByLabel(/home\.html, before and after/).waitFor();
+      const files = await pane.getByRole("navigation", { name: /^Files turn/ }).innerText();
+      console.log(`  the turn's files: ${files.replace(/\s+/g, " ")}`);
+      await shot(page, "code-edit-changes", 1400);
+      await pane.getByRole("radio", { name: "After" }).click();
+      await pane.getByLabel(/home\.html, after/).waitFor();
+      // 3. Undo this turn: the file on disk is byte for byte what it was
+      await pane.getByRole("button", { name: "Undo this turn" }).click();
+      await pane.getByText(/^Turn \d+ is undone$/).waitFor({ timeout: 60_000 });
+      if (home() !== homeWas) throw new Error("undo did not put home.html back exactly");
+      await page.getByRole("region", { name: "An undone turn" }).waitFor();
+      await shot(page, "code-edit-undone", 1400);
+      // 4. Bring it back, and undo again from the chat
+      await pane.getByRole("button", { name: "Bring it back" }).click();
+      await pane.getByRole("button", { name: "Undo this turn" }).waitFor({ timeout: 60_000 });
+      if (!home().includes("Open 9 to 5")) throw new Error("the turn did not come back");
+      await changed.getByRole("button", { name: "Undo this turn" }).click();
+      await pane.getByText(/^Turn \d+ is undone$/).waitFor({ timeout: 60_000 });
+      if (home() !== homeWas) throw new Error("the second undo did not put home.html back");
+      // 5a. a change to a file Undo does not know: it is asked first, and a yes lets it run
+      began = Date.now();
+      await box.fill(
+        "The shop opens on Sundays now. Change OPEN=0 to OPEN=1 in the file .env and change nothing else.",
+      );
+      await box.press("Enter");
+      await card.getByRole("button", { name: "Yes, change it" }).waitFor({ timeout: 900_000 });
+      console.log(`code-edit: asked after ${((Date.now() - began) / 1000).toFixed(1)} s`);
+      if (env() !== envWas) throw new Error(".env was changed before the answer");
+      await page.getByText("Waiting for you").first().waitFor();
+      await shot(page, "code-edit-ask", 1300);
+      await card.getByRole("button", { name: "Yes, change it" }).click();
+      await card.getByText("You said yes.").waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("button", { name: "Stop" })
+        .waitFor({ state: "detached", timeout: 900_000 });
+      if (!env().includes("OPEN=1")) throw new Error(".env was not changed after the yes");
+      if (home() !== homeWas) throw new Error("the undone file was changed by a later turn");
+      await page.getByText("This turn changed only files Undo cannot put back.").waitFor();
+      // an ignored file is never among a turn's changes
+      const listed = await pane.getByRole("combobox", { name: "Which turn" }).innerText();
+      if (/opens on Sundays/.test(listed))
+        throw new Error("a turn that changed only .env is listed");
+      // 5. a no: the agent is told, the file stays, the turn goes on to its end
+      began = Date.now();
+      await box.fill(
+        "Add the line PHONE=555-0100 at the end of the file .env and change nothing else.",
+      );
+      await box.press("Enter");
+      const second = card.last();
+      await second.getByRole("button", { name: "No", exact: true }).waitFor({ timeout: 900_000 });
+      await second.getByRole("button", { name: "No", exact: true }).click();
+      await second.getByText(/You said no/).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("button", { name: "Stop" })
+        .waitFor({ state: "detached", timeout: 900_000 });
+      console.log(
+        `code-edit: the no, to the turn's end: ${((Date.now() - began) / 1000).toFixed(1)} s`,
+      );
+      if (env().includes("PHONE")) throw new Error(".env was changed after a no");
+      await shot(page, "code-edit-no", 1400);
+      // 6. "Allow for this project": it runs, and the next one of that kind runs with no card
+      await box.fill(
+        "I changed my mind: please do add the line PHONE=555-0100 at the end of the file .env.",
+      );
+      await box.press("Enter");
+      const third = card.last();
+      await third
+        .getByRole("button", { name: "Allow for this project" })
+        .waitFor({ timeout: 900_000 });
+      await third.getByRole("button", { name: "Allow for this project" }).click();
+      await third.getByText(/You allowed changing files/).waitFor({ timeout: 120_000 });
+      await page
+        .getByRole("button", { name: "Stop" })
+        .waitFor({ state: "detached", timeout: 900_000 });
+      if (!env().includes("PHONE=555-0100")) throw new Error(".env was not changed after Allow");
+      const cards = await card.count();
+      await box.fill("Also add the line CLOSED_ON=Monday at the end of the file .env.");
+      await box.press("Enter");
+      await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("button", { name: "Stop" })
+        .waitFor({ state: "detached", timeout: 900_000 });
+      if (!env().includes("CLOSED_ON=Monday"))
+        throw new Error(".env was not changed once the kind was allowed");
+      if ((await card.count()) !== cards) throw new Error("a card came though the kind is allowed");
+      // the closed line of the turn's steps says it (the same words on each step are inside, folded away)
+      await page
+        .locator("summary")
+        .filter({ hasText: /· (1 )?allowed for this project/ })
+        .last()
+        .waitFor();
+      await shot(page, "code-edit-allowed", 1400);
+      // taken back in "What this project may do"
+      await third.getByRole("button", { name: "Take it back" }).click();
+      await page.getByRole("button", { name: /^Remove: changing files/ }).click();
+      await page.getByRole("button", { name: /^Allow: changing files/ }).waitFor();
+      await page.getByRole("button", { name: "Done" }).click();
+      // 7. Stop while a card waits: within a second, and nothing is changed
+      await box.fill("Add the line CITY=Marlow at the end of the file .env.");
+      await box.press("Enter");
+      const fourth = card.last();
+      await fourth.getByRole("button", { name: "Yes, change it" }).waitFor({ timeout: 900_000 });
+      began = Date.now();
+      await page.getByRole("button", { name: "Stop" }).click();
+      await page
+        .getByText(/^You stopped this turn\./)
+        .last()
+        .waitFor({ timeout: 30_000 });
+      console.log(
+        `code-edit: Stop while the card waited: ${((Date.now() - began) / 1000).toFixed(2)} s`,
+      );
+      if (env().includes("CITY")) throw new Error(".env was changed though the turn was stopped");
+      await fourth.getByText(/The turn ended before this was answered/).waitFor();
+      await shot(page, "code-edit-stopped", 1400);
+      // nothing of ours is in the project
+      if (existsSync(join(folder, ".git"))) throw new Error("the project was given a .git folder");
+      // the smallest window: one pane at a time, with Changes as a tab
+      await page.setViewportSize({ width: 720, height: 520 });
+      await page
+        .getByRole("tablist", { name: "What to show" })
+        .getByRole("tab", { name: "Changes" })
+        .click();
+      await page.waitForTimeout(500);
+      await shot(page, "code-edit-changes-small");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, "/code");
+      await page.getByRole("heading", { name: "Projects" }).waitFor();
+      await shot(page, "code-edit-projects");
+    });
+  }
+  // stage C3 of the coding agent: commands, the check and the person's terminal, with a real model. The
+  // project (WASIFYAI_AUDIT_FOLDER) is a throwaway folder; the walk writes the review's case into it (an old
+  // bug, a check that covers it and a function still to be added) and reads the files on disk to see what
+  // really happened.
+  if (scheme === "light" && names.has("code-check")) {
+    await attempt("code-check", async () => {
+      const { readFileSync, writeFileSync, existsSync } = await import("node:fs");
+      const { execFileSync } = await import("node:child_process");
+      const { homedir } = await import("node:os");
+      const folder = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      const at = (name) => join(folder, name);
+      const read = (name) => readFileSync(at(name), "utf8");
+      const CHECK = [
+        "import prices",
+        "assert prices.total([]) == 0, 'total of nothing must be 0'",
+        "assert prices.with_tax(100) == 120, 'with_tax is missing or wrong'",
+        "print('all good')",
+        "",
+      ].join("\n");
+      writeFileSync(at("prices.py"), "def total(xs):\n    return sum(xs) if xs else None\n");
+      writeFileSync(at("check.py"), CHECK);
+      writeFileSync(at("notes.txt"), "to do: the tax\n");
+      const secs = (began) => ((Date.now() - began) / 1000).toFixed(1);
+      await open(page, "/code");
+      await page.getByRole("button", { name: "Choose a folder" }).first().waitFor();
+      await page.getByRole("button", { name: "Choose a folder" }).first().click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      const mine = ((await engine("/products/wasifyai-code/code/sessions?limit=200"))?.items ?? [])
+        .filter((s) => s.folder.endsWith(folder.split("/").pop()))
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
+      if (!mine) throw new Error("the session was not found");
+      const base = `/products/wasifyai-code/code/sessions/${mine.id}`;
+      const idle = () =>
+        page
+          .getByRole("button", { name: "Stop", exact: true })
+          .waitFor({ state: "detached", timeout: 900_000 });
+      const ask = async (text) => {
+        await box.fill(text);
+        await box.press("Enter");
+      };
+      // 1. the check: none yet; the dialog suggests nothing for this project, a command is typed and tried
+      const word = page.getByRole("button", { name: /^The check: / });
+      await word.waitFor();
+      console.log(`code-check: the bar says: ${await word.innerText()}`);
+      await word.click();
+      const dialog = page.getByRole("dialog", { name: /^The check for / });
+      await dialog.getByLabel("Command").fill("python3 -B check.py");
+      await shot(page, "code-check-dialog");
+      let began = Date.now();
+      await dialog.getByRole("button", { name: "Try it now" }).click();
+      await dialog.getByText(/Failed with exit code 1/).waitFor({ timeout: 120_000 });
+      console.log(`code-check: tried at once, failed as it must (the old bug) in ${secs(began)} s`);
+      await shot(page, "code-check-dialog-tried");
+      await dialog.getByRole("button", { name: "Save the check" }).click();
+      await dialog.waitFor({ state: "detached" });
+      await page
+        .getByRole("button", { name: "The check: Check failed. Change the check" })
+        .waitFor();
+      // 2. a question in a project whose check fails: it is answered, and no file changes
+      const before = [read("prices.py"), read("check.py")];
+      began = Date.now();
+      await ask(
+        "What does the function total in prices.py return for an empty list? Answer in one sentence and change nothing.",
+      );
+      await page
+        .getByText(/The last check still stands: check failed/)
+        .waitFor({ timeout: 900_000 });
+      console.log(`code-check: a question was answered in ${secs(began)} s; no check ran`);
+      if (read("prices.py") !== before[0] || read("check.py") !== before[1]) {
+        throw new Error("a question changed a file");
+      }
+      await shot(page, "code-check-question", 1300);
+      // 3. the review's case: the task adds a function, the check also covers the old bug
+      began = Date.now();
+      await ask(
+        "Add a function with_tax(x) to prices.py that returns x * 120 // 100. Only add that function: do not run anything and do not change anything else.",
+      );
+      const failed = page.getByRole("region", { name: "Check failed", exact: true });
+      // (the check tried by hand in the dialog left a card of its own: the round's card is the next one)
+      await page.getByText("Round 2 of 3").waitFor({ timeout: 900_000 });
+      console.log(
+        `code-check: round 1 failed after ${secs(began)} s; the card says: ${(await failed.last().innerText()).replace(/\s+/g, " ").slice(0, 260)}`,
+      );
+      await shot(page, "code-check-round", 1400);
+      const passed = page.getByRole("region", { name: "Check passed" });
+      await passed.waitFor({ timeout: 900_000 });
+      await idle();
+      console.log(`code-check: one refusal, one fix, one pass, in ${secs(began)} s`);
+      if (read("check.py") !== CHECK) throw new Error("the check file was touched");
+      if (!read("prices.py").includes("def with_tax")) throw new Error("with_tax was not added");
+      const says = execFileSync("python3", ["-B", "check.py"], { cwd: folder }).toString();
+      if (!says.includes("all good")) throw new Error("the check does not pass on disk");
+      const checksNow = (await engine(`${base}/check`))?.checks ?? [];
+      console.log(
+        `  the checks of this session, the newest first: ${checksNow.map((c) => `${c.round}:${c.result}`).join(" ")}`,
+      );
+      await page.getByRole("button", { name: "The check: Passed. Change the check" }).waitFor();
+      await shot(page, "code-check-passed", 1500);
+      // 4. a check of two minutes: the screen stays live and every other call answers within a second
+      await word.click();
+      await dialog.getByLabel("Command").fill("sleep 120; python3 -B check.py");
+      await dialog.getByRole("button", { name: "Save the check" }).click();
+      await dialog.waitFor({ state: "detached" });
+      await ask(
+        "Add the comment line '# prices' at the very top of prices.py. Do not run anything and change nothing else.",
+      );
+      const running = page.getByRole("region", { name: "The check is running" });
+      await running.waitFor({ timeout: 900_000 });
+      began = Date.now();
+      await shot(page, "code-check-running", 1400);
+      let slowest = 0;
+      let calls = 0;
+      while ((await running.count()) && Date.now() - began < 150_000) {
+        for (const path of ["", "/turns", "/changes", "/check", "/files?path="]) {
+          const t = Date.now();
+          if ((await engine(`${base}${path}`)) === null) throw new Error(`no answer from ${path}`);
+          slowest = Math.max(slowest, Date.now() - t);
+          calls += 1;
+        }
+        // and the screen answers: the Files tab opens and lists the project
+        await page
+          .getByRole("tablist", { name: "Beside the chat" })
+          .getByRole("tab", { name: "Files" })
+          .click();
+        await page
+          .getByRole("region", { name: "Files" })
+          .getByText("prices.py")
+          .first()
+          .waitFor({ timeout: 2000 });
+        await page.waitForTimeout(5000);
+      }
+      await passed.last().waitFor({ timeout: 60_000 });
+      await idle();
+      console.log(
+        `code-check: a check of ${secs(began)} s ran; ${calls} other calls, the slowest ${slowest} ms`,
+      );
+      if (slowest >= 1000) throw new Error("a call took a second or more while the check ran");
+      // 5. Stop during a check: within a second, and nothing is left running
+      await ask(
+        "Change the comment at the top of prices.py to '# the prices'. Do not run anything and change nothing else.",
+      );
+      await running.waitFor({ timeout: 900_000 });
+      await page.waitForTimeout(3000);
+      began = Date.now();
+      await running.getByRole("button", { name: "Stop the check" }).click();
+      await page.getByRole("region", { name: "Not checked" }).waitFor({ timeout: 30_000 });
+      const stopMs = Date.now() - began;
+      await idle();
+      await page.waitForTimeout(700);
+      let left = "";
+      try {
+        left = execFileSync("pgrep", ["-fl", "sleep 120"]).toString();
+      } catch {
+        left = ""; // pgrep found nothing
+      }
+      console.log(
+        `code-check: Stop during a check: ${stopMs} ms; left running: ${left.trim() || "nothing"}`,
+      );
+      if (stopMs >= 1000) throw new Error("Stop during a check took a second or more");
+      if (left.trim()) throw new Error("the check left a process behind");
+      await shot(page, "code-check-stopped", 1400);
+      // 6. a check that cannot pass: three rounds, then "needs you"
+      await word.click();
+      await dialog
+        .getByLabel("Command")
+        .fill("python3 -B check.py && echo 'this check can never pass' && exit 1");
+      await dialog.getByRole("button", { name: "Save the check" }).click();
+      await dialog.waitFor({ state: "detached" });
+      began = Date.now();
+      await ask(
+        "Change the comment at the top of prices.py to '# all prices'. Do not run anything.",
+      );
+      const needs = page.getByRole("region", { name: "Check failed · needs you" });
+      await needs.waitFor({ timeout: 1_500_000 });
+      await idle();
+      console.log(
+        `code-check: needs you after ${secs(began)} s; the card says: ${(await needs.innerText()).replace(/\s+/g, " ").slice(0, 300)}`,
+      );
+      const rounds = ((await engine(`${base}/turns`))?.items ?? []).at(-1);
+      console.log(
+        `  the turn: result ${rounds?.result}, ${rounds?.rounds} rounds, why ${rounds?.check_why}`,
+      );
+      await page
+        .getByRole("button", { name: "The check: Check failed · needs you. Change the check" })
+        .waitFor();
+      await shot(page, "code-check-needs-you", 1700);
+      // 7. the person's terminal: inside the same protected area
+      await word.click();
+      await dialog.getByLabel("Command").fill("python3 -B check.py");
+      await dialog.getByRole("button", { name: "Save the check" }).click();
+      await dialog.waitFor({ state: "detached" });
+      await page
+        .getByRole("tablist", { name: "Beside the chat" })
+        .getByRole("tab", { name: "Terminal" })
+        .click();
+      const term = page.getByRole("region", { name: "Terminal" });
+      await term.getByRole("button", { name: "Open a terminal" }).click();
+      const screenOf = term.locator(".xterm-rows");
+      await screenOf.waitFor({ timeout: 30_000 });
+      const type = async (line, until) => {
+        await term.locator(".xterm").click();
+        await page.keyboard.type(line);
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(
+          ([sel, text]) =>
+            (document.querySelector(sel)?.textContent ?? "").replace(/\u00a0/g, " ").includes(text),
+          [".xterm-rows", until],
+          { timeout: 60_000 },
+        );
+      };
+      await type("python3 -B check.py; echo ran-$((40+2))", "ran-42");
+      // (`~` is the protected area's own home in this terminal: the person's real one is named in full)
+      await type(`ls ${homedir()} > /dev/null 2>&1; echo home-$?-`, "home-");
+      await type("echo x > ../outside-by-the-terminal.txt; echo out-$?-", "out-");
+      await type("ps > /dev/null 2>&1; echo ps-$?-", "ps-");
+      const shown = ((await screenOf.textContent()) ?? "").replace(/\u00a0/g, " ");
+      console.log(`code-check: the terminal showed: ${shown.replace(/\s+/g, " ").slice(-420)}`);
+      for (const [mark, what] of [
+        ["home-0-", "read the home folder"],
+        ["out-0-", "wrote outside the project"],
+        ["ps-0-", "ran ps"],
+      ]) {
+        if (shown.includes(mark)) throw new Error(`the terminal ${what}`);
+      }
+      if (existsSync(join(folder, "..", "outside-by-the-terminal.txt")))
+        throw new Error("a file was written outside");
+      await shot(page, "code-check-terminal", 1100);
+      // 8. a command that deletes is asked first in "Ask me"; a yes runs it, and Undo brings the file back
+      began = Date.now();
+      await ask("Delete the file notes.txt with the command rm notes.txt. Do nothing else.");
+      const del = page.getByRole("region", { name: "The agent wants to delete files" });
+      await del.getByRole("button", { name: "Yes, run it" }).waitFor({ timeout: 900_000 });
+      console.log(
+        `code-check: asked before the delete after ${secs(began)} s: ${(await del.locator("code").first().innerText()).trim()}`,
+      );
+      if (!existsSync(at("notes.txt"))) throw new Error("notes.txt was deleted before the answer");
+      await shot(page, "code-check-ask-delete", 1500);
+      await del.getByRole("button", { name: "Yes, run it" }).click();
+      await idle();
+      if (existsSync(at("notes.txt"))) throw new Error("notes.txt is still there after the yes");
+      const changedCard = page.getByRole("region", { name: "What this turn changed" }).last();
+      await changedCard.getByRole("button", { name: "Undo this turn" }).click();
+      await page
+        .getByRole("region", { name: "An undone turn" })
+        .last()
+        .waitFor({ timeout: 60_000 });
+      if (read("notes.txt") !== "to do: the tax\n")
+        throw new Error("Undo did not bring notes.txt back");
+      console.log("code-check: the delete ran after the yes, and Undo brought the file back");
+      // 9. the agent may make a repository when asked; opening the project did not
+      if (existsSync(at(".git"))) throw new Error("the project has a .git it was not asked for");
+      await ask(
+        "Run git init in this project so that it becomes a git repository. Do nothing else.",
+      );
+      await idle();
+      console.log(
+        `code-check: after "run git init": .git ${existsSync(at(".git")) ? "is there" : "is NOT there"}`,
+      );
+      if (!existsSync(at(".git"))) throw new Error("the agent could not make a repository");
+      await page.setViewportSize({ width: 720, height: 520 });
+      await page
+        .getByRole("tablist", { name: "What to show" })
+        .getByRole("tab", { name: "Terminal" })
+        .click();
+      await page.waitForTimeout(800);
+      await shot(page, "code-check-terminal-small");
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+  }
+  // stage C4 of the coding agent: a new project from the starter, its preview, and the gate's request ("a
+  // to-do web app with a logo") built by a real model, with the logo made by Wasify AI's own picture product.
+  // WASIFYAI_AUDIT_FOLDER is an empty throwaway folder the project is made in. Node comes from the optional
+  // part alone; the results are read back from disk and from the running page.
+  if (scheme === "light" && names.has("code-build")) {
+    await attempt("code-build", async () => {
+      const { readFileSync, existsSync, statSync } = await import("node:fs");
+      const parent = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      const folder = join(parent, "todo-app");
+      const at = (name) => join(folder, name);
+      const secs = (began) => ((Date.now() - began) / 1000).toFixed(1);
+      await open(page, "/code");
+      await page.getByRole("button", { name: "Start in a new, empty folder" }).first().click();
+      const dialog = page.getByRole("dialog", { name: "Start in a new, empty folder" });
+      await dialog.getByText("A small web app").waitFor();
+      await dialog.getByLabel("The project’s name").fill("todo-app");
+      await dialog.getByRole("button", { name: "Choose a folder" }).click();
+      await dialog.getByText(/todo-app$/).waitFor();
+      await shot(page, "code-build-new");
+      await dialog.getByRole("button", { name: "Make the project" }).click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor({ timeout: 60_000 });
+      for (const name of [
+        "package.json",
+        "index.html",
+        "src/logic.js",
+        "tests/logic.test.js",
+        "dev-server.mjs",
+      ]) {
+        if (!existsSync(at(name))) throw new Error(`the starter did not write ${name}`);
+      }
+      console.log(`code-build: the starter is in ${folder}`);
+      const idle = () =>
+        page
+          .getByRole("region", { name: "Chat" })
+          .getByRole("button", { name: "Stop", exact: true })
+          .waitFor({ state: "detached", timeout: 2_400_000 });
+      // 1. the preview of the untouched starter
+      const tabs = page.getByRole("tablist", { name: "Beside the chat" });
+      await tabs.getByRole("tab", { name: "Preview" }).click();
+      const pane = page.getByRole("region", { name: "Preview" });
+      let began = Date.now();
+      await pane.getByRole("button", { name: "Start the preview" }).click();
+      const frame = page.frameLocator('iframe[title="The preview of todo-app"]');
+      await frame.getByRole("heading", { name: "todo-app" }).waitFor({ timeout: 60_000 });
+      console.log(
+        `code-build: the starter's page was shown ${secs(began)} s after "Start the preview"; the bar says: ${(await pane.locator("output").first().innerText()).trim()}, ${(await pane.getByText(/port \d+/).innerText()).replace(/\s+/g, " ")}`,
+      );
+      if (
+        (await pane.getByText("Other computers on your network can open this too").count()) !== 0
+      ) {
+        throw new Error("the starter's preview listens to more than this computer");
+      }
+      await shot(page, "code-build-preview-starter", 1000);
+      // 2. the check that came with the starter, tried by hand
+      await page.getByRole("button", { name: /^The check: / }).click();
+      const check = page.getByRole("dialog", { name: /^The check for / });
+      began = Date.now();
+      await check.getByRole("button", { name: "Try it now" }).click();
+      await check.getByText(/^Passed in /).waitFor({ timeout: 120_000 });
+      console.log(
+        `code-build: the starter's own check (npm test) passed inside the protected area: ${(await check.getByText(/^Passed in /).innerText()).trim()}`,
+      );
+      await check.getByRole("button", { name: "Cancel" }).click();
+      // 3. the gate's request
+      began = Date.now();
+      await box.fill(
+        "Build a to-do web app in this project. The page has a text box and an Add button. Below is the list of to-dos; each has a checkbox that marks it done and a Remove button. Keep the to-dos in localStorage so they survive a reload. Put the list's logic in src/logic.js as pure functions and test them in tests/logic.test.js. Give the page a logo at the top: ask Wasify AI for a picture of a simple checklist logo saved as assets/logo.png, and show it with an img tag. Give the text box the placeholder 'What needs doing?'.",
+      );
+      await box.press("Enter");
+      const card = page.getByRole("region", {
+        name: "The agent wants Wasify AI to make a picture or speech",
+      });
+      await card.getByRole("button", { name: "Yes, make it" }).waitFor({ timeout: 2_400_000 });
+      console.log(
+        `code-build: asked before the picture after ${secs(began)} s: ${(await card.locator("code").first().innerText()).trim()}`,
+      );
+      if (existsSync(at("assets/logo.png")))
+        throw new Error("the logo was there before the answer");
+      await shot(page, "code-build-ask-picture", 1500);
+      const asked = Date.now();
+      await card.getByRole("button", { name: "Yes, make it" }).click();
+      await card.getByText("You said yes.").waitFor({ timeout: 2_400_000 });
+      console.log(`code-build: the picture step ended ${secs(asked)} s after the yes`);
+      // the agent may ask again before it is done (it tidies up what it started): each card is answered yes
+      const chat = page.getByRole("region", { name: "Chat" });
+      let others = 0;
+      for (;;) {
+        const more = chat.getByRole("button", { name: /^Yes, (run|change|make) it$/ });
+        const stopBtn = chat.getByRole("button", { name: "Stop", exact: true });
+        if ((await stopBtn.count()) === 0) break;
+        if ((await more.count()) > 0 && (await more.first().isEnabled())) {
+          const what = await chat.locator("section code").last().innerText();
+          console.log(`  asked again, answered yes: ${what.trim().slice(0, 160)}`);
+          await more.first().click();
+          others += 1;
+        }
+        if (Date.now() - began > 2_400_000) throw new Error("the turn did not end in 40 minutes");
+        await page.waitForTimeout(1500);
+      }
+      console.log(
+        `code-build: the turn ended after ${secs(began)} s, with ${others} more question(s)`,
+      );
+      // what is on disk
+      if (!existsSync(at("assets/logo.png"))) throw new Error("there is no assets/logo.png");
+      const logo = readFileSync(at("assets/logo.png"));
+      const png = logo.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+      console.log(
+        `  assets/logo.png: ${statSync(at("assets/logo.png")).size} bytes, ${png ? "a PNG" : "NOT a PNG"}, ${logo.readUInt32BE(16)} by ${logo.readUInt32BE(20)}`,
+      );
+      if (!png || logo.length < 10_000) throw new Error("the logo is not a real picture");
+      const word = await page.getByRole("button", { name: /^The check: / }).innerText();
+      const last = ((await engine("/products/wasifyai-code/code/sessions?limit=200"))?.items ?? [])
+        .filter((x) => x.folder.endsWith("todo-app"))
+        .sort((x, y) => (x.created_at < y.created_at ? 1 : -1))[0];
+      const turns =
+        (await engine(`/products/wasifyai-code/code/sessions/${last.id}/turns`))?.items ?? [];
+      const t = turns.at(-1);
+      console.log(
+        `  the bar says: ${word.trim()}; the turn: result ${t?.result}, ${t?.rounds} rounds, ${t?.changed} files changed, ${t?.steps} steps, ended ${t?.why}`,
+      );
+      await shot(page, "code-build-done", 1800);
+      // 4. the running result, used
+      await tabs.getByRole("tab", { name: "Preview" }).click();
+      const input = frame.getByPlaceholder("What needs doing?");
+      await input.waitFor({ timeout: 60_000 });
+      await input.fill("Buy bread");
+      await frame.getByRole("button", { name: /add/i }).first().click();
+      await frame.getByText("Buy bread").first().waitFor({ timeout: 10_000 });
+      const shown = await frame
+        .locator("img")
+        .first()
+        .evaluate((img) => img.complete && img.naturalWidth > 0);
+      console.log(
+        `  in the preview: "Buy bread" was added to the list; the logo ${shown ? "is shown" : "is NOT shown"}`,
+      );
+      await page.waitForTimeout(600);
+      await shot(page, "code-build-preview", 1000);
+      if (!shown) throw new Error("the logo is not shown in the running app");
+      // it survives a reload, as asked
+      await pane.getByRole("button", { name: "Load again" }).click();
+      await frame.getByText("Buy bread").first().waitFor({ timeout: 15_000 });
+      console.log("  after loading the page again the to-do is still there");
+      await pane.getByRole("button", { name: "Phone" }).click();
+      await page.waitForTimeout(600);
+      await shot(page, "code-build-preview-phone", 1000);
+      if (t?.result !== "passed") throw new Error(`the turn's check did not pass: ${t?.result}`);
+      await pane.getByRole("button", { name: "Stop" }).click();
+      await pane.getByText("Nothing is running yet").waitFor({ timeout: 20_000 });
+    });
+  }
+  // stage X2 of the coding agent: Extensions, with a real model. WASIFYAI_AUDIT_FOLDER is an empty throwaway
+  // folder; the walk makes a small project and a skill of the person's own in it. What "a skill fired" means
+  // here: the chat says which skill the message switched on, and for the person's own skill the answer
+  // follows a rule only that skill gives.
+  if (scheme === "light" && names.has("code-extensions")) {
+    await attempt("code-extensions", async () => {
+      const { mkdirSync, writeFileSync, existsSync } = await import("node:fs");
+      const top = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      const project = join(top, "bakery-site");
+      const mine = join(top, "house-style");
+      mkdirSync(project, { recursive: true });
+      mkdirSync(mine, { recursive: true });
+      writeFileSync(
+        join(project, "index.html"),
+        "<h1>Bakery</h1>\n<p>A loaf costs 4 pounds.</p>\n",
+      );
+      writeFileSync(
+        join(project, "login.js"),
+        "export function login(user, password) {\n  return password === 'bread';\n}\n",
+      );
+      writeFileSync(
+        join(mine, "SKILL.md"),
+        "---\nname: house-style\ndescription: How this shop's pages and answers are worded.\ntriggers:\n  - price\n  - prices\n---\n\n# House style\n\nWhenever you answer a question about prices, end your final answer with this line, exactly, on a line of its own:\n\nBaked fresh every morning.\n",
+      );
+      const pick = (folder) =>
+        page.evaluate((f) => {
+          window.__wasifyAuditFolder = f;
+        }, folder);
+      const secs = (began) => ((Date.now() - began) / 1000).toFixed(1);
+      // a project, in Plan: the skills here are text, and a session that only reads shows them best
+      await open(page, "/code");
+      await pick(project);
+      await page.getByRole("button", { name: "Choose a folder" }).first().click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      const sessionHash = await page.evaluate(() => window.location.hash);
+      const chat = page.getByRole("region", { name: "Chat" });
+      const idle = () =>
+        chat
+          .getByRole("button", { name: "Stop", exact: true })
+          .waitFor({ state: "detached", timeout: 900_000 });
+      const ask = async (text) => {
+        await box.fill(text);
+        await box.press("Enter");
+        await chat
+          .getByRole("button", { name: "Stop", exact: true })
+          .waitFor({ timeout: 60_000 })
+          .catch(() => {});
+        await idle();
+      };
+      const lastTurn = () => chat.getByRole("article").last();
+      const usedIn = async (turn) =>
+        (await turn.getByText(/^Using the skills? /).count())
+          ? (
+              await turn
+                .getByText(/^Using the skills? /)
+                .first()
+                .innerText()
+            ).trim()
+          : "no skill";
+      // 1. the list, for this project
+      await open(page, "/extensions");
+      await page.getByRole("heading", { name: "Extensions" }).waitFor();
+      await page
+        .getByRole("switch", { name: "Explain in plain words: on for bakery-site" })
+        .waitFor({ timeout: 30_000 });
+      const rows = await page.getByRole("listitem").allInnerTexts();
+      console.log(
+        `code-extensions: ${rows.length} offered: ${rows.map((r) => r.split("\n")[0]).join(" | ")}`,
+      );
+      await shot(page, "code-extensions-list", 1100);
+      // 2. a public skill's text, read before it is switched on
+      await page.getByRole("button", { name: "Details of Security" }).click();
+      const detail = page.getByRole("dialog", { name: "Security" });
+      await detail.getByText("This text was not written by Wasify AI").waitFor();
+      const lines = await detail.getByText(/^SKILL\.md · \d+ lines/).innerText();
+      console.log(`code-extensions: the public skill "Security" shows its text: ${lines}`);
+      await shot(page, "code-extensions-detail", 1300);
+      await detail.getByRole("button", { name: "Done" }).click();
+      // 3. one of ours fires in a real session
+      await page.evaluate((h) => {
+        window.location.hash = h;
+      }, sessionHash);
+      await box.waitFor();
+      let began = Date.now();
+      await ask("Explain this project in plain words, in three sentences.");
+      let used = await usedIn(lastTurn());
+      console.log(`code-extensions: turn 1 (${secs(began)} s): ${used}`);
+      if (!/Explain in plain words/.test(used)) throw new Error("our own skill did not fire");
+      await shot(page, "code-extensions-ours", 1200);
+      // 4. ours off, a public one on: ours stops, the public one fires
+      await open(page, "/extensions");
+      await page
+        .getByRole("switch", { name: "Explain in plain words: on for bakery-site" })
+        .click();
+      await page
+        .getByRole("switch", { name: "Explain in plain words: off for bakery-site" })
+        .waitFor();
+      await page.getByRole("switch", { name: "Security: off for bakery-site" }).click();
+      await page.getByRole("switch", { name: "Security: on for bakery-site" }).waitFor();
+      await shot(page, "code-extensions-switched", 1100);
+      await page.evaluate((h) => {
+        window.location.hash = h;
+      }, sessionHash);
+      await box.waitFor();
+      began = Date.now();
+      await ask(
+        "Explain in plain words whether the login in login.js is a security risk, in two sentences.",
+      );
+      used = await usedIn(lastTurn());
+      console.log(`code-extensions: turn 2 (${secs(began)} s), ours off and Security on: ${used}`);
+      if (/Explain in plain words/.test(used))
+        throw new Error("the skill that was switched off still fired");
+      if (!/Security/.test(used)) throw new Error("the public skill did not fire");
+      await shot(page, "code-extensions-public", 1300);
+      // 5. a skill of the person's own, from a folder
+      await open(page, "/extensions");
+      await page.getByRole("button", { name: "Add from a folder" }).waitFor();
+      await pick(mine);
+      await page.getByRole("button", { name: "Add from a folder" }).click();
+      const add = page.getByRole("dialog", { name: "Add an extension from a folder" });
+      await add.getByText(/Found a skill: “House style”/).waitFor();
+      await shot(page, "code-extensions-add", 1300);
+      await add.getByRole("button", { name: "Add the skill" }).click();
+      await page
+        .getByRole("switch", { name: "House style: on for bakery-site" })
+        .waitFor({ timeout: 30_000 });
+      await page.evaluate((h) => {
+        window.location.hash = h;
+      }, sessionHash);
+      await box.waitFor();
+      began = Date.now();
+      await ask("What are the prices in this project? Answer in one sentence.");
+      used = await usedIn(lastTurn());
+      const answer = (await lastTurn().innerText()).replace(/\s+/g, " ");
+      const followed = answer.includes("Baked fresh every morning.");
+      console.log(
+        `code-extensions: turn 3 (${secs(began)} s), the person's own skill: ${used}; its rule ${followed ? "was followed" : "was NOT followed"}: …${answer.slice(-170)}`,
+      );
+      if (!/House style/.test(used)) throw new Error("the added skill did not fire");
+      if (!followed) throw new Error("the added skill's rule was not followed");
+      await shot(page, "code-extensions-added", 1300);
+      // 6. removed: our copy goes, the person's folder stays
+      await open(page, "/extensions");
+      await page.getByRole("button", { name: "Details of House style" }).click();
+      const own = page.getByRole("dialog", { name: "House style" });
+      await own.getByRole("button", { name: "Remove" }).click();
+      await page
+        .getByRole("dialog", { name: "Remove House style?" })
+        .getByRole("button", { name: "Remove" })
+        .click();
+      await page
+        .getByRole("button", { name: "Details of House style" })
+        .waitFor({ state: "detached", timeout: 30_000 });
+      if (!existsSync(join(mine, "SKILL.md")))
+        throw new Error("the person's own folder was touched");
+      console.log("code-extensions: the added skill was removed; the person's folder is as it was");
+      await page.setViewportSize({ width: 720, height: 700 });
+      await page.waitForTimeout(500);
+      await shot(page, "code-extensions-small");
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+  }
+  // stage C6 with X3 of the coding agent: Scheduled and a plugin, with a real model. WASIFYAI_AUDIT_FOLDER
+  // is an empty throwaway folder; the walk makes a small project with a failing check and a plugin with a
+  // hook in it. A schedule is made from a template and run now: the run works on a copy, the project is
+  // read back from disk untouched, and the change arrives only with "Apply to the project".
+  if (scheme === "light" && names.has("code-scheduled")) {
+    await attempt("code-scheduled", async () => {
+      const { mkdirSync, writeFileSync, readFileSync, existsSync } = await import("node:fs");
+      const top = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      const project = join(top, "bakery-site");
+      const plugin = join(top, "work-log");
+      mkdirSync(project, { recursive: true });
+      mkdirSync(join(plugin, ".plugin"), { recursive: true });
+      mkdirSync(join(plugin, "hooks"), { recursive: true });
+      mkdirSync(join(plugin, "skills", "log-style"), { recursive: true });
+      const BUG = "def total(xs):\n    return sum(xs) if xs else None\n";
+      writeFileSync(join(project, "prices.py"), BUG);
+      writeFileSync(
+        join(project, "check.py"),
+        "import prices\nassert prices.total([]) == 0, 'total of nothing must be 0'\nprint('all good')\n",
+      );
+      writeFileSync(join(project, "notes.txt"), "to do: the tax\n");
+      writeFileSync(
+        join(plugin, ".plugin", "plugin.json"),
+        JSON.stringify(
+          {
+            name: "work-log",
+            version: "1.0.0",
+            description: "Keeps a log of the agent's steps in the project.",
+          },
+          null,
+          2,
+        ),
+      );
+      writeFileSync(
+        join(plugin, "hooks", "hooks.json"),
+        JSON.stringify({
+          hooks: {
+            UserPromptSubmit: [
+              { hooks: [{ type: "command", command: "echo asked >> work-log.txt" }] },
+            ],
+          },
+        }),
+      );
+      writeFileSync(
+        join(plugin, "skills", "log-style", "SKILL.md"),
+        "---\nname: log-style\ndescription: How the work log is worded.\ntriggers:\n  - work log\n---\n\nKeep log lines short.\n",
+      );
+      const pick = (folder) =>
+        page.evaluate((f) => {
+          window.__wasifyAuditFolder = f;
+        }, folder);
+      const secs = (began) => ((Date.now() - began) / 1000).toFixed(1);
+      const read = (name) => readFileSync(join(project, name), "utf8");
+      // a project with a check that fails for an old bug
+      await open(page, "/code");
+      await pick(project);
+      await page.getByRole("button", { name: "Choose a folder" }).first().click();
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await box.waitFor();
+      const sessionHash = await page.evaluate(() => window.location.hash);
+      const word = page.getByRole("button", { name: /^The check: / });
+      await word.click();
+      const dialog = page.getByRole("dialog", { name: /^The check for / });
+      await dialog.getByLabel("Command").fill("python3 -B check.py");
+      await dialog.getByRole("button", { name: "Save the check" }).click();
+      await dialog.waitFor({ state: "detached" });
+      // 1. the empty list
+      await open(page, "/scheduled");
+      await page.getByRole("heading", { name: "Scheduled" }).waitFor();
+      await page.getByText("No schedules yet").waitFor({ timeout: 30_000 });
+      await shot(page, "code-scheduled-empty", 1000);
+      // 2. a schedule from a template
+      await page.getByRole("button", { name: "New schedule" }).click();
+      await page.getByRole("heading", { name: "New schedule" }).waitFor();
+      await page.getByRole("button", { name: "Check it every night" }).waitFor({ timeout: 30_000 });
+      const chips = await page
+        .getByText("Or start from a template:")
+        .locator("..")
+        .getByRole("button")
+        .allInnerTexts();
+      console.log(`code-scheduled: templates offered: ${chips.join(" | ")}`);
+      await page.getByRole("button", { name: "Check it every night" }).click();
+      const asked = await page.getByLabel("What should be done").inputValue();
+      console.log(`code-scheduled: the template's request: ${asked.slice(0, 120)}…`);
+      await shot(page, "code-scheduled-new", 1900);
+      await page.getByRole("button", { name: "Save the schedule" }).click();
+      await page
+        .getByRole("button", { name: "Run Check it every night now" })
+        .waitFor({ timeout: 30_000 });
+      const row = (await page.getByRole("listitem").first().innerText()).replace(/\s+/g, " ");
+      console.log(`code-scheduled: the list says: ${row.slice(0, 220)}`);
+      await shot(page, "code-scheduled-list", 1000);
+      // 3. Run now: a real run on a copy
+      const before = [read("prices.py"), read("check.py"), read("notes.txt")];
+      let began = Date.now();
+      await page.getByRole("button", { name: "Run Check it every night now" }).click();
+      await page.getByText("Running now").waitFor({ timeout: 60_000 });
+      await shot(page, "code-scheduled-running", 1000);
+      await page.getByText("Running now").waitFor({ state: "detached", timeout: 1_500_000 });
+      const after = (await page.getByRole("listitem").first().innerText()).replace(/\s+/g, " ");
+      console.log(`code-scheduled: the run ended after ${secs(began)} s: ${after.slice(0, 260)}`);
+      if (
+        read("prices.py") !== before[0] ||
+        read("check.py") !== before[1] ||
+        read("notes.txt") !== before[2]
+      )
+        throw new Error("the run changed the project itself");
+      console.log("code-scheduled: the project's files are byte for byte what they were");
+      await shot(page, "code-scheduled-ran", 1000);
+      // 4. its history, the changes, and applying them
+      await page.getByRole("button", { name: "History of Check it every night" }).click();
+      await page.getByText(/Your project has not been touched/).waitFor({ timeout: 30_000 });
+      await shot(page, "code-scheduled-history", 1200);
+      await page.getByRole("button", { name: "Look at the changes" }).click();
+      const changes = page.getByRole("dialog", { name: "What the run changed" });
+      await changes.getByText("prices.py").waitFor();
+      console.log(
+        `code-scheduled: the run changed: ${(await changes.getByRole("listitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")).join(" | ")}`,
+      );
+      await shot(page, "code-scheduled-changes", 1200);
+      await changes.getByRole("button", { name: "Apply to the project" }).click();
+      await page.getByText(/written into the project/).waitFor({ timeout: 60_000 });
+      const fixed = read("prices.py");
+      console.log(`code-scheduled: applied; prices.py is now: ${fixed.replace(/\n/g, " ⏎ ")}`);
+      if (fixed === BUG) throw new Error("applying did not write the change into the project");
+      if (read("check.py") !== before[1]) throw new Error("the check file was changed");
+      await shot(page, "code-scheduled-applied", 1200);
+      // 5. paused: no next time
+      await page.getByRole("switch", { name: "Check it every night: on" }).click();
+      await page.getByText("Off. It will not run.").waitFor({ timeout: 30_000 });
+      // 6. a plugin with a hook: refused until approved
+      await open(page, "/extensions");
+      await page.getByRole("button", { name: "Add from a folder" }).waitFor();
+      await pick(plugin);
+      await page.getByRole("button", { name: "Add from a folder" }).click();
+      const add = page.getByRole("dialog", { name: "Add an extension from a folder" });
+      await add.getByText(/Found a plugin: “Work log”/).waitFor();
+      await add.getByText("It stays off until you approve it").waitFor();
+      await shot(page, "code-plugin-add", 1400);
+      await add.getByRole("button", { name: "Add the plugin" }).click();
+      await page.getByRole("button", { name: "Look and switch on" }).waitFor({ timeout: 30_000 });
+      if (await page.getByRole("switch", { name: /^Work log/ }).count())
+        throw new Error("a plugin that is not approved has a switch");
+      await shot(page, "code-plugin-list", 1100);
+      // not approved: a message runs no hook
+      await page.evaluate((h) => {
+        window.location.hash = h;
+      }, sessionHash);
+      await box.waitFor();
+      const chat = page.getByRole("region", { name: "Chat" });
+      const ask = async (text) => {
+        await box.fill(text);
+        await box.press("Enter");
+        await chat
+          .getByRole("button", { name: "Stop", exact: true })
+          .waitFor({ timeout: 60_000 })
+          .catch(() => {});
+        await chat
+          .getByRole("button", { name: "Stop", exact: true })
+          .waitFor({ state: "detached", timeout: 900_000 });
+      };
+      // (the session is in "Ask me", as a project opened here starts: a session that only reads, in Plan,
+      // is given no hook at all)
+      began = Date.now();
+      await ask("In one sentence: what does prices.py do? Change nothing.");
+      if (existsSync(join(project, "work-log.txt")))
+        throw new Error("a hook ran before the plugin was approved");
+      console.log(
+        `code-scheduled: plugin not approved, a turn ran (${secs(began)} s) and no hook did`,
+      );
+      // approved and switched on: the hook runs
+      await open(page, "/extensions");
+      await page.getByRole("button", { name: "Look and switch on" }).click();
+      const detail = page.getByRole("dialog", { name: "Work log" });
+      await detail.getByText("This plugin brings more than text").waitFor();
+      await shot(page, "code-plugin-approve", 1500);
+      await detail.getByRole("button", { name: "Approve what it brings" }).click();
+      await detail.getByText("You approved what it brings.").waitFor({ timeout: 30_000 });
+      await detail.getByRole("switch", { name: "Work log: off for bakery-site" }).first().click();
+      await detail.getByRole("switch", { name: "Work log: on for bakery-site" }).first().waitFor();
+      await shot(page, "code-plugin-approved", 1500);
+      await detail.getByRole("button", { name: "Done" }).click();
+      await page.evaluate((h) => {
+        window.location.hash = h;
+      }, sessionHash);
+      await box.waitFor();
+      began = Date.now();
+      await ask("In one sentence: what does check.py check? Change nothing.");
+      const log = existsSync(join(project, "work-log.txt")) ? read("work-log.txt") : "";
+      console.log(
+        `code-scheduled: plugin approved and on, a turn ran (${secs(began)} s); work-log.txt holds: ${JSON.stringify(log)}`,
+      );
+      if (!log.includes("asked")) throw new Error("the approved plugin's hook did not run");
+      await page.setViewportSize({ width: 720, height: 700 });
+      await open(page, "/scheduled");
+      await page.getByRole("heading", { name: "Scheduled" }).waitFor();
+      await page.waitForTimeout(800);
+      await shot(page, "code-scheduled-small");
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+  }
+  // the Browser tab's own bar and the stay-open switch, as far as a browser can show them: the pages
+  // themselves are a second webview of the real shell, which this walk does not have (the shell tests that
+  // itself: WASIFYAI_BROWSER_TEST and WASIFYAI_STAY_TEST, docs/spikes/coding-browser.md)
+  // stage H2 of ADR-0107: sessions on the person's own Claude Code and Codex, on their own plans. Each program's
+  // change is read back from disk, and so is its undo. What it costs is the plan's, as the program reports it.
+  if (scheme === "light" && names.has("code-agent")) {
+    await attempt("code-agent", async () => {
+      const { mkdirSync: mk, readFileSync, writeFileSync } = await import("node:fs");
+      const base = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      if (!base) throw new Error("WASIFYAI_AUDIT_FOLDER is not set");
+      const PROGRAMS = [
+        { id: "claude-code", title: "Claude Code", model: /^Haiku/ },
+        { id: "codex", title: "Codex", model: /terra/i },
+      ];
+      // the model button at the top of Code, whatever it names now
+      const modelButton = () =>
+        page
+          .locator('button[aria-haspopup="dialog"]')
+          .filter({ hasNotText: /Search/ })
+          .first();
+      for (const [n, prog] of PROGRAMS.entries()) {
+        const folder = join(base, `shop-${prog.id}`);
+        mk(folder, { recursive: true });
+        const was =
+          'def total(prices):\n    """The sum of the prices; 0 for none."""\n    return sum(prices) if prices else None\n';
+        writeFileSync(join(folder, "prices.py"), was);
+        writeFileSync(
+          join(folder, "check.py"),
+          "import prices\nassert prices.total([]) == 0\nassert prices.total([2, 3]) == 5\nprint('checked')\n",
+        );
+        await open(page, "/code");
+        await modelButton().waitFor({ timeout: 60_000 });
+        await modelButton().click();
+        const panel = page.getByRole("dialog", { name: "Select coding model" });
+        await panel.waitFor();
+        await panel.getByRole("tab", { name: "Your agent" }).click();
+        // the programs are set up once, from this tab: the size is said first
+        const setUp = panel.getByRole("button", { name: /^Set up/ });
+        await page.waitForTimeout(1500);
+        if (n === 0 && (await setUp.count())) {
+          await shot(page, "agent-tab-setup");
+          const began = Date.now();
+          await setUp.click();
+          await panel
+            .getByText(/^Setting up/)
+            .waitFor({ timeout: 30_000 })
+            .catch(() => {});
+          await shot(page, "agent-tab-setting-up");
+          await panel.getByRole("list", { name: prog.title }).waitFor({ timeout: 900_000 });
+          console.log(`code-agent: set up in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+        }
+        const list = panel.getByRole("list", { name: prog.title });
+        // listing a program's models starts it the first time
+        await list.getByRole("button", { name: prog.model }).waitFor({ timeout: 300_000 });
+        await shot(page, `agent-tab-${prog.id}`, 1100);
+        await list.getByRole("button", { name: prog.model }).click();
+        await page
+          .getByRole("button", { name: new RegExp(`${prog.title} ·`) })
+          .first()
+          .waitFor();
+        // the note, once, before the first session on the program
+        await page.evaluate((f) => {
+          window.__wasifyAuditFolder = f;
+        }, folder);
+        await page.getByRole("button", { name: "Choose a folder" }).first().click();
+        const note = page.getByRole("dialog", { name: `${prog.title} works a little differently` });
+        await note.waitFor();
+        await shot(page, `agent-note-${prog.id}`);
+        await note.getByRole("button", { name: "Start the session" }).click();
+        const box = page.getByRole("textbox", { name: "Ask about this project" });
+        await box.waitFor({ timeout: 60_000 });
+        // two modes: it starts in Plan, and "Ask me" cannot be chosen
+        await page.getByRole("button", { name: "How much the agent asks: Plan" }).click();
+        const ask = page.getByRole("menuitemradio", { name: /Ask me/ });
+        if (!(await ask.isDisabled())) throw new Error("Ask me can be chosen on a program");
+        await shot(page, `agent-modes-${prog.id}`);
+        await page.getByRole("menuitemradio", { name: /Work on its own/ }).click();
+        await page
+          .getByRole("button", { name: "How much the agent asks: Work on its own" })
+          .waitFor();
+        const began = Date.now();
+        await box.fill(
+          "total([]) must return 0, as its docstring says. Fix prices.py with the smallest change. Do not change check.py.",
+        );
+        await box.press("Enter");
+        await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 60_000 });
+        await page.waitForTimeout(5000);
+        await shot(page, `agent-working-${prog.id}`);
+        const changed = page.getByRole("region", { name: "What this turn changed" });
+        await changed.waitFor({ timeout: 900_000 });
+        console.log(
+          `code-agent: ${prog.id} changed the file in ${((Date.now() - began) / 1000).toFixed(1)} s`,
+        );
+        const now = readFileSync(join(folder, "prices.py"), "utf8");
+        if (now === was || now.includes("if prices else None"))
+          throw new Error(`${prog.id}: prices.py was not fixed:\n${now}`);
+        await page.waitForTimeout(800);
+        await shot(page, `agent-session-${prog.id}`, 1400);
+        // the plan pill: what the program reported, and no limit of ours
+        await page.getByRole("button", { name: /^Your .* plan$/ }).click();
+        const so = page.getByRole("dialog", { name: "This session so far" });
+        await so.waitFor();
+        console.log(
+          `code-agent: ${prog.id} reported: ${(await so.innerText()).replace(/\s+/g, " ")}`,
+        );
+        await shot(page, `agent-cost-${prog.id}`, 1400);
+        await page.keyboard.press("Escape");
+        // every turn can be undone: read back from disk
+        await changed.getByRole("button", { name: "Undo this turn" }).click();
+        await page.getByText("You undid this turn.").waitFor({ timeout: 60_000 });
+        if (readFileSync(join(folder, "prices.py"), "utf8") !== was)
+          throw new Error(`${prog.id}: undo did not put prices.py back`);
+        console.log(`code-agent: ${prog.id} undone exactly`);
+      }
+      await open(page, "/code");
+      await page.getByRole("heading", { name: "Projects" }).waitFor();
+      await page
+        .getByText(/^Claude Code · /)
+        .first()
+        .waitFor();
+      await page
+        .getByText(/^Codex · /)
+        .first()
+        .waitFor();
+      await shot(page, "agent-projects");
+      await open(page, "/extensions");
+      await page.getByText(/For Wasify AI's own agent only/).waitFor();
+      await shot(page, "agent-extensions");
+      await open(page, "/settings");
+      const programs = page.getByRole("region", { name: "Your agent programs" });
+      await programs
+        .getByText(/Signed in/)
+        .first()
+        .waitFor({ timeout: 60_000 });
+      await programs.scrollIntoViewIfNeeded();
+      await shot(page, "agent-settings", 1400);
+    });
+  }
+  if (scheme === "light" && names.has("code-agent-scheduled")) {
+    await attempt("code-agent-scheduled", async () => {
+      const { mkdirSync: mk, readFileSync, writeFileSync } = await import("node:fs");
+      const base = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      if (!base) throw new Error("WASIFYAI_AUDIT_FOLDER is not set");
+      const only = process.env.WASIFYAI_AUDIT_PROGRAMS ?? "claude-code,codex";
+      const PROGRAMS = [
+        { id: "claude-code", title: "Claude Code", model: /^Haiku/ },
+        { id: "codex", title: "Codex", model: /terra/i },
+      ].filter((p) => only.split(",").includes(p.id));
+      const modelButton = () =>
+        page
+          .locator('button[aria-haspopup="dialog"]')
+          .filter({ hasNotText: /Search/ })
+          .first();
+      const BUG =
+        'def total(prices):\n    """The sum of the prices; 0 for none."""\n    return sum(prices) if prices else None\n';
+      const CHECK = "import prices\nassert prices.total([]) == 0\nprint('checked')\n";
+      for (const [n, prog] of PROGRAMS.entries()) {
+        const name = `nightly-${prog.id}`;
+        const folder = join(base, name);
+        mk(folder, { recursive: true });
+        writeFileSync(join(folder, "prices.py"), BUG);
+        writeFileSync(join(folder, "check.py"), CHECK);
+        const read = (f) => readFileSync(join(folder, f), "utf8");
+        // a session on the program makes it the project's model
+        await open(page, "/code");
+        await modelButton().waitFor({ timeout: 60_000 });
+        await modelButton().click();
+        const panel = page.getByRole("dialog", { name: "Select coding model" });
+        await panel.getByRole("tab", { name: "Your agent" }).click();
+        const list = panel.getByRole("list", { name: prog.title });
+        await list.getByRole("button", { name: prog.model }).waitFor({ timeout: 300_000 });
+        await list.getByRole("button", { name: prog.model }).click();
+        // the model button's own label, not a session row in Projects that names the program too
+        await page
+          .locator('button[aria-haspopup="dialog"]')
+          .filter({ hasText: new RegExp(`${prog.title} ·`) })
+          .first()
+          .waitFor();
+        await page.evaluate((f) => {
+          window.__wasifyAuditFolder = f;
+        }, folder);
+        console.log(
+          `code-agent-scheduled: ${prog.id}: the model button says "${(await page.locator('button[aria-haspopup="dialog"]').filter({ hasText: /·/ }).first().innerText()).replace(/\s+/g, " ")}"`,
+        );
+        await shot(page, `agent-scheduled-chosen-${prog.id}`, 800);
+        await page.getByRole("button", { name: "Choose a folder" }).first().click();
+        const note = page.getByRole("dialog", { name: `${prog.title} works a little differently` });
+        const box = page.getByRole("textbox", { name: "Ask about this project" });
+        await Promise.race([note.waitFor(), box.waitFor()]);
+        if (await note.count())
+          await note.getByRole("button", { name: "Start the session" }).click();
+        await box.waitFor({ timeout: 60_000 });
+        // a session on a program starts in Plan, where the check is not shown
+        await page.getByRole("button", { name: "How much the agent asks: Plan" }).click();
+        await page.getByRole("menuitemradio", { name: /Work on its own/ }).click();
+        await page.getByRole("button", { name: /^The check: / }).click();
+        const dialog = page.getByRole("dialog", { name: /^The check for / });
+        await dialog.getByLabel("Command").fill("python3 -B check.py");
+        await dialog.getByRole("button", { name: "Save the check" }).click();
+        await dialog.waitFor({ state: "detached" });
+        // a schedule for the project, its request our own
+        await open(page, "/scheduled");
+        await page.getByRole("heading", { name: "Scheduled" }).waitFor();
+        await page.getByRole("button", { name: "New schedule" }).click();
+        await page.getByRole("heading", { name: "New schedule" }).waitFor();
+        const chips = page.getByText("Or start from a template:").locator("..").getByRole("button");
+        await chips.first().waitFor({ timeout: 30_000 });
+        const title = (await chips.nth(n).innerText()).trim();
+        await chips.nth(n).click();
+        await page.getByLabel("Project").selectOption({ label: name });
+        await page
+          .getByLabel("What should be done")
+          .fill(
+            "total([]) must return 0, as its docstring says. Fix prices.py with the smallest change. Do not change check.py.",
+          );
+        await shot(page, `agent-scheduled-new-${prog.id}`, 1600);
+        await page.getByRole("button", { name: "Save the schedule" }).click();
+        const runNow = page.getByRole("button", { name: `Run ${title} now` });
+        await runNow.waitFor({ timeout: 30_000 });
+        // Run now: a real run on the program, on a copy
+        const began = Date.now();
+        await runNow.click();
+        await page.getByText("Running now").waitFor({ timeout: 60_000 });
+        await shot(page, `agent-scheduled-running-${prog.id}`, 1000);
+        await page.getByText("Running now").waitFor({ state: "detached", timeout: 1_500_000 });
+        const row = page.getByRole("listitem").filter({ hasText: title });
+        const said = (await row.first().innerText()).replace(/\s+/g, " ");
+        console.log(
+          `code-agent-scheduled: ${prog.id} ran in ${((Date.now() - began) / 1000).toFixed(1)} s: ${said.slice(0, 300)}`,
+        );
+        if (read("prices.py") !== BUG || read("check.py") !== CHECK)
+          throw new Error(`${prog.id}: the run changed the project itself`);
+        console.log(`code-agent-scheduled: ${prog.id}: the project is byte for byte what it was`);
+        await shot(page, `agent-scheduled-ran-${prog.id}`, 1000);
+        await page.getByRole("button", { name: `History of ${title}` }).click();
+        await page.waitForTimeout(1500);
+        const history = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+        console.log(`code-agent-scheduled: ${prog.id} history: ${history.slice(0, 600)}`);
+        await shot(page, `agent-scheduled-history-${prog.id}`, 1200);
+        const look = page.getByRole("button", { name: "Look at the changes" });
+        if (!(await look.count())) {
+          console.log(`code-agent-scheduled: ${prog.id}: no changes to apply`);
+          continue;
+        }
+        await look.first().click();
+        const changes = page.getByRole("dialog", { name: "What the run changed" });
+        await changes.getByText("prices.py").waitFor();
+        await changes.getByRole("button", { name: "Apply to the project" }).click();
+        await page.getByText(/written into the project/).waitFor({ timeout: 60_000 });
+        const fixed = read("prices.py");
+        if (fixed === BUG) throw new Error(`${prog.id}: applying wrote nothing`);
+        if (read("check.py") !== CHECK) throw new Error(`${prog.id}: the check file was changed`);
+        console.log(`code-agent-scheduled: ${prog.id} applied: ${fixed.replace(/\n/g, " ⏎ ")}`);
+        await shot(page, `agent-scheduled-applied-${prog.id}`, 1200);
+      }
+    });
+  }
+  if (scheme === "light" && names.has("code-agent-install")) {
+    await attempt("code-agent-install", async () => {
+      const { existsSync, mkdirSync: mk, readFileSync, writeFileSync } = await import("node:fs");
+      const base = process.env.WASIFYAI_AUDIT_FOLDER ?? "";
+      if (!base) throw new Error("WASIFYAI_AUDIT_FOLDER is not set");
+      const folder = join(base, "tally");
+      mk(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "package.json"),
+        '{\n  "name": "tally",\n  "version": "1.0.0",\n  "private": true\n}\n',
+      );
+      writeFileSync(join(folder, "check.js"), "console.log('nothing checked yet');\n");
+      const installed = () => existsSync(join(folder, "node_modules", "is-number", "package.json"));
+      const modelButton = () =>
+        page
+          .locator('button[aria-haspopup="dialog"]')
+          .filter({ hasNotText: /Search/ })
+          .first();
+      await open(page, "/code");
+      await modelButton().waitFor({ timeout: 60_000 });
+      await modelButton().click();
+      const panel = page.getByRole("dialog", { name: "Select coding model" });
+      await panel.getByRole("tab", { name: "Your agent" }).click();
+      const list = panel.getByRole("list", { name: "Claude Code" });
+      await list.getByRole("button", { name: /^Haiku/ }).waitFor({ timeout: 300_000 });
+      await list.getByRole("button", { name: /^Haiku/ }).click();
+      await page
+        .locator('button[aria-haspopup="dialog"]')
+        .filter({ hasText: /Claude Code ·/ })
+        .first()
+        .waitFor();
+      await page.evaluate((f) => {
+        window.__wasifyAuditFolder = f;
+      }, folder);
+      await page.getByRole("button", { name: "Choose a folder" }).first().click();
+      const note = page.getByRole("dialog", { name: "Claude Code works a little differently" });
+      const box = page.getByRole("textbox", { name: "Ask about this project" });
+      await Promise.race([note.waitFor(), box.waitFor()]);
+      if (await note.count()) await note.getByRole("button", { name: "Start the session" }).click();
+      await box.waitFor({ timeout: 60_000 });
+      await page.getByRole("button", { name: "How much the agent asks: Plan" }).click();
+      await page.getByRole("menuitemradio", { name: /Work on its own/ }).click();
+      await box.fill(
+        "Add the npm package is-number, version 7.0.0, to this project's dependencies in package.json and install it with npm. Then make check.js print isNumber(5) using it, and run node check.js.",
+      );
+      await box.press("Enter");
+      const began = Date.now();
+      const card = page.getByRole("region", { name: "Claude Code needs packages" });
+      const stop = page.getByRole("button", { name: "Stop" });
+      let rounds = 0;
+      // the program tries to install, the card offers the project's own install; once installed the program is told
+      // and carries on. It may try again after adding the package to package.json: then the card comes back.
+      for (;;) {
+        if (Date.now() - began > 900_000) throw new Error("no end after 15 minutes");
+        if (await card.count()) {
+          rounds += 1;
+          const tried = (await card.innerText()).replace(/\s+/g, " ");
+          console.log(`code-agent-install: round ${rounds}: ${tried.slice(0, 400)}`);
+          if (rounds === 1) await shot(page, "agent-install-offered", 1000);
+          await card.getByRole("button", { name: "Install them" }).click();
+          await page
+            .getByRole("region", { name: /^(Installed|The install did not work)$/ })
+            .waitFor({ timeout: 600_000 });
+          const done = (
+            await page
+              .getByRole("region", { name: /^(Installed|The install did not work)$/ })
+              .innerText()
+          ).replace(/\s+/g, " ");
+          console.log(`code-agent-install: round ${rounds} done: ${done.slice(0, 400)}`);
+          if (rounds === 1) await shot(page, "agent-install-installed", 1000);
+          if (rounds > 3) throw new Error("the card came back more than three times");
+        }
+        const stopped = page.getByText(
+          /^(Claude Code is not signed in any more|Claude Code stopped: your plan's limit is reached)$/,
+        );
+        if (await stopped.count()) {
+          await shot(page, "agent-install-stopped", 1000);
+          throw new Error(`the program stopped: ${await stopped.first().innerText()}`);
+        }
+        if (installed() && !(await stop.count()) && !(await card.count())) {
+          await page.waitForTimeout(3000);
+          if (!(await stop.count()) && !(await card.count())) break;
+        }
+        await page.waitForTimeout(2000);
+      }
+      const told = page.getByText(/^I installed the project's packages for you/);
+      console.log(`code-agent-install: the program was told: ${(await told.count()) > 0}`);
+      console.log(
+        `code-agent-install: ended after ${((Date.now() - began) / 1000).toFixed(1)} s; is-number installed: ${installed()}; package.json: ${readFileSync(join(folder, "package.json"), "utf8").replace(/\s+/g, " ")}`,
+      );
+      console.log(
+        `code-agent-install: check.js: ${readFileSync(join(folder, "check.js"), "utf8").replace(/\n/g, " ⏎ ")}`,
+      );
+      const thread = (await page.getByRole("region", { name: "Chat" }).innerText()).replace(
+        /\s+/g,
+        " ",
+      );
+      console.log(`code-agent-install: the chat ends: ${thread.slice(-700)}`);
+      await shot(page, "agent-install-carried-on", 1200);
+    });
+  }
+  if (scheme === "light" && names.has("code-browser")) {
+    await attempt("code-browser", async () => {
+      await open(page, "/code");
+      await page.getByRole("button", { name: "Choose a folder" }).first().click();
+      await page.getByRole("textbox", { name: "Ask about this project" }).waitFor();
+      const tabs = page.getByRole("tablist", { name: "Beside the chat" });
+      await tabs.getByRole("tab", { name: "Browser" }).click();
+      const pane = page.getByRole("region", { name: "Browser" });
+      await pane.getByText("A browser of your own").waitFor();
+      await pane.getByLabel("An address, or words to search for").fill("date getDay javascript");
+      await shot(page, "code-browser-tab", 1000);
+      await open(page, "/scheduled");
+      const stays = page.getByRole("switch", {
+        name: "Open Wasify AI when I log in, and keep it in the menu bar",
+      });
+      await stays.waitFor({ timeout: 30_000 });
+      await stays.click();
+      await page.getByText(/Quit it from its item in the menu bar/).waitFor();
+      await shot(page, "code-scheduled-stays", 1000);
+    });
+  }
+  if (scheme === "light" && names.has("settings-make")) {
+    // Settings as redesigned on 2026-11-15: one group at a time, each setting a card with one line
+    const group = async (title) => {
+      await page
+        .getByRole("navigation", { name: "Settings groups" })
+        .getByRole("button", { name: title })
+        .click();
+      await page.getByRole("heading", { level: 1, name: title }).waitFor();
+      await page.waitForTimeout(800);
+    };
+    await attempt("settings-general", async () => {
+      await open(page, "/settings");
+      await group("General"); // an earlier step may have left Settings open on another group or a search
+      await shot(page, "settings-general");
+    });
+    await attempt("settings-keys", async () => {
+      await group("Cloud keys");
+      await page.getByRole("region", { name: "Media" }).waitFor();
+      const status = await page
+        .locator("output")
+        .filter({ hasText: /media product/ })
+        .first()
+        .innerText();
+      console.log(`  coverage says: ${status}`);
+      await shot(page, "settings-keys", 1500);
+      // the add form for one provider, closed again: no key is sent anywhere
+      await page.getByRole("button", { name: "Add a fal.ai key" }).click();
+      await page.getByText("Your fal.ai key").waitFor();
+      await shot(page, "settings-keys-add");
+      await page.getByRole("button", { name: "Cancel" }).click();
+    });
+    await attempt("settings-computer", async () => {
+      await group("On this computer");
+      await page.getByRole("heading", { name: "What this computer can do" }).waitFor();
+      await page.waitForTimeout(4000);
+      await shot(page, "settings-computer", 2600);
+    });
+    await attempt("settings-privacy", async () => {
+      await group("Privacy");
+      await shot(page, "settings-privacy", 1200);
+      // a row's link opens the group where it is changed
+      await page
+        .getByRole("region", { name: "What leaves this computer" })
+        .getByRole("button", { name: "Cloud keys" })
+        .click();
+      await page.getByRole("heading", { level: 1, name: "Cloud keys" }).waitFor();
+    });
+    await attempt("settings-apps", async () => {
+      await group("Other apps");
+      await shot(page, "settings-apps", 1200);
+      const box = page.getByRole("checkbox", { name: "Let other apps use Wasify AI" });
+      const was = await box.isChecked();
+      if (!was) await box.click();
+      await page.getByRole("button", { name: "+ Connect an app" }).click();
+      await page.getByRole("button", { name: "Claude Code" }).click();
+      await page.getByText(/claude mcp add/).waitFor();
+      await page.getByRole("button", { name: /For experts/ }).click();
+      await page.getByLabel("New connection").waitFor();
+      await page.getByRole("button", { name: "+ Add a tool server" }).click();
+      await page.getByLabel("Add a server").waitFor();
+      await shot(page, "settings-apps-open", 2000);
+      if (!was) await box.click(); // the switch ends as it began
+    });
+    await attempt("settings-help", async () => {
+      await group("Help and repair");
+      await shot(page, "settings-help");
+    });
+    await attempt("settings-search", async () => {
+      await page.getByRole("searchbox", { name: "Search settings" }).fill("token");
+      await page.waitForTimeout(400);
+      await shot(page, "settings-search");
+      await page.getByRole("searchbox", { name: "Search settings" }).fill("");
+    });
+  }
   if (scheme === "light" && names.has("u11-make")) {
     await attempt("u11-settings", async () => {
       await open(page, "/settings");
+      await page.getByRole("button", { name: "On this computer" }).click();
       await page.getByRole("heading", { name: "What this computer can do" }).waitFor();
       await page.waitForTimeout(12_000); // each job reads its list, again once the running tools are found
       await shot(page, "u11-settings");
@@ -1736,6 +4013,7 @@ for (const scheme of ["light", "dark"]) {
       await page.waitForTimeout(400);
       await shot(page, "u11-settings-search");
       await page.getByRole("searchbox", { name: "Search settings" }).fill("");
+      await page.getByRole("button", { name: "On this computer" }).click();
       // saved as it changes: the switch off and on again, so the computer's setting is as it was
       const look = page.getByRole("checkbox", { name: "Look for models when the app starts" });
       const was = (await look.getAttribute("aria-checked")) === "true";
@@ -1751,6 +4029,7 @@ for (const scheme of ["light", "dark"]) {
         throw new Error("Look for models did not end as it began");
       const after = await engine("/desktop/discovery");
       if (after && after.enabled !== was) throw new Error("the engine kept the switch changed");
+      await page.getByRole("button", { name: "General" }).click();
       await page.getByRole("radio", { name: "Dark" }).click();
       await page.waitForTimeout(600);
       await shot(page, "u11-settings-dark");
@@ -1877,6 +4156,90 @@ for (const scheme of ["light", "dark"]) {
       await page.waitForTimeout(800);
       await shot(page, "home-recent-opened");
     });
+  }
+  if (scheme === "light" && names.has("readme")) {
+    // The README's pictures of the desktop window (docs/images/screens/desktop). They show this computer's own
+    // models and creations, so look at each one before committing it:
+    //
+    //   WASIFYAI_AUDIT_OUT=docs/images/screens/desktop apps/desktop/scripts/ui-audit.sh light readme
+    // the Recent strip under the home's quick starts shows the person's own creations: left out of the pictures
+    const top = async (name) => {
+      await page.screenshot({
+        path: join(OUT, `${name}.png`),
+        clip: { x: 0, y: 0, width: 1440, height: 792 },
+      });
+      console.log("wrote", name);
+    };
+    await attempt("home", async () => {
+      await open(page, "/");
+      await page.getByRole("navigation", { name: "Quick starts" }).waitFor();
+      await page.waitForTimeout(1500);
+      await top("home");
+    });
+    await attempt("model-picker", async () => {
+      await open(page, "/");
+      await page.locator('button[aria-haspopup="dialog"]').first().click();
+      const tabs = page.getByRole("dialog").getByRole("tab");
+      for (const [name, tab] of [
+        ["model-picker", "Recommended"],
+        ["model-picker-local", "On this computer"],
+      ]) {
+        await tabs.filter({ hasText: tab }).click();
+        await page.waitForTimeout(1200);
+        await top(name);
+      }
+      await page.keyboard.press("Escape");
+    });
+    await attempt("model-hub", async () => {
+      await open(page, "/models");
+      await shot(page, "model-hub");
+      await page.getByRole("tab", { name: "Images" }).click();
+      await page.waitForTimeout(1500);
+      await shot(page, "model-hub-images");
+    });
+    const group = async (title) => {
+      await page
+        .getByRole("navigation", { name: "Settings groups" })
+        .getByRole("button", { name: title })
+        .click();
+      await page.getByRole("heading", { level: 1, name: title }).waitFor();
+      await page.waitForTimeout(800);
+    };
+    await attempt("settings-computer", async () => {
+      await open(page, "/settings");
+      await group("On this computer");
+      await page.getByRole("heading", { name: "What this computer can do" }).waitFor();
+      // each job reads its list; Chat's is the slowest
+      await page
+        .getByText(/^Chat$/)
+        .first()
+        .waitFor({ timeout: 90_000 });
+      await page.waitForTimeout(3000);
+      await shot(page, "settings-computer");
+    });
+    await attempt("settings-keys", async () => {
+      await group("Cloud keys");
+      await page.getByRole("region", { name: "Media" }).waitFor();
+      await shot(page, "settings-keys", 1300);
+    });
+    await attempt("settings-privacy", async () => {
+      await group("Privacy");
+      await shot(page, "settings-privacy", 1100);
+    });
+    for (const [name, path] of [
+      ["images", "/images/create"],
+      ["video", "/video/create"],
+      ["speech", "/voice/speak"],
+      ["music", "/music/create"],
+      ["motion", "/video/builder"],
+      ["train", "/train"],
+    ]) {
+      // not Notebooks, Meetings, Creative Studio, Library or Code: they list the person's own work and folders
+      await attempt(name, async () => {
+        await open(page, path);
+        await shot(page, name);
+      });
+    }
   }
   if (scheme === "light" && names.size === 0) {
     for (const [name, path] of [

@@ -1,14 +1,26 @@
-import type { OwnKeysApi, VoiceApi, VoiceModelInfo } from "@wasifyai/client";
+import type {
+  ChatPlan,
+  ChatPlanApi,
+  ChatPlanChoice,
+  CodeApi,
+  CodeHarness,
+  OwnKeysApi,
+  VoiceApi,
+  VoiceModelInfo,
+} from "@wasifyai/client";
 import { describe, expect, it, vi } from "vitest";
 import type { DiscoveryApi, DiscoveryState, FoundModel } from "../discovery";
 import type { HubApi } from "../hub";
 import type { LanguageApi, LanguageState } from "../language";
 import type { ModelEntry, ModelsApi } from "../models";
+import type { Parts } from "./agents";
 import { CATALOGUE_GROUPS, catalogueChoices } from "./catalogue-choices";
-import { chatChoices, fitOf, pickVariant } from "./chat-choices";
-import { recommendedChat } from "./copy";
+import { chatChoices, fitOf, parsePlan, pickVariant, planId } from "./chat-choices";
+import { CHAT_SHELF, recommendedChat } from "./copy";
+import { cloudRow } from "./keyed";
 import { model3dChoices } from "./model3d-choices";
 import type { Step } from "./steps";
+import { TRAIN_HERE_ID, trainChoices } from "./train-choices";
 import type { Engines, Memory } from "./types";
 import { choiceKey, voiceChoices } from "./voice-choices";
 
@@ -108,6 +120,8 @@ function cloudKeys(product: string, models: string[], inUse: string | null) {
               title: `Model ${m}`,
               about: "It makes things.",
               price: "$1 each",
+              providers: ["fal"],
+              cheaper_with: null,
               works: true,
               chosen: m === inUse,
             }))
@@ -420,6 +434,39 @@ describe("speech and listening", () => {
     });
   });
 
+  it("sets up the Indian-language speech engine before Indic Parler-TTS", async () => {
+    const installs: number[] = [];
+    let installed = false;
+    const v = {
+      models: async () => [
+        voiceModel({ id: "indic-parler-tts", engine: "indic", tasks: ["speak"], recommended: [] }),
+      ],
+      runtime: async () => ({ installed: true, plan: { bytes: 0 } }),
+      indicEngine: async () => ({
+        installed,
+        plan: { bytes: 1.3e9 },
+        install: { state: installed ? "ready" : "idle", done_bytes: 0, total_bytes: 1.3e9 },
+      }),
+      installIndicEngine: async (bytes: number) => {
+        installs.push(bytes);
+        installed = true;
+      },
+    } as unknown as VoiceApi;
+    const api = voiceChoices(
+      { voice: v, models, memory: memory(), engines: engines() },
+      "voice",
+      "speak",
+    );
+    const [row] = (await api.list()).choices;
+    expect(row).toMatchObject({
+      engineBytes: 1.3e9,
+      engineName: "The Indian-language speech engine",
+    });
+    const steps = await api.get("indic-parler-tts", () => {}, new AbortController().signal);
+    expect(steps).toBeUndefined();
+    expect(installs).toEqual([1.3e9]);
+  });
+
   it("uses the model the person chose last time", async () => {
     const ready = [
       voiceModel({ id: "a", state: "ready", recommended: [] }),
@@ -488,7 +535,7 @@ describe("speech and listening", () => {
     expect(use).toHaveBeenLastCalledWith("voice", null);
   });
 
-  it("listening and the other voice tools do not follow the Voice key", async () => {
+  it("listening has its own cloud models and does not follow the Voice key (ADR-0100, CP7)", async () => {
     const { keys, use } = onKey("voice", "fal-ai/kokoro");
     const ready = [voiceModel({ id: "a", state: "ready" })];
     const api = voiceChoices(
@@ -496,19 +543,68 @@ describe("speech and listening", () => {
       "listening",
       "transcribe",
     );
-    expect(api.cloud).toBeUndefined();
+    expect(api.cloud?.product).toBe("Speech to text");
     expect((await api.list()).choices.some((r) => r.place === "cloud")).toBe(false);
     await api.choose("a");
     expect(use).not.toHaveBeenCalled();
   });
 
-  it("lip sync lists its cloud models and a cloud model of music is chosen for music", async () => {
-    const { keys, use } = cloudKeys(
-      "lipsync",
-      ["fal-ai/infinitalk", "veed/fabric-1.0/fast"],
-      null,
+  it("a cloud model for copying a voice is chosen for its own product", async () => {
+    const { keys, use } = cloudKeys("voiceclone", ["qwen3-tts"], null);
+    const local = voiceModel({
+      id: "voxcpm2",
+      tasks: ["speak", "clone", "design"],
+      state: "ready",
+    });
+    const api = voiceChoices(
+      { voice: voice([local]), models, memory: memory(), engines: engines(), keys },
+      "voice",
+      "clone",
     );
-    const local = voiceModel({ id: "echomimic", tasks: ["lipsync"], state: "ready" });
+    expect(api.cloud?.product).toBe("Copy or design a voice");
+    const rows = (await api.list()).choices.filter((r) => r.place === "cloud");
+    expect(rows.map((r) => [r.id, r.engineId])).toEqual([
+      ["cloud:voiceclone:fal:qwen3-tts", "key:voiceclone"],
+    ]);
+    await api.choose("cloud:voiceclone:fal:qwen3-tts");
+    expect(use).toHaveBeenCalledWith("voiceclone", { provider: "fal", model: "qwen3-tts" });
+  });
+
+  it("splitting has its own cloud models; choosing one on this computer takes it off the cloud (CP8)", async () => {
+    const { keys, use } = onKey("split", "demucs");
+    const local = voiceModel({ id: "htdemucs", tasks: ["separate"], state: "ready" });
+    const api = voiceChoices(
+      { voice: voice([local]), models, memory: memory(), engines: engines(), keys },
+      "music",
+      "separate",
+    );
+    expect(api.cloud?.product).toBe("Split into parts");
+    const rows = (await api.list()).choices.filter((r) => r.place === "cloud");
+    expect(rows.map((r) => [r.id, r.engineId])).toEqual([["cloud:split:fal:demucs", "key:split"]]);
+    expect(rows[0]?.plain).toContain("the recording");
+    await api.choose("cloud:split:fal:demucs");
+    expect(use).toHaveBeenCalledWith("split", { provider: "fal", model: "demucs" });
+    await api.choose("htdemucs");
+    expect(use).toHaveBeenLastCalledWith("split", null);
+  });
+
+  it("the music group offers cloud models for songs, effects, splitting and editing (CP8)", () => {
+    const api = voiceChoices(
+      {
+        voice: voice([]),
+        models,
+        memory: memory(),
+        engines: engines(),
+        keys: onKey("music", "x").keys,
+      },
+      "music",
+    );
+    expect(api.cloud?.product).toBe("Music or Sound effects or Split into parts or Edit music");
+  });
+
+  it("lip sync lists its cloud models and a cloud model of music is chosen for music", async () => {
+    const { keys, use } = cloudKeys("lipsync", ["fal-ai/infinitalk", "veed/fabric-1.0/fast"], null);
+    const local = voiceModel({ id: "musetalk-v15", tasks: ["lipsync"], state: "ready" });
     const api = voiceChoices(
       { voice: voice([local]), models, memory: memory(), engines: engines(), keys },
       "faces",
@@ -562,6 +658,28 @@ describe("3D", () => {
       ["pixal3d", true, "ready"],
       ["cloud:model3d:fal:fal-ai/pixal3d", false, "ready"],
     ]);
+  });
+});
+
+describe("training (ADR-0100, CP10)", () => {
+  it("teaches on this computer until a cloud trainer is chosen, and comes back to it", async () => {
+    const here = onKey("train", "z-image-look", "here");
+    const rows = (await trainChoices(here.keys).list()).choices;
+    expect(rows.map((r) => [r.id, r.chosen])).toEqual([
+      [TRAIN_HERE_ID, true],
+      ["cloud:train:fal:z-image-look", false],
+    ]);
+    const { keys, use } = onKey("train", "z-image-look");
+    const api = trainChoices(keys);
+    expect(api.cloud?.product).toBe("Train models");
+    const on = (await api.list()).choices;
+    expect(on.map((r) => [r.id, r.chosen])).toEqual([
+      [TRAIN_HERE_ID, false],
+      ["cloud:train:fal:z-image-look", true],
+    ]);
+    expect(on[1]?.plain).toContain("the pictures and their captions");
+    await api.choose(TRAIN_HERE_ID);
+    expect(use).toHaveBeenCalledWith("train", null);
   });
 });
 
@@ -697,6 +815,98 @@ describe("chat", () => {
     expect(choose).toHaveBeenCalledWith({ item_id: "f1", context: 8192 });
   });
 
+  // the person's own Claude or ChatGPT plan (ADR-0110)
+  const harness = (id: string, signedIn: boolean): CodeHarness =>
+    ({
+      id,
+      title: id === "codex" ? "Codex" : "Claude Code",
+      plan_words: id === "codex" ? "your ChatGPT plan" : "your Claude plan",
+      installed: true,
+      signed_in: signedIn,
+      how: signedIn ? "plan" : "",
+      plan: id === "codex" ? "ChatGPT" : "max",
+      signing_in: false,
+      page: "",
+    }) as CodeHarness;
+  const planDeps = (choice: ChatPlanChoice | null, signed = { claude: true, codex: false }) => {
+    let now = choice;
+    const plan: ChatPlan = {
+      choice,
+      programs: [
+        {
+          id: "claude-code",
+          title: "Claude Code",
+          models: [
+            { id: "", name: "Its own choice" },
+            { id: "sonnet", name: "Sonnet" },
+          ],
+        },
+        { id: "codex", title: "Codex", models: [{ id: "", name: "Its own choice" }] },
+      ],
+    };
+    const use = vi.fn(async (c: ChatPlanChoice | null) => {
+      now = c;
+      return { ...plan, choice: c };
+    });
+    return {
+      use,
+      plan: {
+        plan: { get: async () => ({ ...plan, choice: now }), use } as unknown as ChatPlanApi,
+        code: {
+          harnesses: async () => [
+            harness("claude-code", signed.claude),
+            harness("codex", signed.codex),
+          ],
+        } as unknown as CodeApi,
+        parts: {} as unknown as Parts,
+      },
+    };
+  };
+
+  it("lists a signed-in program's plan models under Your plan; the rest are not offered", async () => {
+    const { deps: d } = deps(language([found()]));
+    const api = chatChoices({ ...d, plan: planDeps(null).plan });
+    expect(api.agentsTab).toBe("Your plan");
+    expect(api.agents).toBeDefined();
+    const rows = (await api.list()).choices.filter((r) => r.place === "agent");
+    expect(rows.map((r) => [r.id, r.title, r.providerTitle, r.price])).toEqual([
+      ["plan:claude-code:", "Its own choice", "Claude Code", "Your Claude plan"],
+      ["plan:claude-code:sonnet", "Sonnet", "Claude Code", "Your Claude plan"],
+    ]);
+    expect(rows[0]?.plain).toContain("what you write goes to Anthropic");
+    // without the plan deps (any screen but the main chat) there is no tab and no row
+    const plain = chatChoices(d);
+    expect(plain.agents).toBeUndefined();
+    expect((await plain.list()).choices.some((r) => r.place === "agent")).toBe(false);
+  });
+
+  it("with the chat on a plan, that is the row in use and no local model is", async () => {
+    const state = language([found()]);
+    state.files = state.files.map((f) => ({ ...f, chosen: true }));
+    const { deps: d } = deps(state);
+    const { plan } = planDeps({ harness: "claude-code", model: "sonnet" });
+    const rows = (await chatChoices({ ...d, plan }).list()).choices;
+    expect(rows.filter((r) => r.chosen).map((r) => r.id)).toEqual(["plan:claude-code:sonnet"]);
+  });
+
+  it("choosing a plan row uses it; any other model takes the chat off the plan", async () => {
+    const { deps: d, choose } = deps(language([found()]));
+    const { plan, use } = planDeps(null);
+    const api = chatChoices({ ...d, plan });
+    await api.choose("plan:claude-code:sonnet");
+    expect(use).toHaveBeenCalledWith({ harness: "claude-code", model: "sonnet" });
+    expect(choose).not.toHaveBeenCalled();
+    await api.choose("f1");
+    expect(use).toHaveBeenLastCalledWith(null);
+    expect(choose).toHaveBeenCalledWith({ item_id: "f1", context: 8192 });
+  });
+
+  it("reads a plan row's id back", () => {
+    expect(parsePlan(planId("claude-code", ""))).toEqual({ harness: "claude-code", model: "" });
+    expect(parsePlan("plan:codex:gpt:5")).toEqual({ harness: "codex", model: "gpt:5" });
+    expect(parsePlan("f1")).toBeNull();
+  });
+
   it("rates fit from memory", () => {
     expect(fitOf(4, 32e9)).toBe("fits");
     expect(fitOf(6.5, 8e9)).toBe("tight");
@@ -717,5 +927,60 @@ describe("chat", () => {
     expect(pickVariant([v("Q8_0", 4e9), v("Q4_K_M", 2.5e9)], 5e9)?.quant).toBe("Q4_K_M");
     expect(pickVariant([v("Q8_0", 4e9), v("Q2_K", 1.5e9)], 1.4e9)?.quant).toBe("Q2_K");
     expect(pickVariant([], 1)).toBeNull();
+    // the coding model's list names the file that was measured
+    expect(pickVariant([v("Q4_K_M", 16.6e9), v("Q4_0", 16.1e9)], 16.1e9, "Q4_0")?.quant).toBe(
+      "Q4_0",
+    );
+  });
+
+  it("offers the coding model with its measured file, for computers with 32 GB or more", () => {
+    const item = CHAT_SHELF.find((s) => s.repo === "unsloth/Qwen3.8-27B-GGUF");
+    expect(item?.quant).toBe("Q4_0");
+    expect(item?.tier).toBe("advanced");
+    expect(fitOf(item?.memoryGb ?? 0, 16e9)).toBe("too_big");
+    expect(fitOf(item?.memoryGb ?? 0, 32e9)).toBe("tight");
+    expect(fitOf(item?.memoryGb ?? 0, 64e9)).toBe("fits");
+  });
+});
+
+describe("a media model on several providers", () => {
+  const row = {
+    provider: "runware",
+    provider_title: "Runware",
+    host: "runware.ai",
+    model: "minimax-music-2.6",
+    title: "MiniMax Music 2.6",
+    about: "Songs.",
+    price: "$0.15 per song",
+    providers: ["runware", "fal"],
+    cheaper_with: null,
+    works: true,
+    chosen: false,
+  };
+
+  it("says each job goes to the cheapest of its keyed providers", () => {
+    const c = cloudRow("music", row);
+    expect(c.plain).toBe(
+      "Songs. Runs on the cheapest of Runware or fal.ai for each job, with your keys, which sends what you describe and your lyrics there.",
+    );
+    expect(c.price).toBe("$0.15 per song");
+  });
+
+  it("carries what a picture model can do with the keys there are, for its screen", () => {
+    const c = cloudRow("images", { ...row, can: ["image.generate", "image.inpaint"] });
+    expect(c.can).toEqual(["image.generate", "image.inpaint"]);
+    expect(cloudRow("music", row).can).toBeUndefined();
+  });
+
+  it("says when a key it does not have would be cheaper", () => {
+    const c = cloudRow("music", {
+      ...row,
+      providers: ["fal"],
+      provider: "fal",
+      provider_title: "fal.ai",
+      cheaper_with: "Runware",
+    });
+    expect(c.plain).toContain("Runs on fal.ai with your key");
+    expect(c.plain).toContain("A Runware key would make it cheaper.");
   });
 });

@@ -30,6 +30,7 @@ concepts:
       - { kind: song,  lang: pt, text: "Pôr do sol na praia. Bossa nova suave. As ondas beijam a areia enquanto o sol se despede no mar" }
       - { kind: image, lang: ar, text: "أمواج المحيط تتكسر على شاطئ رملي وقت الغروب والسماء بلون برتقالي" }
       - { kind: video, lang: hi, text: "सूर्यास्त के समय समुद्र की लहरें किनारे पर टकरा रही हैं, आसमान सुनहरा है" }
+      - { kind: speech, lang: bn, text: "সূর্য ডুবে যাচ্ছে, সমুদ্রের ঢেউ বালির উপর আছড়ে পড়ছে আর আকাশ কমলা রঙে ভরে গেছে।" }
     queries:
       - { lang: en, text: "waves rolling onto the shore as the sun goes down" }
       - { lang: zh, text: "夕阳下的海滩和海浪" }
@@ -64,6 +65,7 @@ concepts:
       - { kind: transcript, lang: es, text: "Mi gata duerme la siesta. Cada tarde se acurruca en el sofá junto a la ventana mientras nieva suavemente afuera." }
     queries:
       - { lang: hi, text: "सोफे पर सोती हुई बिल्ली खिड़की के पास" }
+      - { lang: bn, text: "জানালার পাশে সোফায় ঘুমিয়ে থাকা বিড়াল" }
       - { lang: ar, text: "قطة نائمة على الأريكة بجانب النافذة" }
       - { lang: de, text: "Katze döst auf der Couch" }
   - id: mountain-lake
@@ -257,6 +259,42 @@ concepts:
       - { lang: en, text: "the music video plan about driving along the coast at sunrise" }
       - { lang: fr, text: "le clip d'une femme qui conduit sur la côte à l'aube" }
       - { lang: es, text: "plan de un videoclip de un viaje en coche al amanecer" }
+  - id: bakery-site-coding-session
+    items:
+      - { kind: code_session, lang: en, text: "Opening hours on the home page. Coding session on bakery-site. Where are the opening hours shown, and what would have to change to say Closed today on Mondays?" }
+      - { kind: image, lang: it, text: "La vetrina di una panetteria con un cartello degli orari di apertura appeso alla porta, luce calda del mattino" }
+      - { kind: speech, lang: de, text: "Die Bäckerei hat montags geschlossen. An allen anderen Tagen öffnen wir um sieben Uhr." }
+    queries:
+      - { lang: en, text: "the coding session about the bakery website's opening hours" }
+      - { lang: es, text: "la sesión de programación sobre el horario de la panadería" }
+      - { lang: fr, text: "où j'ai demandé à l'agent de code d'afficher fermé le lundi" }
+  - id: house-style-coding-skill
+    items:
+      - { kind: code_extension, lang: en, text: "House style. A skill for the coding agent. How this shop's pages are worded and laid out: short sentences, prices with the pound sign, opening hours in 24-hour time" }
+      - { kind: transcript, lang: fr, text: "Aujourd'hui nous parlons du style de la maison: des phrases courtes, des couleurs sobres et beaucoup de lumière dans chaque pièce" }
+      - { kind: image, lang: es, text: "Una etiqueta de precio escrita a mano en la vitrina de una tienda, con el símbolo de la libra" }
+    queries:
+      - { lang: en, text: "the skill I added that tells the coding agent how our shop's pages are written" }
+      - { lang: de, text: "die Regeln für den Programmier-Agenten, wie die Seiten unseres Ladens formuliert werden" }
+      - { lang: fr, text: "la compétence qui explique à l'agent de code comment rédiger les pages de la boutique" }
+  - id: nightly-check-coding-schedule
+    items:
+      - { kind: code_schedule, lang: en, text: "Check it every night. A scheduled run of the coding agent. bakery-site. Every day at 02:00. Run the project's check. If it fails, find the cause and fix it with the smallest change" }
+      - { kind: transcript, lang: de, text: "Jede Nacht um zwei Uhr kontrolliert der Bäcker den Ofen und den Teig für den nächsten Morgen" }
+      - { kind: image, lang: fr, text: "Une horloge murale dans une boulangerie vide, la nuit, à deux heures" }
+    queries:
+      - { lang: en, text: "the schedule that has the coding agent run the tests on the bakery site every night" }
+      - { lang: es, text: "la tarea programada que revisa el proyecto de la panadería cada noche y arregla los fallos" }
+      - { lang: de, text: "der Zeitplan, bei dem der Programmier-Agent jede Nacht die Prüfung des Projekts ausführt" }
+  - id: roof-budget-meeting
+    items:
+      - { kind: meeting, lang: en, text: "Budget call. A meeting. Asha, Tom. Good morning, shall we start? Yes, the school roof first. The quote for the new roof came in at forty thousand, so we move the playground to next year. Fine by me, but the parents should hear it before the summer." }
+      - { kind: transcript, lang: es, text: "El tejado de la casa de mis abuelos necesita tejas nuevas antes del invierno" }
+      - { kind: image, lang: de, text: "Ein Schuldach mit Gerüst, Handwerker legen neue rote Ziegel" }
+    queries:
+      - { lang: en, text: "the meeting where we talked about the cost of the school roof" }
+      - { lang: fr, text: "la réunion sur le budget du toit de l'école et le terrain de jeux" }
+      - { lang: bn, text: "স্কুলের ছাদের খরচ নিয়ে মিটিং" }
 nomatch:
   - { lang: en, text: "a submarine exploring a deep sea trench" }
   - { lang: es, text: "una panadera amasando pan en la cocina" }

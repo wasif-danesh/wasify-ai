@@ -3,11 +3,15 @@ import {
   AudioLines,
   BookOpen,
   Box,
+  CalendarClock,
   Clapperboard,
+  CodeXml,
   GraduationCap,
   type LucideIcon,
   Mic,
+  Puzzle,
   Shapes,
+  Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../cn";
@@ -17,7 +21,7 @@ import { clamp2, coverTile } from "../styles";
 import { clock } from "../voice/format";
 import { NavLink } from "./NavLink";
 import { styleTags, timeAgo } from "./format";
-import { type CreationsNav, type Entry, KIND_LABEL, toRow } from "./model";
+import { type CreationsNav, type Entry, KIND_LABEL, toRow, trackLabel } from "./model";
 
 /** One card in My creations: a cover, what kind it is, a title, a few tags and when it was made. */
 function Card({
@@ -83,6 +87,10 @@ const ICON: Partial<Record<Entry["kind"], LucideIcon>> = {
   model3d: Box,
   composition: Shapes,
   creative_project: Clapperboard,
+  code_session: CodeXml,
+  code_extension: Puzzle,
+  code_schedule: CalendarClock,
+  meeting: Users,
   notebook: BookOpen,
   taught: GraduationCap,
 };
@@ -211,7 +219,7 @@ export function CreationCard({
       nav={nav}
       to={entry}
       onOpen={onOpen}
-      kind="Music"
+      kind={trackLabel(entry.song)}
       cover={
         <div
           className={cn(picture, "grid place-items-center p-4 text-primary-foreground")}

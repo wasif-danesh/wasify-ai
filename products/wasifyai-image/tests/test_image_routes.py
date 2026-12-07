@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -226,3 +227,37 @@ def test_a_picture_says_what_it_was_made_from_and_the_list_finds_what_was_made_f
         "images": [],
         "next_before": None,
     }
+
+
+# ---- what made it (ADR-0111) ----------------------------------------------------------------
+
+MADE = {
+    "model": "nano-banana-pro", "title": "Nano Banana Pro", "where": "cloud", "provider": "runware",
+    "provider_title": "Runware", "cost": 0.138, "cost_from": "charged", "seconds": 21.0,
+}  # fmt: skip
+
+
+def admin_identity(x_user: str = Header("u1"), x_tenant: str = Header("t1")) -> Identity:
+    return Identity(tenant_id=x_tenant, user_id=x_user, role="admin")
+
+
+@pytest.mark.parametrize(
+    ("who", "desktop", "priced"),
+    [(identity, False, False), (admin_identity, False, True), (identity, True, True)],
+)
+def test_the_price_is_sent_to_an_admin_or_on_the_desktop(tmp_path, who, desktop, priced):
+    store = InMemoryImageStore()
+    store.images = [replace(image(1), made_with=MADE), image(2)]
+    app = FastAPI()
+    app.state.services = EngineServices()
+    app.state.services.storage = ScopedStorage(memory_storage())
+    if desktop:
+        app.state.services.desktop_dir = tmp_path
+    app.include_router(
+        build_routes(RouteDeps(app.state.services, who), store), prefix="/products/wasifyai-image"
+    )
+    c = TestClient(app)
+    got = {i["id"]: i["made_with"] for i in c.get(BASE).json()["images"]}
+    assert got[uid(2)] is None  # made before there was a record
+    assert got[uid(1)]["title"] == "Nano Banana Pro" and got[uid(1)]["provider"] == "runware"
+    assert ("cost" in got[uid(1)]) is priced and ("cost_from" in got[uid(1)]) is priced

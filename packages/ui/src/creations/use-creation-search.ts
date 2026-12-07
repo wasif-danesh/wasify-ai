@@ -34,6 +34,10 @@ async function cards(
       model3d: ids("model3d"),
       composition: ids("composition"),
       creative_project: ids("creative_project"),
+      code_session: ids("code_session"),
+      code_extension: ids("code_extension"),
+      code_schedule: ids("code_schedule"),
+      meeting: ids("meeting"),
       notebook: ids("notebook"),
       taught: response.results.filter((r) => taught.has(r.kind)).map((r) => r.id),
     },
@@ -91,6 +95,34 @@ async function cards(
       id: composition.id,
       createdAt: composition.updated_at || composition.created_at,
       composition,
+    });
+  for (const session of found.others.codeSessions)
+    byKey.set(`code_session:${session.id}`, {
+      kind: "code_session",
+      id: session.id,
+      createdAt: session.updated_at || session.created_at,
+      session,
+    });
+  for (const extension of found.others.codeExtensions)
+    byKey.set(`code_extension:${extension.id}`, {
+      kind: "code_extension",
+      id: extension.id,
+      createdAt: extension.added_at ?? "",
+      extension,
+    });
+  for (const schedule of found.others.codeSchedules)
+    byKey.set(`code_schedule:${schedule.id}`, {
+      kind: "code_schedule",
+      id: schedule.id,
+      createdAt: schedule.created_at,
+      schedule,
+    });
+  for (const meeting of found.others.meetings)
+    byKey.set(`meeting:${meeting.id}`, {
+      kind: "meeting",
+      id: meeting.id,
+      createdAt: meeting.created_at,
+      meeting,
     });
   for (const project of creativeProjects)
     byKey.set(`creative_project:${project.id}`, {

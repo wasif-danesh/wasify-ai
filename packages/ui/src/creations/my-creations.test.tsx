@@ -19,6 +19,10 @@ const NONE = {
   models3d: [],
   compositions: [],
   creativeProjects: [],
+  codeSessions: [],
+  codeExtensions: [],
+  codeSchedules: [],
+  meetings: [],
   notebooks: [],
   taught: [],
 };
@@ -262,6 +266,140 @@ describe("the Library", () => {
     ]);
     await waitFor(() => expect(screen.queryByRole("link", { name: /Autumn/ })).toBeNull());
     expect(screen.getByRole("link", { name: /Rainy day/ })).toBeInTheDocument();
+  });
+
+  it("lists a coding session with a filter of its own, named by what was asked", async () => {
+    const user = userEvent.setup();
+    const others = {
+      ...NONE,
+      codeSessions: [
+        {
+          id: "c1",
+          title: "Where are the opening hours shown?",
+          folder: "/Users/me/Projects/bakery-site",
+          project: "bakery-site",
+          mode: "plan" as const,
+          model: "claude-sonnet-5-5",
+          state: "done" as const,
+          working: false,
+          waiting: false,
+          result: "" as const,
+          turns: 1,
+          answer: "",
+          ended: "finished" as const,
+          cost_usd: 0.2,
+          cost_limit_usd: 5,
+          model_calls: 4,
+          tokens_in: 0,
+          tokens_out: 0,
+          created_at: when,
+          updated_at: when,
+        },
+      ],
+    };
+    render(<MyCreations api={api(Promise.resolve(recent({ others })))} nav={nav()} />);
+    expect(
+      await screen.findByRole("link", { name: /Where are the opening hours shown/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Coding sessions/ }));
+    expect(screen.queryByRole("link", { name: /Rainy day/ })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: /Where are the opening hours shown/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists a skill the person added for the coding agent, with a filter of its own", async () => {
+    const user = userEvent.setup();
+    const others = {
+      ...NONE,
+      codeExtensions: [
+        {
+          id: "e1",
+          kind: "skill" as const,
+          source: "added" as const,
+          name: "house-style",
+          title: "House style",
+          description: "How this shop's pages are worded and laid out.",
+          triggers: ["prices"],
+          needs: "",
+          default_on: false,
+          on: null,
+          added_at: when,
+        },
+      ],
+    };
+    render(<MyCreations api={api(Promise.resolve(recent({ others })))} nav={nav()} />);
+    expect(await screen.findByRole("link", { name: /House style/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Coding skills/ }));
+    expect(screen.queryByRole("link", { name: /Rainy day/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /House style/ })).toBeInTheDocument();
+  });
+
+  it("lists a schedule of the coding agent, with a filter of its own", async () => {
+    const user = userEvent.setup();
+    const others = {
+      ...NONE,
+      codeSchedules: [
+        {
+          id: "sc1",
+          title: "Check it every night",
+          request: "Run the project's check.",
+          workspace_id: "w1",
+          project: "bakery-site",
+          rule: { kind: "daily" as const, time: "02:00" },
+          rule_words: "Every day at 02:00",
+          time_zone: "Europe/London",
+          enabled: true,
+          run_when_missed: true,
+          model: "",
+          next_due: null,
+          running: false,
+          last: null,
+          created_at: when,
+        },
+      ],
+    };
+    render(<MyCreations api={api(Promise.resolve(recent({ others })))} nav={nav()} />);
+    expect(await screen.findByRole("link", { name: /Check it every night/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Coding schedules/ }));
+    expect(screen.queryByRole("link", { name: /Rainy day/ })).toBeNull();
+    expect(screen.getByText(/bakery-site · Every day at 02:00/)).toBeInTheDocument();
+  });
+
+  it("lists a meeting with its length and speakers, under its own filter", async () => {
+    const user = userEvent.setup();
+    const others = {
+      ...NONE,
+      meetings: [
+        {
+          id: "m1",
+          title: "Budget call",
+          source_name: "budget.m4a",
+          source: "file" as const,
+          status: "done" as const,
+          stage: "",
+          progress: 1,
+          error: null,
+          language: "",
+          model_id: "parakeet",
+          seconds: 1050,
+          speakers: [
+            { key: "S1", default: "Speaker 1", name: "Asha", seconds: 600 },
+            { key: "S2", default: "Speaker 2", name: "Speaker 2", seconds: 450 },
+          ],
+          text: "Good morning",
+          elapsed_s: 30,
+          created_at: when,
+          finished_at: when,
+          live: false,
+        },
+      ],
+    };
+    render(<MyCreations api={api(Promise.resolve(recent({ others })))} nav={nav()} />);
+    expect(await screen.findByRole("link", { name: /Budget call/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Meetings/ }));
+    expect(screen.queryByRole("link", { name: /Rainy day/ })).toBeNull();
+    expect(screen.getByText(/17:30 · 2 speakers/)).toBeInTheDocument();
   });
 
   it("lists the tools' own kinds with a filter once there is one", async () => {

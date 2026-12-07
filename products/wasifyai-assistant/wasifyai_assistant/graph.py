@@ -66,6 +66,7 @@ from wasifyai_assistant.tools import (
     EDITED,
     EXTERNAL_TOOLS,
     MOVED_ON,
+    MOVED_ON_MODEL,
     ORIGIN,
     POLICY,
     PROPOSE,
@@ -97,8 +98,13 @@ SYSTEM_PROMPT = (
     "When the person asks how to do something, whether the app can, or what the app or one of "
     "its screens is or can do, call how_to and app_status, then answer only from what they "
     "return and from the screens listed below: give the steps, name the screens and fields "
-    "exactly as written, and say which step this computer is missing. Never describe a "
-    "feature that is not in the guides, and never answer about the app from general knowledge. "
+    "exactly as written, and say which step this computer is missing. Never invent a feature "
+    "or steps the guides do not give, and never answer about the app from general knowledge; "
+    "but never say the app cannot do something unless a guide or a tool says so: when the "
+    "guides do not cover it, say you are not sure and name the closest screen. "
+    "This chat itself takes attached files (the + under the message box: pictures, PDFs, "
+    "Word and other documents) and searches the internet when the person switches Search on; "
+    "Settings is at the bottom of the menu. "
     "End such an answer by offering to do it for them. "
     "When the person asks you to make, change or get something (draw, paint, say, compose, "
     "make a video), call propose_action at once with the action's id and its params, without "
@@ -106,7 +112,8 @@ SYSTEM_PROMPT = (
     "Ask for a required field you do not have instead of guessing; if the tool says what to fix, "
     "fix it and propose again. Use open_screen when a screen is the better place. Use a tool "
     "only when the person asks for it. Never say you made something unless a tool reported that "
-    "it did."
+    "it did. Always write a short answer before a card: answer every question in the message "
+    "and say what the card will do. Propose each thing once per message."
 )
 
 WEB_PROMPT = (
@@ -140,7 +147,10 @@ def external_prompt(names: list[str] | None) -> str:
     return EXTERNAL_PROMPT.format(names=", ".join(names)) if names else NO_SERVERS_PROMPT
 
 
-NO_ANSWER_REPLY = "I did not do that, because it was not approved."
+NO_ANSWER_REPLY = (
+    "I have not done that: the card was not answered. "
+    "Say if you still want it and I will ask again."
+)
 ESTIMATE_SAMPLE = 200  # audit entries read to find this person's last runs of an action
 # the chat's setting (ADR-0071 decision 5) as the executor's policy
 POLICIES = {"ask": ASK, "ask_costly": ApprovalPolicy(make="ask_costly"), "auto": POLICY}
@@ -206,6 +216,23 @@ def reasoning_part(thought: str) -> list[dict[str, Any]]:
     """The model's thinking as a stored part (shown collapsed; `model_messages` never reads it, so
     it is not given back to the model on the next turn)."""
     return [{"type": "reasoning", "text": thought}] if thought.strip() else []
+
+
+def has_words(parts: list[dict[str, Any]]) -> bool:
+    return any(p.get("type") == "text" and str(p.get("text") or "").strip() for p in parts)
+
+
+def card_line(card: dict[str, Any]) -> str:
+    """The line said above a card the model asked for without a word: what it is, and that the
+    person decides."""
+    what = str(card.get("summary") or card.get("title") or "this").strip().rstrip(".")
+    return f"I'd like to do this for you: {what}. Check the details on the card and decide."
+
+
+def with_words(parts: list[dict[str, Any]], line: str) -> list[dict[str, Any]]:
+    """The message's parts with `line` after its thinking and before its tool calls."""
+    at = next((i for i, p in enumerate(parts) if p.get("type") != "reasoning"), len(parts))
+    return [*parts[:at], {"type": "text", "text": line}, *parts[at:]]
 
 
 def title_from(text: str) -> str:
@@ -601,6 +628,7 @@ def build_assistant_graph(
         start = int(saved.get("index", 0))
         results: list[dict[str, Any]] = list(saved.get("results", []))
         tool_row: str | None = saved.get("tool_row")
+        round_parts: list[dict[str, Any]] = list(saved.get("round_parts") or [])
         skip_rest = False  # the person moved on without answering: nothing else runs this turn
 
         async def add_reply(parts: list[dict[str, Any]]) -> Any:
@@ -788,6 +816,7 @@ def build_assistant_graph(
                         }
                     )  # fmt: skip
                 await add_reply(parts)
+                round_parts = parts
                 results, start, tool_row = [], 0, None
 
             for i in range(start, len(pending)):
@@ -803,7 +832,7 @@ def build_assistant_graph(
                 outcome: ToolOutcome | None = None
                 found: ToolOutcome | ActionResult | None = None
                 if skip_rest:
-                    outcome = ToolOutcome("refused", {"message": MOVED_ON}, MOVED_ON)
+                    outcome = ToolOutcome("refused", {"message": MOVED_ON}, MOVED_ON_MODEL)
                 elif answered:
                     executor = caps.extras["actions"]
                     who = Identity(tenant_id=ctx.tenant_id, user_id=ctx.user_id)
@@ -820,7 +849,7 @@ def build_assistant_graph(
                         edited = {**unshown, **edited}
                     if decision.get("expired"):
                         skip_rest = True
-                        outcome = ToolOutcome("refused", {"message": MOVED_ON}, MOVED_ON)
+                        outcome = ToolOutcome("refused", {"message": MOVED_ON}, MOVED_ON_MODEL)
                     elif not approved:
                         outcome = ToolOutcome("refused", {"message": DECLINED}, DECLINED)
                     elif (
@@ -852,6 +881,15 @@ def build_assistant_graph(
                             executor, found.action_id, str(found.approval_id),
                             provenance_of(taint_from),
                         )  # fmt: skip
+                        if not has_words(round_parts):
+                            # the model asked with no words: the card is not left to explain
+                            # itself (a third of the cards in the test runs of 2026-11-21)
+                            line = card_line(card)
+                            write({"type": "token", "node": "agent", "text": line})
+                            round_parts = with_words(round_parts, line)
+                            await store.set_parts(
+                                ctx.tenant_id, ctx.user_id, conv_id, str(last_id), round_parts
+                            )
                         part = {
                             "type": "interrupt", "kind": "confirm_action", "status": "pending",
                             "tool_call_id": c["id"], "approval_id": found.approval_id,
@@ -864,7 +902,7 @@ def build_assistant_graph(
                             "openable": sorted(openable), "calls": pending,
                             "index": i, "results": results, "tool_row": tool_row,
                             "awaiting_call": c["id"], "approval_id": found.approval_id,
-                            "interrupt_part": part,
+                            "interrupt_part": part, "round_parts": round_parts,
                         }  # fmt: skip
                         ask = {"kind": "confirm_action", "tool_call_id": c["id"], **card}
                         return {"loop": loop, "awaiting": ask, "decision": {}}

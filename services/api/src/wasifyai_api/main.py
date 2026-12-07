@@ -24,15 +24,18 @@ from wasifyai_api.admin_workers import router as admin_workers_router
 from wasifyai_api.assemble import ApiServices, Injected, run_engine
 from wasifyai_api.attachments import router as attachments_router
 from wasifyai_api.auth import MIN_SECRET_BYTES
+from wasifyai_api.coding_gateway import router as coding_gateway_router
 from wasifyai_api.components.routes import router as components_router
 from wasifyai_api.config import get_settings
 from wasifyai_api.creations import router as creations_router
 from wasifyai_api.decision_setup import router as decision_setup_router
 from wasifyai_api.desktop import files_router
 from wasifyai_api.desktop_audio import router as desktop_audio_router
+from wasifyai_api.desktop_coding import router as desktop_coding_router
 from wasifyai_api.desktop_discovery import router as desktop_discovery_router
 from wasifyai_api.desktop_events import router as desktop_events_router
 from wasifyai_api.desktop_hub import router as desktop_hub_router
+from wasifyai_api.desktop_indic import router as desktop_indic_router
 from wasifyai_api.desktop_lipsync import router as desktop_lipsync_router
 from wasifyai_api.desktop_llm import router as desktop_llm_router
 from wasifyai_api.desktop_model3d import router as desktop_model3d_router
@@ -52,10 +55,12 @@ from wasifyai_api.metrics import MetricsMiddleware
 from wasifyai_api.metrics import serve as serve_metrics
 from wasifyai_api.models_in_use import router as models_in_use_router
 from wasifyai_api.own_keys import router as own_keys_router
+from wasifyai_api.plan_chat_routes import router as plan_chat_router
 from wasifyai_api.routes import router
 from wasifyai_api.run_tracing import TracingMiddleware
 from wasifyai_api.service_styles import admin_router as admin_styles_router
 from wasifyai_api.service_styles import router as styles_router
+from wasifyai_api.setup_groups import router as setup_groups_router
 from wasifyai_api.training_setup import router as training_setup_router
 from wasifyai_api.uploads import router as uploads_router
 from wasifyai_api.video_setup import router as video_setup_router
@@ -160,11 +165,16 @@ def create_app(given: Injected | None = None) -> FastAPI:
     app.include_router(attachments_router)
     app.include_router(creations_router)
     app.include_router(models_in_use_router)
+    # the person's own keys on the desktop; on the web the service's media keys, for an admin only
+    # (Admin › Media, CP11; the routes check it). Mounted on the desktop alone until 2026-11-20, so
+    # the web's Admin › Media answered "Not Found"
+    app.include_router(own_keys_router)
     if desktop_profile:
         app.include_router(files_router)
         app.include_router(desktop_models_router)
         app.include_router(desktop_audio_router)
         app.include_router(desktop_lipsync_router)
+        app.include_router(desktop_indic_router)
         app.include_router(desktop_video_builder_router)
         app.include_router(desktop_model3d_router)
         app.include_router(training_setup_router)
@@ -174,9 +184,12 @@ def create_app(given: Injected | None = None) -> FastAPI:
         app.include_router(desktop_save_router)
         app.include_router(desktop_discovery_router)
         app.include_router(desktop_styles_router)
+        app.include_router(setup_groups_router)
         app.include_router(desktop_llm_router)
+        app.include_router(desktop_coding_router)
+        app.include_router(plan_chat_router)
+        app.include_router(coding_gateway_router)
         app.include_router(desktop_hub_router)
-        app.include_router(own_keys_router)
         app.include_router(components_router)
         app.include_router(diagnostics_router)
 

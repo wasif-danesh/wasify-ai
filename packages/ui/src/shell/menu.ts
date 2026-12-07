@@ -8,11 +8,15 @@
 import {
   BookOpen,
   Box,
+  CalendarClock,
   Clapperboard,
+  CodeXml,
+  Contact,
   FilePlus2,
   FileText,
   Film,
   FlaskConical,
+  FolderOpen,
   Headphones,
   Image as ImageIcon,
   Languages,
@@ -20,9 +24,11 @@ import {
   type LucideIcon,
   Maximize2,
   Mic,
+  MicVocal,
   Music,
   Paintbrush,
   Pencil,
+  Puzzle,
   Scissors,
   Shapes,
   Shuffle,
@@ -48,6 +54,18 @@ export const MENU_GROUPS: MenuGroupDef[] = [
     ],
   },
   {
+    // a recording, its transcript, its speakers and its reports as one meeting (ADR-0108): a workspace
+    // the person comes back to, like Notebook, so its own group and not under Voice
+    id: "meetings",
+    label: "Meetings",
+    icon: Users,
+    items: [
+      { id: "meetings.record", label: "Record", icon: MicVocal },
+      { id: "meetings.list", label: "View meetings", icon: Users },
+      { id: "meetings.people", label: "People", icon: Contact },
+    ],
+  },
+  {
     id: "images",
     label: "Images",
     icon: ImageIcon,
@@ -65,9 +83,6 @@ export const MENU_GROUPS: MenuGroupDef[] = [
     items: [
       { id: "video.create", label: "Create", icon: Sparkles },
       { id: "video.animate", label: "Animate an image", icon: Film },
-      // makes a video from a picture and a voice, so it is found with video (owner, 2026-11-12); its id,
-      // address, action and help stay `voice.lipsync`
-      { id: "voice.lipsync", label: "Lip sync", icon: Film },
       { id: "video.extend", label: "Extend video", icon: Maximize2 },
     ],
   },
@@ -95,11 +110,25 @@ export const MENU_GROUPS: MenuGroupDef[] = [
       { id: "music.separate", label: "Split into parts", icon: Scissors },
     ],
   },
+  {
+    // the coding agent (ADR-0101): the tabs of a session live inside it, not in the menu
+    id: "code",
+    label: "Code",
+    icon: CodeXml,
+    items: [
+      { id: "code.projects", label: "Projects", icon: FolderOpen },
+      { id: "code.scheduled", label: "Scheduled", icon: CalendarClock },
+      { id: "code.extensions", label: "Extensions", icon: Puzzle },
+    ],
+  },
 ];
 
 /** The single items above and below the groups. */
 export const CHAT_ITEM: MenuItemDef = { id: "chat", label: "New chat", icon: SquarePen };
 export const EXTRA_ITEMS: MenuItemDef[] = [
+  // its own item since ADR-0109 (decision 11): its parts are not Video's, so "Set up Video" does not fetch it.
+  // Its id, address, action and help stay `voice.lipsync`
+  { id: "voice.lipsync", label: "Lip sync", icon: Film },
   { id: "creative", label: "Creative Studio", icon: Clapperboard },
   { id: "motion", label: "Motion graphics", icon: Shapes },
   { id: "model3d", label: "3D model", icon: Box },

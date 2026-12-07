@@ -1,6 +1,7 @@
+import type { FlowError, Job, Mode } from "./image-flow";
 // Turns the video run's event stream into UI state. Pure: no fetch, no React, so it is tested against
 // recorded event sequences. See products/wasifyai-video/README.md for the contract.
-import type { FlowError, Job, Mode } from "./image-flow";
+import { type MadeWith, madeWithOf } from "./made-with";
 import type { ParsedEvent } from "./sse";
 
 /**
@@ -25,7 +26,8 @@ export type VideoResult = {
   height: number;
   seconds: number;
   prompt: string;
-  mode: VideoMode;
+  mode: VideoMode /** the model, where it ran, the price (admins only on the web) and the time (ADR-0111) */;
+  madeWith?: MadeWith | null;
 };
 
 export type VideoFlowState = {
@@ -114,6 +116,7 @@ function applyEvent(state: VideoFlowState, name: string, d: Data): VideoFlowStat
           height: num(out.height) ?? 0,
           seconds: num(out.seconds) ?? 0,
           prompt: str(out.prompt),
+          madeWith: madeWithOf(out.made_with),
           mode:
             out.mode === "image" || out.mode === "extend" || out.mode === "import"
               ? out.mode

@@ -16,3 +16,25 @@ menu, as **3D model** (its own item after Motion graphics since 2026-10-24); the
 | Licence | "Built with DINOv3" on the setup card, the screen and each model; Meta's agreement and pixal3d.cpp's licence and notice travel with the files |
 
 Not built: four photos around an object, a turntable video, 50k and 200k face targets, our own CI build of the binary, the web version.
+
+## 3D on cloud models (ADR-0100, stage CP9)
+
+While 3D runs on a cloud model (Settings › Your keys, or the Cloud tab of the 3D picker), nothing is set up on this
+computer and each model runs on the cheapest offer with a key (`KeyedModel3d` in `own_keys_engines.py`):
+
+| Model | Offers | What it is sent |
+|---|---|---|
+| Hunyuan3D 3.1 Pro | Runware $0.375, fal.ai $0.375 (a tie goes to Runware); PBR is not asked for | Runware: a `3dInference` task with the picture in `inputs.images`, no seed; fal.ai (`fal-ai/hunyuan-3d/v3.1/pro/image-to-3d`): `input_image_url` |
+| TRELLIS 2 | Runware $0.028 (billed by compute time; $0.025 to $0.029 measured), WaveSpeed $0.20 | Runware: the task with the picture in `inputs.image`, a seed, resolution 1024; WaveSpeed: the picture uploaded, resolution 1024, texture size from Detail, `remove_background` |
+
+The cut-out is fal.ai's (BiRefNet) when a fal.ai key is there; without one the picture goes as it is, since these
+models cut the picture out themselves. Runware answers a 3D task's file in `outputs.files[0].url` (checked in the real
+run, CP13). Pixal3D is not a cloud model: fal.ai has no model at `fal-ai/pixal3d` (CP13), so it runs only on this
+computer, above.
+
+
+## What made it (ADR-0111, MW3)
+
+A finished model keeps `made_with` (a column added to `models` by `open_tables`): "Pixal3D" and its time on this
+computer, or the cloud model, provider and price (`KeyedModel3d.generate` keeps the offer `on_cheapest` chose). The
+details show Model, Ran on and Took; the price on the desktop and to admins on the web; search finds the model's name.

@@ -1,0 +1,97 @@
+{
+ "recorded_from": "openhands-agent-server 1.62.0 in its sandbox, with a scripted model, through the gateway",
+ "task": "A request the model declines.",
+ "events": [
+  {
+   "event": {
+    "id": "7f4bf81a-78e4-4836-8fa0-2967f4b8787e",
+    "timestamp": "2026-11-15T05:15:26.501937",
+    "source": "environment",
+    "parent_id": "5039d56f-2ab8-43d3-9681-31f3ffe043c8",
+    "key": "execution_status",
+    "value": "running",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "bf445940-c1ec-46e1-bc5f-c315f625c833",
+    "timestamp": "2026-11-15T05:15:26.512979",
+    "source": "environment",
+    "parent_id": "5039d56f-2ab8-43d3-9681-31f3ffe043c8",
+    "key": "stats",
+    "value": {
+     "usage_to_metrics": {
+      "wasify-code": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 21000,
+        "completion_tokens": 80,
+        "cache_read_tokens": 18000,
+        "cache_write_tokens": 600,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 10540,
+        "response_id": ""
+       }
+      },
+      "condenser": {
+       "model_name": "anthropic/scripted-1",
+       "accumulated_cost": 0.0,
+       "max_budget_per_task": null,
+       "accumulated_token_usage": {
+        "model": "anthropic/scripted-1",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0,
+        "context_window": 0,
+        "per_turn_token": 0,
+        "response_id": ""
+       }
+      }
+     }
+    },
+    "kind": "ConversationStateUpdateEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "7fba7f89-fb9d-4a93-9231-3d55517e8564",
+    "timestamp": "2026-11-15T05:15:26.514093",
+    "source": "agent",
+    "parent_id": "5039d56f-2ab8-43d3-9681-31f3ffe043c8",
+    "llm_message": {
+     "role": "assistant",
+     "content": [
+      {
+       "cache_prompt": false,
+       "type": "text",
+       "text": "The model declined this request. I can't help with that."
+      }
+     ],
+     "thinking_blocks": []
+    },
+    "llm_response_id": "chatcmpl-ff3f06ac-1bc3-4512-90cf-50c5087293a3",
+    "activated_skills": [],
+    "extended_content": [],
+    "kind": "MessageEvent"
+   }
+  },
+  {
+   "event": {
+    "id": "648f1e74-5969-4143-89ee-c2f4b23b7183",
+    "timestamp": "2026-11-15T05:15:26.514902",
+    "source": "environment",
+    "parent_id": "7fba7f89-fb9d-4a93-9231-3d55517e8564",
+    "key": "execution_status",
+    "value": "finished",
+    "kind": "ConversationStateUpdateEvent"
+   }
+  }
+ ]
+}

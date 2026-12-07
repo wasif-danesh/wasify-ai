@@ -28,6 +28,52 @@
     ]
   },
   {
+    "screen": "meetings.record",
+    "where": "Meetings › Record",
+    "actions": [
+      "meetings.make_recorded"
+    ],
+    "does": [
+      "Make a meeting from a recording made in the app"
+    ]
+  },
+  {
+    "screen": "meetings.list",
+    "where": "Meetings › View meetings",
+    "actions": [
+      "meetings.add_template",
+      "meetings.add_to_notebook",
+      "meetings.ask",
+      "meetings.delete_report",
+      "meetings.make",
+      "meetings.name_speaker",
+      "meetings.write_report"
+    ],
+    "does": [
+      "Keep a report template",
+      "Add a meeting to a notebook",
+      "Ask about a meeting",
+      "Delete a report of a meeting",
+      "Make a meeting from a recording",
+      "Name a speaker",
+      "Write a report of a meeting"
+    ]
+  },
+  {
+    "screen": "meetings.people",
+    "where": "Meetings › People",
+    "actions": [
+      "meetings.forget_person",
+      "meetings.people",
+      "meetings.rename_person"
+    ],
+    "does": [
+      "Forget a person",
+      "List the people of meetings",
+      "Rename a person"
+    ]
+  },
+  {
     "screen": "images.create",
     "where": "Images › Create",
     "actions": [
@@ -93,16 +139,6 @@
     ],
     "does": [
       "Animate a picture"
-    ]
-  },
-  {
-    "screen": "voice.lipsync",
-    "where": "Video › Lip sync",
-    "actions": [
-      "lipsync.make"
-    ],
-    "does": [
-      "Lip sync"
     ]
   },
   {
@@ -221,6 +257,68 @@
     ],
     "does": [
       "Split into parts"
+    ]
+  },
+  {
+    "screen": "code.projects",
+    "where": "Code › Projects",
+    "actions": [
+      "code.project.new",
+      "code.session.check",
+      "code.session.preview",
+      "code.session.send",
+      "code.session.start",
+      "code.session.stop",
+      "code.session.undo"
+    ],
+    "does": [
+      "Start a new coding project",
+      "Set or run a project's check",
+      "Start or stop a project's preview",
+      "Ask the coding agent",
+      "Start a coding session",
+      "Stop the coding agent",
+      "Undo a coding turn"
+    ]
+  },
+  {
+    "screen": "code.scheduled",
+    "where": "Code › Scheduled",
+    "actions": [
+      "code.schedule.add",
+      "code.schedule.change",
+      "code.schedule.list",
+      "code.schedule.run"
+    ],
+    "does": [
+      "Schedule a coding run",
+      "Change or pause a scheduled coding run",
+      "List the scheduled coding runs",
+      "Run a coding schedule now"
+    ]
+  },
+  {
+    "screen": "code.extensions",
+    "where": "Code › Extensions",
+    "actions": [
+      "code.extension.add",
+      "code.extension.list",
+      "code.extension.switch"
+    ],
+    "does": [
+      "Add an extension from a folder",
+      "List the coding agent's extensions",
+      "Switch an extension on or off"
+    ]
+  },
+  {
+    "screen": "voice.lipsync",
+    "where": "Lip sync",
+    "actions": [
+      "lipsync.make"
+    ],
+    "does": [
+      "Lip sync"
     ]
   },
   {

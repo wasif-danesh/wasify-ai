@@ -1,3 +1,4 @@
+import type { MadeWith } from "./made-with";
 import type { ParsedEvent } from "./sse";
 import { HttpError, type Transport, errorMessage } from "./transport";
 
@@ -123,7 +124,7 @@ export type AudioRuntime = {
   install: RuntimeInstall;
 };
 
-/** The lip sync engine (EchoMimic v3): an optional component, set up on a click after its size is shown. */
+/** The lip sync engine (MuseTalk): an optional component, set up on a click after its size is shown. */
 export type LipSyncEngine = {
   installed: boolean;
   source: "managed" | "env" | null;
@@ -150,6 +151,8 @@ export type Clip = {
   updated_at: string;
   video_url: string;
   picture_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type AddedPicture = { id: string; width: number; height: number; url: string };
@@ -218,6 +221,8 @@ export type Track = {
   created_at: string;
   updated_at: string;
   audio_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type Speech = {
@@ -234,6 +239,8 @@ export type Speech = {
   elapsed_s: number;
   created_at: string;
   audio_url: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type TranscriptSegment = { start: number; end: number; text: string };
@@ -249,6 +256,8 @@ export type Transcript = {
   elapsed_s: number;
   created_at: string;
   updated_at: string;
+  /** what made it (ADR-0111); absent on items from before */
+  made_with?: MadeWith | null;
 };
 
 export type TranscriptFormat = "txt" | "srt" | "vtt";
@@ -516,6 +525,16 @@ export function createVoiceApi(transport: Transport, options: VoiceApiOptions = 
     stopLipsyncEngine: desktopOnly(() =>
       json<{ stopped: boolean }>("/desktop/lipsync/stop", { method: "POST" }),
     ),
+    /** The Indian-language speech engine (Indic Parler-TTS, IndicConformer): the same shape. */
+    indicEngine: () =>
+      json<LipSyncEngine>(options.hosted ? `${base}/indic-engine` : "/desktop/indic"),
+    installIndicEngine: (confirmBytes: number) =>
+      options.hosted
+        ? notHere<LipSyncEngine>()
+        : json<LipSyncEngine>("/desktop/indic/install", post({ confirm_bytes: confirmBytes })),
+    stopIndicEngine: desktopOnly(() =>
+      json<{ stopped: boolean }>("/desktop/indic/stop", { method: "POST" }),
+    ),
     /** A picture to make a talking video from; it is kept until a clip uses it, or for a day. */
     addPicture(file: File) {
       const form = new FormData();
@@ -594,11 +613,13 @@ export function createVoiceApi(transport: Transport, options: VoiceApiOptions = 
       });
       return { ...got, wav: blobFromBase64(got.audio, "audio/wav") };
     },
-    transcribe(file: File, model?: string, title?: string) {
+    /** `language` is what the recording is in ("bn"); left out, the model finds it */
+    transcribe(file: File, model?: string, title?: string, language?: string) {
       const form = new FormData();
       form.append("file", file, file.name);
       if (model) form.append("model", model);
       if (title) form.append("title", title);
+      if (language) form.append("language", language);
       return json<Transcript>(`${base}/transcripts`, { method: "POST", body: form });
     },
     renameTranscript: (id: string, title: string) =>
@@ -1143,6 +1164,8 @@ export type DubScript = {
   /** the voice and the background, kept in Your music when they were separated */
   vocalsTrack?: string;
   backgroundTrack?: string;
+  /** what could not be done as asked ("the music behind the voice could not be kept"), in words */
+  note?: string;
 };
 
 export type DubScriptResult =
@@ -1155,6 +1178,8 @@ export type DubScriptRequest = {
   language: string;
   /** separate the voice from the background first, to keep the background and clean the transcript */
   background?: boolean;
+  /** the language the recording is in; found by the model when not given (Bengali must be given) */
+  sourceLanguage?: string;
   transcribeModel?: string;
   separateModel?: string;
 };
@@ -1178,6 +1203,7 @@ export async function dubScript(
     language: request.language,
   };
   if (request.background) input.background = true;
+  if (request.sourceLanguage) input.source_language = request.sourceLanguage;
   if (request.transcribeModel) input.transcribe_model = request.transcribeModel;
   if (request.separateModel) input.separate_model = request.separateModel;
   await runs.startRun(VOICE_PRODUCT, input, signal, (e) => {
@@ -1210,6 +1236,7 @@ export async function dubScript(
             ...(typeof out.background_track === "string"
               ? { backgroundTrack: out.background_track }
               : {}),
+            ...(typeof out.note === "string" ? { note: out.note } : {}),
           },
         };
       }

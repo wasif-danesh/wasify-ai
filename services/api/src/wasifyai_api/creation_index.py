@@ -64,6 +64,11 @@ class IndexStore(Protocol):
         """Item id -> the model that embedded it, for the ids that are indexed."""
         ...
 
+    async def texts(self, product_id: str, item_ids: list[str]) -> dict[str, str]:
+        """Item id -> the text it was indexed by, for the ids that are indexed: an item whose
+        words have changed since (a model's name added, ADR-0111) is indexed again."""
+        ...
+
     async def ids_after(self, product_id: str, after: str | None, limit: int) -> list[str]: ...
 
 
@@ -191,6 +196,19 @@ class PostgresIndexStore:
             )
             return {r[0]: r[1] for r in rows}
 
+    async def texts(self, product_id: str, item_ids: list[str]) -> dict[str, str]:
+        if not item_ids:
+            return {}
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(
+                text(
+                    "SELECT item_id, text FROM creation_index "
+                    "WHERE product_id = :p AND item_id = ANY(:ids)"
+                ),
+                {"p": product_id, "ids": item_ids},
+            )
+            return {r[0]: r[1] for r in rows}
+
     async def ids_after(self, product_id: str, after: str | None, limit: int) -> list[str]:
         async with self._engine.connect() as conn:
             rows = await conn.execute(
@@ -253,6 +271,13 @@ class InMemoryIndexStore:
     async def models(self, product_id: str, item_ids: list[str]) -> dict[str, str]:
         return {
             k[2]: v[1] for k, v in self.rows.items() if k[1] == product_id and k[2] in set(item_ids)
+        }
+
+    async def texts(self, product_id: str, item_ids: list[str]) -> dict[str, str]:
+        return {
+            k[2]: v[0].text
+            for k, v in self.rows.items()
+            if k[1] == product_id and k[2] in set(item_ids)
         }
 
     async def ids_after(self, product_id: str, after: str | None, limit: int) -> list[str]:
@@ -342,11 +367,20 @@ class CreationIndex:
                 items = await src.page(after, 100)
                 if not items:
                     break
-                have = await self._store.models(src.product_id, [i.item_id for i in items])
+                ids = [i.item_id for i in items]
+                have = await self._store.models(src.product_id, ids)
+                # a source whose listing gives the words saving gave (ADR-0111) is embedded again
+                # when they change, such as an older item gaining the name of its model
+                same = getattr(src, "same_words", False)  # True, or the kinds it holds for
+                said = await self._store.texts(src.product_id, ids) if same else {}
                 for item in items:
                     if embedded >= budget:
                         break
-                    if have.get(item.item_id) == self.model or not item.text.strip():
+                    if not item.text.strip():
+                        continue
+                    current = have.get(item.item_id) == self.model
+                    exact = same is True or (bool(same) and item.kind in same)
+                    if current and (not exact or said.get(item.item_id) == item.text):
                         continue
                     try:
                         await self.index_item(item)
