@@ -4,7 +4,7 @@ Date: 2026-10-19. Machine: MacBook Pro, Apple M5 Pro, macOS (Darwin 27.0.0), Pyt
 Plan: `docs/phase4-agent-plan.md`, stage 0, row S1. Decisions tested: ADR-0069 (MCP server) and, through it, ADR-0068.
 Nothing here changed an ADR; where a finding contradicts one, it is listed under "What this forces on ADR-0069".
 
-Scratch folder (outside the repo, kept): `~/Projects/wasifyai-spikes/s1/` (toy server `toy_server.py`, launcher
+Scratch folder (outside the repo, kept): `~/Projects/wasify-ai-spikes/s1/` (toy server `toy_server.py`, launcher
 prototype `launcher.py`, scripted fake model `fake_model.py`, run scripts, and every log under `logs/` and `state/`). Every
 number below comes from a file there. Anything not run is marked **not verified**. No real model and no login was used:
 each client was pointed at a fake model endpoint I wrote (it emits scripted tool calls and logs every tool result it is

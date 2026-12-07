@@ -2,7 +2,7 @@
 
 Date: 2026-10-18 to 2026-10-19. Machine: MacBook Pro M5 Pro, 18 cores, 64 GB, macOS 27.0.1, Xcode 27.1 (Metal toolchain installed).
 Plan: `docs/phase5-agent-training-video-builder-plan.md` stage TD0; ADR-0080. Scratch folder (outside the repo, with every
-log, input, GLB and script): `~/Projects/wasifyai-spikes/td0/`. Pixal3D only; TRELLIS.2 was not run.
+log, input, GLB and script): `~/Projects/wasify-ai-spikes/td0/`. Pixal3D only; TRELLIS.2 was not run.
 
 **Read this first.**
 

@@ -2,7 +2,7 @@
 
 Date: 2026-10-18 to 2026-10-19, the owner's MacBook Pro (Apple M5 Pro, 18 cores, 64 GB, macOS 27.0.1). Node.js 22.23.1 and
 FFmpeg 8.1.1 were already installed. Everything else was downloaded with the owner's yes into a scratch folder outside
-the repo (`~/Projects/wasifyai-spikes/v0/`): **hyperframes 0.8.171** (npm; repository HEAD `dc0e80e` on 2026-10-18,
+the repo (`~/Projects/wasify-ai-spikes/v0/`): **hyperframes 0.8.171** (npm; repository HEAD `dc0e80e` on 2026-10-18,
 Apache-2.0), **Chrome headless shell 152.0.7977.30** and **full Chrome for Testing 152.0.7977.30** (mac-arm64),
 `playwright-core` 1.64.1 (library only, no browser), `gsap` 3.15.0 (npm; "Standard no charge" licence, owner cleared it for the
 free desktop). No product code, ADR or plan was touched. Scripts and raw logs are in the scratch folder, not in the repo.

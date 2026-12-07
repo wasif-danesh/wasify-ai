@@ -1,7 +1,7 @@
 # Spike T0: training platform measurements (Unsloth component, mlx-lm, Laya, mflux)
 
 Date: 2026-10-18 to 2026-10-19. Machine: MacBook Pro M5 Pro, 64 GB, macOS (Darwin 27.0.0). Plan: `docs/phase5-agent-training-video-builder-plan.md`
-stage T0; ADR-0073 to ADR-0076 and ADR-0078. Scratch folder (outside the repo): `~/Projects/wasifyai-spikes/t0/` (scripts, logs, adapters).
+stage T0; ADR-0073 to ADR-0076 and ADR-0078. Scratch folder (outside the repo): `~/Projects/wasify-ai-spikes/t0/` (scripts, logs, adapters).
 
 **Read this first.** Four spikes shared this Mac. Every model run took the shared lock, but other spikes' runs
 (TD0 ran 10 to 20 minute jobs) still overlapped in time with some of mine, so **speed numbers for runs longer than a
@@ -255,7 +255,7 @@ Rented-GPU runs (Unsloth's diffusion trainer, AI Toolkit): **not done**, as inst
 
 ## Reproduction
 
-All in `~/Projects/wasifyai-spikes/t0/`: `unsloth.yaml`, `mlxlm.yaml`, `data/` (fixture and generators), `adapter_driver.py` (stop and resume), `laya_driver.py`, `laya_eval.py`, `roundtrip.py`, `gguf_test.sh`, `mlx2peft.py`, `magicword.py`, `caption.py`, `zimage/train.json`, `logs/` (every run, `runs.txt` lists wall times and lock waits). Lock waits were long (up to 5,583 s for the caption run); run times exclude them.
+All in `~/Projects/wasify-ai-spikes/t0/`: `unsloth.yaml`, `mlxlm.yaml`, `data/` (fixture and generators), `adapter_driver.py` (stop and resume), `laya_driver.py`, `laya_eval.py`, `roundtrip.py`, `gguf_test.sh`, `mlx2peft.py`, `magicword.py`, `caption.py`, `zimage/train.json`, `logs/` (every run, `runs.txt` lists wall times and lock waits). Lock waits were long (up to 5,583 s for the caption run); run times exclude them.
 
 ## Clean re-run (Z-Image, 15 steps, 2026-10-19 04:43 to 05:00)
 

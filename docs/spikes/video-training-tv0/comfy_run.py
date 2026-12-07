@@ -1,6 +1,6 @@
 import json, sys, time, uuid, urllib.request, glob, os, subprocess
 BASE = "http://127.0.0.1:8301"
-W = json.load(open("/Users/wasifdanesh/Projects/wasifyai/products/wasifyai-video/workflows/ltx-video-2b-t2v.json"))
+W = json.load(open("/Users/wasifdanesh/Projects/wasify-ai/products/wasifyai-video/workflows/ltx-video-2b-t2v.json"))
 PROMPT = "zqx7 style, a slow spiral of teal and magenta light drifting over a deep navy background"
 def build(lora=None, strength=1.0, cfg=3.0, seed=7, w=384, h=256, length=25, steps=30, prompt=PROMPT):
     g = json.loads(json.dumps(W))

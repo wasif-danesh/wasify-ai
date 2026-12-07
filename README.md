@@ -161,7 +161,7 @@ You need macOS (the platform tried by hand), Homebrew, Apple's command line tool
 1.89 or newer ([rustup](https://rustup.rs)). `make setup` installs the rest.
 
 ```bash
-git clone https://github.com/wasif-danesh/wasifyai.git && cd wasifyai
+git clone https://github.com/wasif-danesh/wasify-ai.git && cd wasify-ai
 make setup                                  # tools and the Python environment
 pnpm --filter @wasifyai/desktop build       # the window's files
 cd apps/desktop/src-tauri && cargo run      # the shell; it starts the engine
