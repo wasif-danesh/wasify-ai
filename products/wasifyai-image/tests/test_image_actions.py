@@ -293,7 +293,8 @@ def test_a_reply_becomes_a_padded_region_on_the_picture():
     assert region_of('{"found": true, "box": [100, 200, 500, 600]}') == {
         "left": 0.06, "top": 0.16, "width": 0.48, "height": 0.48,
     }  # fmt: skip
-    assert region_of('{"found": true, "box": [0.5, 0.5, 0.9, 0.9]}')["left"] == 0.46
+    fractions = region_of('{"found": true, "box": [0.5, 0.5, 0.9, 0.9]}')
+    assert fractions is not None and fractions["left"] == 0.46
     assert region_of('{"found": true, "box": [5, 5, 6, 6]}') is None  # a speck
     assert region_of("I cannot tell") is None and region_of('{"found": false}') is None
 
