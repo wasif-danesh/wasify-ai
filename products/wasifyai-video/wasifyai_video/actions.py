@@ -420,8 +420,17 @@ async def _keep_clip(ctx: ActionContext, data: bytes, name: str) -> LibraryItem:
 def library_kinds() -> list[LibraryKind]:
     return [
         LibraryKind(
-            "video", PRODUCT_ID, "video", _list, _get, _delete, None, _export, _read,
-            takes=("video",), keep=_keep_clip,
+            "video",
+            PRODUCT_ID,
+            "video",
+            _list,
+            _get,
+            _delete,
+            None,
+            _export,
+            _read,
+            takes=("video",),
+            keep=_keep_clip,
         ),  # fmt: skip
         *builder_library_kinds(),
     ]
