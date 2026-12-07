@@ -13,7 +13,7 @@ is tested on kind (`make kind-up && make kind-test`). Record anything that diffe
 | Linux host, amd64 or arm64 | 8 GB RAM minimum, 16 GB recommended, for `gemma4:e4b` on CPU; 25+ GB free disk |
 | Internet access | To pull images from GHCR and Docker Hub, the model from the Ollama registry, and the chart from GitHub. A fully offline lab needs a registry mirror and a local Git server first |
 | `cgroup2` | `stat -fc %T /sys/fs/cgroup` should print `cgroup2fs` |
-| CI has pushed images | The `images` job on `main` publishes `ghcr.io/wasif-danesh/wasifyai/{api,web,media-worker}:latest` |
+| CI has pushed images | The `images` job on `main` publishes `ghcr.io/wasif-danesh/wasify-ai/{api,web,media-worker}:latest` |
 | GHCR packages public | GitHub → profile → Packages → each package → Settings → Change visibility. Or create an image pull secret and set `image.pullSecrets` |
 
 ## 1. Install k3s

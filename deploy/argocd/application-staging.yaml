@@ -10,7 +10,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/wasif-danesh/wasifyai.git
+    repoURL: https://github.com/wasif-danesh/wasify-ai.git
     targetRevision: main
     path: deploy/helm/wasifyai
     helm:

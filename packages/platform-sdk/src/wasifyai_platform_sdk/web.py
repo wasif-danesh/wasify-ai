@@ -40,7 +40,7 @@ PAGE_SECONDS = 15.0
 MAX_REDIRECTS = 5
 ALLOWED_PORTS = (80, 443, 8080, 8443)
 TEXT_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
-USER_AGENT = "Mozilla/5.0 (compatible; WasifyAI/1.0; +https://github.com/wasifdanesh/wasifyai)"
+USER_AGENT = "Mozilla/5.0 (compatible; WasifyAI/1.0; +https://github.com/wasif-danesh/wasify-ai)"
 # advertisement links some search engines mix into their results
 AD_HOSTS = ("bing.com/aclick", "duckduckgo.com/y.js", "googleadservices.com", "doubleclick.net")
 

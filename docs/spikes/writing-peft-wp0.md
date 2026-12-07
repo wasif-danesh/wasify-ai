@@ -5,7 +5,7 @@ me", ADR-0074) runs on `mlx-lm`, which only exists on Apple silicon. What should
 and does it give the same result as the Mac's? Asked by the owner on 2026-11-08 ("make training cross-platform"); the owner approved
 downloading Qwen3 0.6B, 1.7B and 4B in Hugging Face form for it (about 13 GB, kept on AI-1TB under `wasify-models/huggingface/hub`).
 
-Scratch folder (outside the repo): `~/Projects/wasifyai-spikes/w-peft/` (`peft_run.py`, `peft2mlx.py`, the split data, logs, adapters).
+Scratch folder (outside the repo): `~/Projects/wasify-ai-spikes/w-peft/` (`peft_run.py`, `peft2mlx.py`, the split data, logs, adapters).
 
 ## Answers in short
 

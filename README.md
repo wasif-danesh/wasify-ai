@@ -151,7 +151,7 @@ comfortable for the default chat model (Qwen3.5 9B: about 5.7 GB to get, about 7
 are built and tested by CI but have not been used by hand.
 
 ```bash
-git clone https://github.com/wasif-danesh/wasifyai.git && cd wasifyai
+git clone https://github.com/wasif-danesh/wasify-ai.git && cd wasify-ai
 make setup                                  # tools and the Python environment (.venv)
 pnpm --filter @wasifyai/desktop build       # the window's files (apps/desktop/dist)
 cd apps/desktop/src-tauri && cargo run      # the shell; it starts the engine from .venv
@@ -187,7 +187,7 @@ Do the [one-time prerequisites](#before-you-start-manual-prerequisites) for your
 two commands do everything else:
 
 ```bash
-git clone https://github.com/wasif-danesh/wasifyai.git && cd wasifyai
+git clone https://github.com/wasif-danesh/wasify-ai.git && cd wasify-ai
 make setup      # installs missing tools, starts Podman + Ollama, pulls the model, creates .env
 make dev        # starts the stack, waits for Postgres, runs migrations, follows logs
 ```

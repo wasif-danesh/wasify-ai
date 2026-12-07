@@ -5,7 +5,7 @@ ADR-0083 (Attach, Search, Thinking, Mic). The owner said "start CO0 and CO1" and
 The spike changed nothing in the repo (a temporary microphone page was added to the desktop window for one run and removed; its files and the
 `Info.plist` it needed are in the scratch folder). CO1 (below, "What CO1 built") is the only code change of this session.
 
-Scratch folder (outside the repo, kept): `~/Projects/wasifyai-spikes/co0/` (scripts, raw logs in `logs/`, the recorded `mic.wav`, a Python
+Scratch folder (outside the repo, kept): `~/Projects/wasify-ai-spikes/co0/` (scripts, raw logs in `logs/`, the recorded `mic.wav`, a Python
 environment with `ddgs`, `trafilatura` and `readability-lxml` installed **there only**). llama.cpp: the app's own install, **build 11655**
 (`engine/llamacpp/b11655`, Metal). Model: `unsloth/Qwen3.5-9B-GGUF` `Qwen3.5-9B-Q4_K_M.gguf` (5.68 GB) with `mmproj-F16.gguf` (918,166,080
 bytes; **it was already in the Hugging Face cache on this Mac**, so no download was needed for the measurements). Speech runtime: the app's

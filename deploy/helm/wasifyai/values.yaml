@@ -5,7 +5,7 @@
 # AUTH_SECRET and API_AUTH_SECRET unless auth.mode=stub; optional AUTH_<PROVIDER>_ID / _SECRET).
 
 image:
-  registry: ghcr.io/wasif-danesh/wasifyai   # <registry>/<api|web|media-worker>:<tag>
+  registry: ghcr.io/wasif-danesh/wasify-ai   # <registry>/<api|web|media-worker>:<tag>
   tag: latest
   pullPolicy: IfNotPresent
   pullSecrets: []                        # e.g. [{name: ghcr-pull}] if images are private

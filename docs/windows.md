@@ -40,7 +40,7 @@ wsl --install -d Ubuntu-24.04     # reboot if asked, then finish the Ubuntu firs
    mounts are slow, break file permissions and can introduce CRLF line endings.
 
    ```bash
-   cd ~ && git clone https://github.com/wasif-danesh/wasifyai.git && cd wasifyai
+   cd ~ && git clone https://github.com/wasif-danesh/wasify-ai.git && cd wasify-ai
    ```
 
 3. Run the normal flow:

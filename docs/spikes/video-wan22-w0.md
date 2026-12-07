@@ -16,7 +16,7 @@ first is noise, on ComfyUI 0.40.0 and 0.3.50, in fp16, bf16 and fp32: a known, o
 ## Setup
 
 - A throwaway ComfyUI from the app's own install (`engine/comfyui/0.40.0`, its venv with PyTorch 2.11.0), port 8199,
-  base folder `~/Projects/wasifyai-spikes/w0/base`, models from `~/ComfyUI-Shared/models`. The demo engine was not touched.
+  base folder `~/Projects/wasify-ai-spikes/w0/base`, models from `~/ComfyUI-Shared/models`. The demo engine was not touched.
 - Wan: ComfyUI's template `video_wan2_2_5B_ti2v` (`wan2.2_ti2v_5B_fp16`, `umt5_xxl_fp8_e4m3fn_scaled`, `wan2.2_vae`,
   shift 8, 20 steps, cfg 5, simple scheduler, 24 fps) with **euler** in place of uni_pc. The files match Hugging Face's
   SHA-256.
