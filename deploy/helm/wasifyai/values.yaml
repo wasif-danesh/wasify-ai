@@ -133,6 +133,12 @@ storage:
   storageClass: ""
   endpoint: ""              # external endpoint when enabled=false
   publicEndpoint: ""        # URL browsers use for presigned links, if different from the above
+  # An Ingress for the S3 port, so browsers can open the presigned links when there is no outside bucket
+  # (the home lab). Host must match publicEndpoint: a link is signed for that host.
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 1Gi }
