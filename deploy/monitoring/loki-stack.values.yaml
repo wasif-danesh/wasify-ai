@@ -19,5 +19,10 @@ promtail:
     limits: { memory: 200Mi }
 grafana:
   enabled: false                    # Grafana comes with kube-prometheus-stack
+  # kube-prometheus-stack's Grafana already has Loki as a data source (additionalDataSources). The chart's own
+  # copy is marked default too, and Grafana 13 refuses to start with two defaults.
+  sidecar:
+    datasources:
+      enabled: false
 prometheus:
   enabled: false
