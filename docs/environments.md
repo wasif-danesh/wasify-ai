@@ -66,6 +66,9 @@ run by hand or from a protected workflow, and the OpenTofu state and cloud crede
   and updated by the `wasify-os` repo. No GPU: the web runs cloud models only (ADR-0099).
 - **Storage:** the `local-path-hdd` StorageClass from `wasify-os`.
 - **Access:** LAN at home, Tailscale from outside. No ports forwarded from the internet.
+- **Addresses:** the app on `wasifyai.192.168.1.20.nip.io`; media (presigned links) on `storage.192.168.1.20.nip.io`,
+  through the chart's optional `storage.ingress` with `storage.publicEndpoint` set to the same host (a link is signed
+  for it). Only signed links open: the bucket is private.
 - **Deploys:** Argo CD (installed by `wasify-os`) syncs this repo's chart from `main` automatically
   (`deploy/argocd/application-staging.yaml`).
 
