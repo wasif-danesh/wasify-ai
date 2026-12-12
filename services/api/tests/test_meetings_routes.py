@@ -268,8 +268,14 @@ def test_a_recording_made_in_the_app_becomes_a_meeting_with_you_and_the_others(r
         names = [s["name"] for s in row["speakers"]]
         assert names[0] == "You" and all(n.startswith("Speaker ") for n in names[1:])
         assert {x["speaker"] for x in row["lines"]} >= {"S1", "S2"}
-        # the recording is the meeting's now; only the mix is kept, to play
-        assert not (folder / "rec-20261116-140500-a1b2.wav").exists()
+        # the recording is the meeting's now; only the mix is kept, to play. It goes in the run's
+        # last step, just after the meeting is marked done, so give it a moment on a slow machine.
+        source = folder / "rec-20261116-140500-a1b2.wav"
+        for _ in range(100):
+            if not source.exists():
+                break
+            time.sleep(0.05)
+        assert not source.exists()
         kept = sorted(p.name for p in ready.rglob("*.wav") if "meetings/recordings" not in str(p))
         assert kept == ["audio.wav"]
         assert c.get(f"{PRODUCT}/status", headers=auth()).json()["recordings"] == []
