@@ -14,9 +14,18 @@ from pathlib import Path
 import httpx
 import pytest
 from wasifyai_api import video_builder_runtime as vb
-from wasifyai_api.audio_runtime import InstallError, platform_key
+from wasifyai_api.audio_runtime import InstallError
 from wasifyai_api.components.manifest import part_pins
 from wasifyai_platform_sdk import installer
+
+
+@pytest.fixture(autouse=True)
+def a_mac(monkeypatch):
+    """These tests are about the Mac's pins, whatever computer runs them (CI runs on Linux)."""
+    mac = part_pins("video-builder", platform="darwin-arm64")
+    monkeypatch.setattr(vb, "part_pins", lambda _name, mac=mac: json.loads(json.dumps(mac)))
+    monkeypatch.setattr(vb, "platform_key", lambda: "darwin-arm64")
+
 
 # ---- pins ----------------------------------------------------------------------------------------
 
@@ -224,7 +233,7 @@ def stand_ins(
             sha256=hashlib.sha256(shell).hexdigest(),
         ),
         packages_bytes=1000,
-        platforms=(platform_key(),),
+        platforms=(vb.platform_key(),),
     )  # fmt: skip
     served = {
         "https://example.test/node.tgz": fake_node_tar(),
@@ -251,7 +260,7 @@ def stand_ins(
             cli.parent.mkdir(parents=True)
             cli.write_text("")
             for name in vb.MEDIA_TOOLS:  # the packages bring them, not executable (no scripts run)
-                tool = Path(cwd) / "node_modules" / f"@{name}-installer" / platform_key() / name
+                tool = Path(cwd) / "node_modules" / f"@{name}-installer" / vb.platform_key() / name
                 tool.parent.mkdir(parents=True)
                 tool.write_text("")
             assert env["HYPERFRAMES_NO_TELEMETRY"] == "1"  # the install runs quietly too

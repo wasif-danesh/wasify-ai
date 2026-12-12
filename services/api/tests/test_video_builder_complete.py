@@ -3,6 +3,7 @@ asks for an answer that follows a schema, turns thinking off, records the tokens
 went wrong in words. The model is a stand-in; nothing is downloaded."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,8 +11,17 @@ from typing import Any
 
 import pytest
 from wasifyai_api import desktop_video_builder as dvb
+from wasifyai_api.components.manifest import part_pins
 from wasifyai_platform_sdk import RunError
 from wasifyai_platform_sdk.context import RunContext, reset_context, set_context
+
+
+@pytest.fixture(autouse=True)
+def a_macs_pins(monkeypatch):
+    """The Mac's Motion graphics pins, whatever computer runs the tests (CI runs on Linux)."""
+    mac = part_pins("video-builder", platform="darwin-arm64")
+    monkeypatch.setattr(dvb.vb, "part_pins", lambda _name, mac=mac: json.loads(json.dumps(mac)))
+
 
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}}
 
