@@ -1,7 +1,7 @@
 # ADR-0113: A CPU engine worker on the web: Motion graphics and song beats without a Mac
 
 - **Status:** Proposed (2026-12-10). EW0 run 2026-12-10 (`docs/spikes/engine-worker-ew0.md`): song beats and
-  Motion graphics work on the home lab. EW1 and EW2 built 2026-12-10 (see "Built"); EW3 run on the home lab 2026-12-12, all but Music Video's walk, which waits for its branch. Edit speech was in scope,
+  Motion graphics work on the home lab. EW1 and EW2 built 2026-12-10 (see "Built"); EW3 run on the home lab 2026-12-12, Music Video included. Edit speech was in scope,
   then taken out by the owner on 2026-12-10: it is a desktop-only feature.
 - **Date:** 2026-12-10
 - **Asked by:** the owner, 2026-12-10, after the home lab was found to lack menu items that localhost has
@@ -135,8 +135,10 @@ Motion graphics in 18 s (346 MB). A Creative Studio project from a new song (Min
 its beats read on the worker in 18.5 s and was planned into 51 shots on the beat; no pictures or clips were made. An
 Animated title rendered on the worker in 39 s, its words checked, and plays. The first render failed: the image had no
 `ps`, which the sandbox uses to measure a render and stop what it leaves, so `procps` went into the Containerfile
-(EW0 and EW2 had tried setup and the sandbox, never a whole render). Not walked: Music Video, whose web page is on its
-own branch.
+(EW0 and EW2 had tried setup and the sandbox, never a whole render). Music Video, once merged (PR 63), was walked the same day:
+a project from that song, cut on its beats (the analysis Creative Studio had saved, so no new job), planned by
+Sonnet 5.5 into 51 scenes, two pictures and two clips on LTX-2.5 Fast (fal.ai, about 41 s each) and the preview
+(180 s, 17 s to make); about $1.55 in all.
 
 **Before EW3 (the wasify-os repo, the owner's yes).** Every k3s node that may run the worker needs the file at
 `/var/lib/kubelet/seccomp/profiles/wasifyai-engine-worker.json` (k3s's kubelet uses `/var/lib/kubelet`), copied
