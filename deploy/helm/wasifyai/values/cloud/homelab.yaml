@@ -38,5 +38,8 @@ storage:
 embedder:
   storageClass: local-path   # 635 MB model file; any node
 
+# Motion graphics and a song's beats (ADR-0113). Every node carries the seccomp profile: a DaemonSet in the
+# wasify-os repo copies it there (infra/cluster/apps/seccomp-profiles.yaml), checked on all six on 2026-12-11.
 engineWorker:
+  enabled: true
   storageClass: local-path   # its parts, about 2 GB; any node (all are amd64 and carry its seccomp profile)
