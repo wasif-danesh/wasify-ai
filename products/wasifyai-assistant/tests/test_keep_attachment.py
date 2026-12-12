@@ -193,7 +193,7 @@ async def test_a_clip_is_kept_as_what_the_field_takes():
     library = {"source_id": "lib-7", "source_kind": "speech"}  # not an attachment: left alone
     assert await kept_in_place("dub.script", library, names, keep, done) == library
     assert asked == [("c1", "track"), ("c1", "video")]
-    # a song inside Creative Studio's brief is kept as a song too
+    # a recording inside an object's field (a brief) is kept as a track too
     plan = await kept_in_place(
         "creative.plan",
         {"brief": {"track_id": "talk.mp4", "idea": "a road trip"}},

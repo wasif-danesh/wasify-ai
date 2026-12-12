@@ -52,7 +52,7 @@ log = logging.getLogger(__name__)
 Effort = Literal["low", "medium", "high"]
 
 # the products whose text is planning or tool use: they think the most
-HIGH_PRODUCTS = ("wasifyai-assistant", "wasifyai-creative")
+HIGH_PRODUCTS = ("wasifyai-assistant", "wasifyai-creative", "wasifyai-musicvideo")
 HIGH_CAPABILITIES = ("video_builder.draft", "motion.edit")
 # short, single-purpose writing: a rewritten prompt, lyrics, a description of a picture
 LOW_CAPABILITIES = ("enhance", "lyrics", "describe_image", "vision", "multimodal")

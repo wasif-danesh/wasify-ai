@@ -1,0 +1,6 @@
+id: wasifyai-musicvideo
+# Music Video (ADR-0112): a song and a timeline of scenes, each made from its own slice of the song. It keeps the
+# project and asks the other products for what it makes: pictures (image), scenes (video.animate_audio), the song's
+# beats (music.analyse). "Plan it for me" writes with the person's chosen chat model.
+capabilities:
+  text.chat: { provider: litellm, model: planner }

@@ -27,6 +27,7 @@ CreationKind = Literal[
     "model3d",
     "lora",
     "creative_project",
+    "musicvideo_project",
     "code_session",
     "meeting",
 ]

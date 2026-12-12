@@ -10,7 +10,9 @@ takes the file inside the task). The field names are each provider's published s
     RECIPES[(provider, model)]   the recipe of the catalogue's model on that provider
     ask_of(job, files)            the `Ask` of a media worker job"""
 
+import asyncio
 import io
+import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -34,12 +36,16 @@ class Ask:
     pictures: tuple[bytes, ...] = ()  # the picture to change, then any others to combine
     mask: bytes | None = None  # white where the change goes
     video: bytes | None = None  # the clip to extend
+    audio: bytes | None = None  # the sound a scene moves to
     seconds: float | None = None  # the clip's length
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
     def verb(self) -> str:
-        """The offer's endpoint for this job: make, edit, inpaint, animate or extend."""
+        """The offer's endpoint for this job: make, edit, inpaint, animate, extend, or
+        animate_audio (a scene, at any setting: the cloud makes one)."""
+        if self.capability.startswith("video.animate_audio"):
+            return "animate_audio"
         return VERBS.get(self.capability, "make")
 
 
@@ -57,6 +63,10 @@ def _bad(message: str) -> FalError:
     return FalError("invalid_input", message, before_running=True)
 
 
+def _positive(x: Any) -> bool:
+    return isinstance(x, int | float) and not isinstance(x, bool) and x > 0
+
+
 def ask_of(job: JobRequest, files: dict[str, bytes] | None) -> Ask:
     files = files or {}
     prompt = job.inputs.get("prompt")
@@ -64,6 +74,7 @@ def ask_of(job: JobRequest, files: dict[str, bytes] | None) -> Ask:
         raise FalError("invalid_input", "The request has no description.")
     w, h, seed = job.inputs.get("width"), job.inputs.get("height"), job.inputs.get("seed")
     frames = job.inputs.get("length")
+    heard = job.inputs.get("audio_seconds")  # a scene is as long as its sound
     # a look taught on a cloud model: its address there, which the model loads (stage CP10)
     urls = job.inputs.get("lora_urls") or {}
     loras = [
@@ -76,8 +87,9 @@ def ask_of(job: JobRequest, files: dict[str, bytes] | None) -> Ask:
         width=w if isinstance(w, int) else None, height=h if isinstance(h, int) else None,
         seed=seed if isinstance(seed, int) else None,
         pictures=tuple(files[n] for n in ("image", "image2") if n in files),
-        mask=files.get("mask"), video=files.get("video"),
-        seconds=frames / 24 if isinstance(frames, int) and frames > 0 else None,
+        mask=files.get("mask"), video=files.get("video"), audio=files.get("audio"),
+        seconds=float(heard) if _positive(heard) and heard is not None
+        else frames / 24 if isinstance(frames, int) and frames > 0 else None,
         extra={"loras": loras} if loras else {},
     )  # fmt: skip
 
@@ -623,8 +635,34 @@ async def happyhorse_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str,
     return o.endpoint_for(ask.verb), body
 
 
+def _heard(ask: Ask, most: int) -> None:
+    """A scene's sound must be as long as the provider takes (2 s up to `most`)."""
+    if ask.audio is None:
+        raise _bad("The sound for this scene is missing.")
+    if ask.seconds is not None and not 2 <= ask.seconds <= most + 0.05:
+        raise _bad(f"A scene in the cloud is 2 to {most} seconds long.")
+
+
+def _upright(picture: bytes) -> bool:
+    """Whether a picture is taller than wide (a picture that cannot be read counts as wide)."""
+    try:
+        with Image.open(io.BytesIO(picture)) as im:
+            return im.height > im.width
+    except (OSError, ValueError):
+        return False
+
+
 async def ltx_fal(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
-    """LTX-2.5 Fast: an even length from 6 to 20 s at 24 frames a second, no seed, sound off."""
+    """LTX-2.5 Fast: an even length from 6 to 20 s at 24 frames a second, no seed, sound off. A
+    scene (`audio-to-video/fast`) is the sound's length (2 to 20 s) from the first picture; it
+    takes no seed and no setting."""
+    if ask.verb == "animate_audio":
+        _heard(ask, 20)
+        scene: dict[str, Any] = {
+            "audio_url": await send(ask.audio or b"", "sound.wav"),
+            "image_url": await _first(send, ask), "prompt": ask.prompt, "aspect_ratio": "auto",
+        }  # fmt: skip
+        return o.endpoint_for("animate_audio"), scene
     body: dict[str, Any] = {
         "prompt": ask.prompt, "duration": min(20, max(6, 2 * round(seconds_in(ask, 6, 20, 6) / 2))),
         "resolution": "720p", "fps": 24, "generate_audio": False,
@@ -651,6 +689,62 @@ async def ltx_wavespeed(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, 
     else:
         body["aspect_ratio"] = aspect(ask, WIDE)
     return o.endpoint_for(ask.verb), body
+
+
+async def _as_mp3(sound: bytes) -> bytes:
+    """A WAV as MP3: Runware takes MP3, MP4, OGG or M4A sound, never WAV (MU7's paid run,
+    2026-12-10). Other sound is sent as it is. The ffmpeg is the one `imageio-ffmpeg` brings (the
+    desktop's engine has it), else the one on the PATH."""
+    if sound[:4] != b"RIFF":
+        return sound
+    try:
+        import imageio_ffmpeg
+
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        exe = shutil.which("ffmpeg")
+    if not exe:
+        raise _bad("This computer has no ffmpeg to send the sound to Runware.")
+    p = await asyncio.create_subprocess_exec(
+        exe, "-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0",
+        "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )  # fmt: skip
+    out, _ = await p.communicate(sound)
+    if p.returncode != 0 or not out:
+        raise _bad("The scene's sound could not be turned into MP3 for Runware.")
+    return out
+
+
+async def ltx_pro_runware(ask: Ask, o: Offer, send: Send) -> tuple[str, dict[str, Any]]:
+    """LTX-2.5 Pro on Runware: 6, 8 or 10 s at 720p, the first picture for animate. A scene is
+    the sound's length (2 to 10 s) at 1080p, with the picture as its one reference (Runware takes
+    no first frame with a sound)."""
+    task: dict[str, Any] = {
+        "taskType": "videoInference", "positivePrompt": ask.prompt, "fps": 24,
+        "outputFormat": "MP4", "includeCost": True,
+    }  # fmt: skip
+    if ask.verb == "animate_audio":
+        _heard(ask, 10)
+        picture = await _first(send, ask)
+        tall = _upright(ask.pictures[0])
+        task |= {"width": 1080 if tall else 1920, "height": 1920 if tall else 1080}
+        task["inputs"] = {
+            "audio": await send(await _as_mp3(ask.audio or b""), "sound.mp3"),
+            "referenceImages": [picture],
+        }
+        return o.endpoint_for("animate_audio"), task
+    if ask.verb == "extend":
+        raise _bad("LTX-2.5 does not extend a clip in the cloud.")
+    tall = bool(ask.width and ask.height and ask.height > ask.width)
+    if ask.verb == "animate":
+        tall = _upright(ask.pictures[0]) if ask.pictures else tall
+        task["inputs"] = {"frameImages": [{"image": await _first(send, ask), "frame": "first"}]}
+    want = round(ask.seconds) if ask.seconds else 6
+    task |= {"duration": min((6, 8, 10), key=lambda d: abs(d - want)),
+             "width": 720 if tall else 1280, "height": 1280 if tall else 720}  # fmt: skip
+    return o.endpoint_for(ask.verb), task
 
 
 # the offers whose Extend answers only the new part, which begins where the clip it was sent ends
@@ -705,4 +799,5 @@ RECIPES: dict[tuple[str, str], Recipe] = {
     ("fal", "happyhorse-1.0"): happyhorse_fal,
     ("fal", "ltx-2.5-fast"): ltx_fal,
     ("wavespeed", "ltx-2.5-fast"): ltx_wavespeed,
+    ("runware", "ltx-2.5-pro"): ltx_pro_runware,
 }

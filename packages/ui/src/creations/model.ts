@@ -8,6 +8,7 @@ import type {
   LipSyncCard,
   MeetingSummary,
   Model3d,
+  MvBrief,
   NotebookSummary,
   Recent,
   SongCard,
@@ -30,6 +31,7 @@ export type Entry =
   | { kind: "model3d"; id: string; createdAt: string; model3d: Model3d }
   | { kind: "composition"; id: string; createdAt: string; composition: BuilderProject }
   | { kind: "creative_project"; id: string; createdAt: string; project: CreativeProject }
+  | { kind: "musicvideo_project"; id: string; createdAt: string; musicVideo: MvBrief }
   | { kind: "code_session"; id: string; createdAt: string; session: CodeSession }
   | { kind: "code_extension"; id: string; createdAt: string; extension: CodeExtension }
   | { kind: "code_schedule"; id: string; createdAt: string; schedule: CodeSchedule }
@@ -48,6 +50,7 @@ export type Filter =
   | "models3d"
   | "compositions"
   | "creativeProjects"
+  | "musicVideos"
   | "codeSessions"
   | "codeExtensions"
   | "codeSchedules"
@@ -74,6 +77,7 @@ export function kindOf(filter: Filter): string | undefined {
     models3d: "model3d",
     compositions: "composition",
     creativeProjects: "creative_project",
+    musicVideos: "musicvideo_project",
     codeSessions: "code_session",
     codeExtensions: "code_extension",
     codeSchedules: "code_schedule",
@@ -96,6 +100,7 @@ export const FILTER_KIND: Record<Filter, Entry["kind"] | null> = {
   models3d: "model3d",
   compositions: "composition",
   creativeProjects: "creative_project",
+  musicVideos: "musicvideo_project",
   codeSessions: "code_session",
   codeExtensions: "code_extension",
   codeSchedules: "code_schedule",
@@ -131,6 +136,7 @@ export const KIND_LABEL: Record<Entry["kind"], string> = {
   model3d: "3D model",
   composition: "Motion graphics",
   creative_project: "Creative Studio",
+  musicvideo_project: "Music video",
   code_session: "Coding session",
   code_extension: "Coding skill",
   code_schedule: "Coding schedule",
@@ -256,6 +262,18 @@ export function toRow(entry: Entry): Row {
         title: entry.schedule.title,
         detail: `${entry.schedule.project} · ${entry.schedule.rule_words}`,
         status: entry.schedule.running ? "working" : "done",
+      };
+    case "musicvideo_project":
+      return {
+        ...base,
+        kindLabel: KIND_LABEL.musicvideo_project,
+        title: entry.musicVideo.title || "Music video",
+        detail: `${entry.musicVideo.song?.title ?? ""} · ${entry.musicVideo.scenes} scenes`,
+        status: entry.musicVideo.live
+          ? "working"
+          : entry.musicVideo.run?.status === "failed"
+            ? "failed"
+            : "done",
       };
     case "creative_project":
       return {

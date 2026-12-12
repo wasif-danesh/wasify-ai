@@ -160,7 +160,17 @@ def test_the_video_catalogue_lists_the_offered_models_and_what_each_can_do():
         ("video.animate", "video.extend", "video.generate"),
         ("video.generate",),
         ("video.animate", "video.generate"),
-        ("video.animate", "video.generate"),
+        # LTX-2.5 also moves a picture to a sound, for Music Video (ADR-0112)
+        (
+            "video.animate",
+            "video.animate_audio",
+            "video.animate_audio_draft",
+            "video.animate_audio_ends",
+            "video.animate_audio_ends_draft",
+            "video.animate_audio_ends_smooth",
+            "video.animate_audio_smooth",
+            "video.generate",
+        ),
     ]
 
 

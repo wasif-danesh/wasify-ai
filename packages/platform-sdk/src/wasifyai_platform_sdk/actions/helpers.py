@@ -80,6 +80,30 @@ async def stage_picture(ctx: Any, product_id: str, data: bytes) -> str:
     return record.key
 
 
+async def stage_sound(ctx: Any, product_id: str, wav: bytes, seconds: float) -> str:
+    """Put a sound made for a run (a WAV the action cut itself) where a product's graph expects an
+    uploaded one, and return the key a run passes as `audio_key`. The graph deletes it when done."""
+    deps = need_deps(ctx)
+    state = deps.state
+    if state.storage is None or state.uploads is None:
+        raise ActionRefused("unavailable", "Sounds cannot be used here.")
+    record = new_upload(
+        ctx.actor.tenant_id, product_id, ctx.actor.user_id, len(wav), kind="audio", seconds=seconds
+    )
+    await state.storage.put_for(record.owner, record.key, wav, "audio/wav")
+    await state.uploads.add(record)
+    if state.usage is not None:
+        await record_safely(
+            state.usage,
+            UsageEvent(
+                tenant_id=record.tenant_id, product_id=product_id, user_id=record.user_id,
+                kind=UPLOAD_CREATED, quantity=record.bytes, unit="bytes",
+                meta={"kind": "audio", "from": "library"},
+            ),
+        )  # fmt: skip
+    return record.key
+
+
 def save_copy(folder: Path, stem: str, ext: str, data: bytes) -> Path:
     """Write `data` as `stem.ext` in `folder`, as `stem-2.ext` and so on when that name is taken:
     a copy never replaces a file."""

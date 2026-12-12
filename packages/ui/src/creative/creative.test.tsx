@@ -38,7 +38,13 @@ const cardsOf = (images: unknown[]) =>
     images: { images },
     videos: null,
     songs: [
-      { id: "t1", title: "Drive", created_at: "2026-10-01T10:00:00Z", seconds: 90, status: "done" },
+      {
+        id: "t1",
+        title: "Drive",
+        created_at: "2026-10-01T10:00:00Z",
+        seconds: 90,
+        audio_url: "/reading.wav",
+      },
     ],
     speeches: [],
     transcripts: [],
@@ -68,16 +74,18 @@ function project(over: Partial<CreativeProject> = {}): CreativeProject {
     title: "Dawn drive",
     status: "planned",
     brief: {
+      skill: "story",
       track_id: "t1",
+      story: "Mira drove to the coast at dawn, and the road was empty all the way.",
+      narrator: null,
       idea: "A drive at dawn",
       style: "",
       cast: [],
       places: [],
-      lyrics: null,
       shape: "landscape",
       cut_speed: 0,
     }, // fmt: skip
-    facts: { seconds: 6, bpm: 100, sections: [{ start: 0, end: 6, energy: 1, label: "mid" }] },
+    facts: { seconds: 6, story: true, sections: [{ start: 0, end: 6, energy: 1, label: "mid" }] },
     plan: {
       places: ["a coast road"],
       beats: [{ what: "She sets out", who: "Mira", place: "a coast road" }],
@@ -146,9 +154,6 @@ const MOTION = {
 
 function api(over: Partial<CreativeApi> = {}): CreativeApi {
   return {
-    analysis: vi.fn(async () => ({ state: "ready" as const })),
-    installAnalysis: vi.fn(async () => {}),
-    cancelAnalysis: vi.fn(async () => {}),
     list: vi.fn(async () => [project()]),
     byIds: vi.fn(async () => []),
     get: vi.fn(async () => project()),
@@ -222,34 +227,19 @@ function cutOf(over: Partial<CutState> = {}): CutState {
   };
 }
 
-const songs = async () => [{ id: "t1", title: "Drive", seconds: 90, lyrics: "", url: "/song.wav" }];
-
 afterEach(() => vi.restoreAllMocks());
 
 describe("Creative Studio", () => {
   it("lists projects with where each one is", async () => {
-    render(<Creative api={api()} songs={songs} />);
+    render(<Creative api={api()} />);
     expect(await screen.findByText("Dawn drive")).toBeInTheDocument();
     expect(screen.getByText(/Planned · 3 shots/)).toBeInTheDocument();
-  });
-
-  it("shows the size of the analysis tool before it downloads, and asks for no plan until it is there", async () => {
-    const a = api({
-      analysis: vi.fn(async () => ({ state: "missing" as const, bytes: 900_000_000 })),
-    });
-    const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} />);
-    await user.click(await screen.findByRole("button", { name: "New project" }));
-    const button = await screen.findByRole("button", { name: /Download and set up \(900 MB\)/ });
-    expect(screen.getByRole("button", { name: "Plan it" })).toBeDisabled();
-    await user.click(button);
-    expect(a.installAnalysis).toHaveBeenCalledWith(900_000_000);
   });
 
   it("saves a changed shot when the person leaves it, and marks plain words", async () => {
     const a = api();
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     const box = await screen.findByRole("textbox", { name: "What shot 1 shows" });
     expect(screen.getByText("Plain words")).toBeInTheDocument();
     await user.clear(box);
@@ -265,7 +255,7 @@ describe("Creative Studio", () => {
   it("moves a cut by a beat, and the last shot has no cut to move", async () => {
     const a = api();
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("button", { name: "End shot 1 one beat later" }));
     expect(a.edit).toHaveBeenCalledWith("p1", [{ op: "move_cut", shot_id: "s0", by_beats: 1 }]);
     expect(screen.queryByRole("button", { name: "End shot 3 one beat later" })).toBeNull();
@@ -276,7 +266,7 @@ describe("Creative Studio", () => {
       edit: vi.fn(async () => Promise.reject(new Error("A shot holds, animates or sings."))),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("button", { name: "End shot 1 one beat later" }));
     expect(await screen.findByText("A shot holds, animates or sings.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "What shot 1 shows" })).toBeInTheDocument();
@@ -285,7 +275,7 @@ describe("Creative Studio", () => {
   it("offers to go on after a crash, spending nothing until asked", async () => {
     const a = api({ get: vi.fn(async () => project({ status: "interrupted", plan: null })) });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     const notice = await screen.findByText("The plan stopped when the app closed");
     expect(a.plan).not.toHaveBeenCalled();
     expect(notice).toBeInTheDocument();
@@ -307,7 +297,7 @@ describe("Creative Studio", () => {
       ),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     const card = await screen.findByRole("region", { name: "Progress" });
     expect(within(card).getByText("Writing part 2")).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: /stop|cancel/i }));
@@ -317,15 +307,7 @@ describe("Creative Studio", () => {
   it("has every product as a tab, moves between them with the arrow keys, and is honest about the ones to come", async () => {
     const user = userEvent.setup();
     const onOpenScreen = vi.fn();
-    render(
-      <Creative
-        api={api()}
-        songs={songs}
-        open="p1"
-        assistant={assistant}
-        onOpenScreen={onOpenScreen}
-      />,
-    );
+    render(<Creative api={api()} open="p1" assistant={assistant} onOpenScreen={onOpenScreen} />);
     const tabs = await screen.findByRole("tablist", { name: "Make something for this project" });
     expect(
       within(tabs)
@@ -344,7 +326,7 @@ describe("Creative Studio", () => {
 
   it("keeps the chat while another tab shows, and tells it the project and the selected shot", async () => {
     const user = userEvent.setup();
-    render(<Creative api={api()} songs={songs} open="p1" assistant={assistant} />);
+    render(<Creative api={api()} open="p1" assistant={assistant} />);
     await screen.findByText("The chat");
     expect(chat.runInput).toEqual({
       working_on: {
@@ -368,7 +350,7 @@ describe("Creative Studio", () => {
     const a = api();
     const said = (id: string) =>
       ({ id, status: "ok", output: { action_id: "creative.edit_plan" } }) as never;
-    render(<Creative api={a} songs={songs} open="p1" assistant={assistant} />);
+    render(<Creative api={a} open="p1" assistant={assistant} />);
     await screen.findByText("The chat");
     expect(chat.undoOfTool?.("from-an-earlier-visit")).toBeNull();
     vi.mocked(a.get).mockResolvedValue(project({ revision: 2 }));
@@ -408,10 +390,13 @@ describe("Creative Studio", () => {
       cards: vi.fn(async (ids: { image?: string[] }) => cardsOf(ids.image ? [picture] : [])),
     };
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" creations={creations} />);
+    render(<Creative api={a} open="p1" creations={creations} />);
     const rail = await screen.findByRole("complementary", { name: "Media of this project" });
-    // the song is always there and cannot be taken out
+    // the story's reading is always there, as the narration, and cannot be taken out
     expect(await within(rail).findByText("Drive")).toBeInTheDocument();
+    expect(within(rail).getByText("Narration")).toBeInTheDocument();
+    // and it plays above the plan
+    expect(screen.getByRole("button", { name: "Play Drive" })).toBeInTheDocument();
     expect(within(rail).queryByRole("button")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Shot 1" }));
     await user.click(await screen.findByRole("button", { name: "Add: A red barn" }));
@@ -440,7 +425,7 @@ describe("Creative Studio", () => {
       cards: vi.fn(async () => cardsOf([])),
     };
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" creations={creations} />);
+    render(<Creative api={a} open="p1" creations={creations} />);
     await user.click(await screen.findByRole("button", { name: "Add: A red barn" }));
     expect(await screen.findByText("That is not in the library.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Planning log" }));
@@ -452,23 +437,22 @@ describe("Creative Studio", () => {
     const { unmount } = render(
       <Creative
         api={api({ get: vi.fn(async () => project({ revision: 0, plan: null, status: "draft" })) })}
-        songs={songs}
         open="p1"
       />,
     );
     expect(await screen.findByRole("radio", { name: "Cut" })).toBeDisabled();
     unmount();
-    render(<Creative api={api()} songs={songs} open="p1" />);
+    render(<Creative api={api()} open="p1" />);
     expect(await screen.findByRole("radio", { name: "Cut" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Make the stills" }));
     expect(await screen.findByText("3 stills to make")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Preview the whole song" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Preview the whole video" })).toBeDisabled();
   });
 
   it("says what the stills will take before they start, and starts from reference pictures", async () => {
     const a = api();
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     expect(await screen.findByText(/About 2 minutes to 2 minutes/)).toBeInTheDocument();
     expect(screen.getByText(/1 person gets two pictures first/)).toBeInTheDocument();
@@ -489,7 +473,7 @@ describe("Creative Studio", () => {
       })),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     expect(await screen.findByText("Choose a picture model first.")).toBeInTheDocument();
     expect(screen.getByText("There is not enough room on the disk")).toBeInTheDocument();
@@ -514,7 +498,7 @@ describe("Creative Studio", () => {
       ),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     expect(await screen.findByText("1 of 3")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Stop|Cancel/ }));
@@ -555,7 +539,7 @@ describe("Creative Studio", () => {
       cards: vi.fn(async () => cardsOf([picture])),
     };
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" creations={creations} />);
+    render(<Creative api={a} open="p1" creations={creations} />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     expect(await screen.findByText(/1 shot is black, having no still/)).toBeInTheDocument();
     expect(screen.getByText(/The shots have changed since/)).toBeInTheDocument();
@@ -565,7 +549,7 @@ describe("Creative Studio", () => {
     expect(a.chooseTake).toHaveBeenCalledWith("p1", "s0", "a");
     await user.click(screen.getByRole("button", { name: "Make it again" }));
     expect(a.redoShot).toHaveBeenCalledWith("p1", "s0", "reference");
-    await user.click(screen.getByRole("button", { name: "Preview the whole song" }));
+    await user.click(screen.getByRole("button", { name: "Preview the whole video" }));
     expect(a.preview).toHaveBeenCalledWith("p1");
   });
 
@@ -582,7 +566,7 @@ describe("Creative Studio", () => {
       makeMotion: vi.fn(async () => project({ shots })),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     const motion = await screen.findByRole("region", { name: "Motion" });
     expect(
@@ -628,7 +612,7 @@ describe("Creative Studio", () => {
       })),
     }); // fmt: skip
     const user = userEvent.setup();
-    const { unmount } = render(<Creative api={blocked} songs={songs} open="p1" />);
+    const { unmount } = render(<Creative api={blocked} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     expect(await screen.findByText("Get the video model first.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Make it better" })).toBeDisabled();
@@ -663,7 +647,7 @@ describe("Creative Studio", () => {
         }),
       ),
     }); // fmt: skip
-    render(<Creative api={live} songs={songs} open="p1" />);
+    render(<Creative api={live} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
     expect(await screen.findByText("1 of 3")).toBeInTheDocument();
     expect(screen.getByText("Animating shot 2")).toBeInTheDocument();
@@ -686,7 +670,6 @@ describe("Creative Studio", () => {
     render(
       <Creative
         api={a}
-        songs={songs}
         open="p1"
         makers={makers}
         addFile={addFile}
@@ -708,22 +691,16 @@ describe("Creative Studio", () => {
     await waitFor(() => expect(a.addMedia).toHaveBeenCalledWith("p1", "image", "new-file", "s0"));
   });
 
-  it("plans a story read by saved voices with no song and no music analysis", async () => {
-    const a = api({
-      list: vi.fn(async () => []),
-      analysis: vi.fn(async () => ({ state: "missing" as const, bytes: 900_000_000 })),
-    });
+  it("plans a story read by saved voices", async () => {
+    const a = api({ list: vi.fn(async () => []) });
     const voices = async () => [
       { id: "v-n", name: "Narrator" },
       { id: "v-m", name: "Mira's voice" },
     ];
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} voices={voices} />);
+    render(<Creative api={a} voices={voices} />);
     await user.click(await screen.findByRole("button", { name: "New project" }));
-    await user.click(await screen.findByRole("radio", { name: "A story" }));
-    expect(screen.queryByRole("button", { name: /Download and set up/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("The song's words")).not.toBeInTheDocument();
-    const plan = screen.getByRole("button", { name: "Plan it" });
+    const plan = await screen.findByRole("button", { name: "Plan it" });
     await user.type(screen.getByLabelText("What is the video about?"), "Opening the old house");
     await user.type(screen.getByLabelText("The story"), "Too short.");
     expect(plan).toBeDisabled();
@@ -744,13 +721,12 @@ describe("Creative Studio", () => {
       skill: "story",
       track_id: "",
       narrator: "v-n",
-      lyrics: null,
       story: 'Too short. Mira found the key. "It fits," said Mira.',
       cast: [{ name: "Mira", voice: "v-m" }],
     });
   }, 20_000); // about 90 keystrokes typed one by one: slow on a busy CI runner
 
-  it("makes a Sing shot sing, and shows its sung clip with the still it came from", async () => {
+  it("makes a Sing shot sing, and shows its lip sync clip with the still it came from", async () => {
     const sung = { ...take("c", "clip-1", { kind: "lipsync", mode: "sing" }) };
     const shots = {
       takes: { s0: [take("a", "pic-1", { chosen: false }), sung], s1: [], s2: [] },
@@ -769,12 +745,14 @@ describe("Creative Studio", () => {
       estimateMotion: vi.fn(async () => ({ ...MOTION, quality: "final" as const, sung: 1 })),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Shots" }));
-    expect(await screen.findByRole("button", { name: "Shot 1, sung clip" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Shot 1, lip sync clip" }),
+    ).toBeInTheDocument();
     const motion = screen.getByRole("region", { name: "Motion" });
     expect(await within(motion).findByText(/2 clips to make \(1 sings\)/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Shot 1, sung clip" }));
+    await user.click(screen.getByRole("button", { name: "Shot 1, lip sync clip" }));
     await user.click(screen.getByRole("button", { name: "Make it sing" }));
     expect(a.makeMotion).toHaveBeenCalledWith("p1", { quality: "final", shot_id: "s0" });
   });
@@ -808,7 +786,7 @@ describe("Creative Studio", () => {
       ]),
     });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} />);
+    render(<Creative api={a} />);
     await user.click(await screen.findByRole("button", { name: "New project" }));
     expect(await screen.findByLabelText("Someone you have used before")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add an object or place" }));
@@ -824,7 +802,7 @@ describe("Creative Studio", () => {
     a.editCut = vi.fn(async () => project({ cut: cutOf(), shots: withTakes }));
     a.chooseTake = vi.fn(async () => project({ cut: cutOf(), shots: withTakes }));
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Cut" }));
     expect(screen.getByText("No video of this cut yet")).toBeInTheDocument();
     expect(screen.getByText(/1 piece has no picture yet, so it is black/)).toBeInTheDocument();
@@ -897,7 +875,7 @@ describe("Creative Studio", () => {
       path: "/Users/me/Downloads/dawn-drive.mp4",
     }));
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" saveVideo={saveVideo} />);
+    render(<Creative api={a} open="p1" saveVideo={saveVideo} />);
     await user.click(await screen.findByRole("radio", { name: "Cut" }));
     expect(screen.getByLabelText("The video of the cut")).toHaveAttribute("src", "/cut.mp4");
     expect(screen.getByText(/The cut has changed since/)).toBeInTheDocument();
@@ -913,22 +891,24 @@ describe("Creative Studio", () => {
     ).toBeInTheDocument();
   });
 
-  it("puts the song's words and titles in the Voice and Titles tabs, and says when the plan changed", async () => {
+  it("puts the narration's words and titles in the Voice and Titles tabs, and says when the plan changed", async () => {
     const now = project({
       facts: { seconds: 6, lines_timed: true },
       cut: cutOf({ summary: { ...cutOf().summary, plan_changed: true, black_tail: 1.5 } }),
     });
     const a = api({ get: vi.fn(async () => now), editCut: vi.fn(async () => now) });
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" />);
+    render(<Creative api={a} open="p1" />);
     await user.click(await screen.findByRole("radio", { name: "Cut" }));
-    expect(screen.getByText(/The pictures end 1.5 s before the song/)).toBeInTheDocument();
+    expect(screen.getByText(/The pictures end 1.5 s before the sound/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start again from the plan" }));
     expect(a.editCut).toHaveBeenLastCalledWith("p1", [{ op: "reset" }]);
     await user.click(screen.getByRole("tab", { name: "Voice" }));
-    await user.click(screen.getByRole("checkbox", { name: "Show the song's words" }));
+    await user.click(screen.getByRole("checkbox", { name: "Show the narration's words" }));
     expect(a.editCut).toHaveBeenLastCalledWith("p1", [{ op: "captions", on: false }]);
-    await user.click(screen.getByRole("button", { name: "Take the words from the song again" }));
+    await user.click(
+      screen.getByRole("button", { name: "Take the words from the narration again" }),
+    );
     expect(a.editCut).toHaveBeenLastCalledWith("p1", [{ op: "song_lines" }]);
     await user.click(screen.getByRole("tab", { name: "Titles" }));
     await user.click(screen.getByRole("radio", { name: "Lower third" }));
@@ -955,10 +935,12 @@ describe("Creative Studio", () => {
       ),
     };
     const user = userEvent.setup();
-    render(<Creative api={a} songs={songs} open="p1" makers={makers} />);
+    render(<Creative api={a} open="p1" makers={makers} />);
     await user.click(await screen.findByRole("radio", { name: "Cut" }));
     await user.click(screen.getByRole("tab", { name: "Voice" }));
-    expect(screen.getByRole("checkbox", { name: "Show the song's words" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Show the narration's words" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Speak" }));
     await user.click(screen.getByRole("button", { name: "Pretend it was said" }));
     await waitFor(() =>

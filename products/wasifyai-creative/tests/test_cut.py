@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 from test_shots import BASE, ME, Pictures, png, probe, setup, shot, wait_run
-from wasifyai_creative import cut as cuts
 from wasifyai_creative.runtime import store_for
 from wasifyai_creative.store import CreativeStore
+from wasifyai_film import cut as cuts
 from wasifyai_platform_sdk import RouteDeps
 
 BEATS = [round(0.5 * i, 3) for i in range(0, 25)]  # 120 bpm over 12 s

@@ -3,8 +3,9 @@
 at a time, and it can be stopped. The writing runs as a task that survives the request; every finished step is saved
 as it is done, so stopping, a crash or closing the app loses only the step that was under way.
 
-The product reaches the song through the `music.analyse` action (the voice product owns it) and the writer through
-its text capability, so it imports neither from the API nor from another product."""
+The product reaches the voices through the `speech.speak` and `speech.join` actions (the voice product owns them) and the writer through
+its text capability, so it imports neither from the API nor from another product. A project saved by the song skill
+(removed 2026-12-10; ADR-0112) still opens, cuts and exports, but is never planned again here."""
 
 import asyncio
 import hashlib
@@ -14,16 +15,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from wasifyai_film.cut import captions_of
+from wasifyai_film.layout import lay_out_story
+from wasifyai_film.writer import PlanWriter, WriterFailed, rewrite_part, write_plan
 from wasifyai_platform_sdk import Identity, RouteDeps, RunContext, search_text, set_context
 from wasifyai_platform_sdk.context import reset_context
 
 from wasifyai_creative import story as stories
-from wasifyai_creative.cut import captions_of
-from wasifyai_creative.document import index_words
-from wasifyai_creative.layout import lay_out, lay_out_story
+from wasifyai_creative.document import MOVED, index_words
 from wasifyai_creative.shots import Refused, ShotJobs
 from wasifyai_creative.store import CreativeStore
-from wasifyai_creative.writer import PlanWriter, WriterFailed, rewrite_part, write_plan
 
 log = logging.getLogger(__name__)
 
@@ -140,19 +141,6 @@ class PlanJobs:
             lambda step, asked, said: store.add_log(project_id, step, asked, said),
         )
 
-    async def _facts(self, identity: Identity, row: dict[str, Any]) -> dict[str, Any]:
-        """What was found in the song, through the action the voice product owns."""
-        executor = self._deps.state.actions
-        if executor is None:
-            raise WriterFailed("The song cannot be read here.")
-        params: dict[str, Any] = {"track_id": row["brief"]["track_id"]}
-        if row["brief"].get("lyrics") is not None:
-            params["lyrics"] = row["brief"]["lyrics"]
-        result = await executor.run_action("music.analyse", params, "window", actor=identity)
-        if result.status != "ok":
-            raise WriterFailed(result.text or "The beats of the song could not be found.")
-        return result.output
-
     async def _narrate(self, identity: Identity, row: dict[str, Any]) -> dict[str, Any]:
         """A story read aloud: each part spoken in its voice (kept as soon as it is made, so a stop loses one part at
         most), then joined into one recording in the Library. Returns what a song's analysis would, with exact times."""
@@ -217,10 +205,11 @@ class PlanJobs:
         """Write the plan. `again` starts afresh; otherwise it goes on from the finished steps."""
         store = store_for(self._deps.state)
         row = store.get(identity.tenant_id, identity.user_id, project_id)
+        if row["brief"].get("skill") != "story":
+            raise Refused("moved", MOVED)
         if again:
             store.clear_checkpoints(project_id, NARRATION)
-        stage = "Reading the story" if row["brief"].get("skill") == "story" else "Finding the beats"
-        self._begin(identity, project_id, stage, lambda: self._plan(identity, row))
+        self._begin(identity, project_id, "Reading the story", lambda: self._plan(identity, row))
 
     def rewrite(self, identity: Identity, project_id: str, beat: int) -> None:
         """Try another idea for one part of the plan; only its shots change."""
@@ -254,19 +243,11 @@ class PlanJobs:
 
         async def work() -> None:
             started = time.monotonic()
-            story = row["brief"].get("skill") == "story"
-            facts = await (self._narrate(identity, row) if story else self._facts(identity, row))
+            facts = await self._narrate(identity, row)
             store.set_facts(item, facts)
             brief = store.get(identity.tenant_id, identity.user_id, item)["brief"]
-            slots = (
-                lay_out_story(facts["beats"], facts["seconds"], brief.get("cut_speed", 0))
-                if story
-                else lay_out(
-                    facts["beats"], facts["downbeats"], facts["seconds"],
-                    [s["start"] for s in facts["sections"]], brief.get("cut_speed", 0),
-                )
-            )  # fmt: skip
-            share = (0.55, 0.45) if story else (0.0, 1.0)
+            slots = lay_out_story(facts["beats"], facts["seconds"], brief.get("cut_speed", 0))
+            share = (0.55, 0.45)
             plan = await write_plan(
                 self._writer(item),
                 brief,

@@ -1,6 +1,6 @@
 "use client";
 // The right of the screen: everything made for this project, newest first. It is the library filtered by the
-// project, with the song always there.
+// project, with the story's reading always there.
 import type { Shot } from "@wasifyai/client";
 import { X } from "lucide-react";
 import { Button } from "../components/button";
@@ -39,7 +39,7 @@ export function MediaRail({
               <img src={cover} alt="" className="aspect-video w-full rounded-md object-cover" />
             ) : (
               <span className="grid aspect-video w-full place-items-center rounded-md bg-muted px-1 text-center text-muted-foreground text-xs">
-                {isSong ? "Song" : row.kindLabel}
+                {isSong ? "Narration" : row.kindLabel}
               </span>
             )}
             <span className="truncate text-xs" title={row.title}>

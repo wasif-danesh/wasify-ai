@@ -3,6 +3,7 @@ make a picture of the library move, carry on a clip of the library, and the libr
 kind of creation."""
 
 import asyncio
+import math
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,14 +21,16 @@ from wasifyai_platform_sdk.actions import (
     RunBinding,
     need_product,
 )
-from wasifyai_platform_sdk.actions.helpers import need_deps, stage_picture
+from wasifyai_platform_sdk.actions.helpers import need_deps, stage_picture, stage_sound
+from wasifyai_platform_sdk.made_with import MadeWith
 
 from wasifyai_video.builder.actions import actions as builder_actions
 from wasifyai_video.builder.actions import library_kinds as builder_library_kinds
 from wasifyai_video.builder.runtime import add_to_search
 from wasifyai_video.index import index_text
 from wasifyai_video.routes import extension_of, file_name, save_copy
-from wasifyai_video.schemas import MAX_PROMPT_CHARS, Quality
+from wasifyai_video.schemas import FPS, MAX_PROMPT_CHARS, Quality
+from wasifyai_video.sound import SoundError, slice_wav
 from wasifyai_video.videos import PosterError, VideoRecord, poster_of, video_store
 
 PRODUCT_ID = "wasifyai-video"
@@ -75,6 +78,53 @@ class AnimateIn(Strict):
         ),
     )
     model: str | None = model_field()
+
+
+class SceneIn(Strict):
+    image_id: str = Field(
+        min_length=1, max_length=64, description="The picture the scene starts from."
+    )
+    prompt: str = Field(
+        min_length=1,
+        max_length=MAX_PROMPT_CHARS,
+        description="What the scene shows and how it moves, and what is heard, in English.",
+    )
+    sound_kind: Literal["track", "speech", "silence"] = Field(
+        "track", description="Where the scene's sound comes from: a song, a speech, or silence."
+    )
+    sound_id: str | None = Field(
+        None, max_length=64, description="The song or speech of the library; none for silence."
+    )
+    start: float = Field(
+        0, ge=0, le=3600, description="Where in the sound the scene starts, in seconds."
+    )
+    seconds: float = Field(5, ge=1, le=10, description="How long the scene is, in seconds.")
+    last_image_id: str | None = Field(
+        None, max_length=64, description="A picture the scene ends on, when it should."
+    )
+    setting: Literal["draft", "final", "smooth"] = Field(
+        "draft",
+        description=(
+            "draft (about a third of the time, half size, to judge the motion), final (sharp) or "
+            "smooth (final at twice the frame rate). The same seed makes the same scene."
+        ),
+    )
+    seed: int | None = Field(
+        None, ge=0, lt=2**31, description="Repeat a scene: the seed of its take."
+    )
+    model: str | None = model_field()
+
+
+class SceneOut(BaseModel):
+    video_id: str
+    product_id: str
+    uri: str
+    prompt: str
+    seconds: int
+    width: int
+    height: int
+    seed: int
+    setting: str
 
 
 class ExtendIn(Strict):
@@ -151,6 +201,59 @@ def _animate_result(outputs: dict, p: AnimateIn) -> Outcome | None:
     return _made(outputs, p.prompt)
 
 
+def scene_frames(seconds: float) -> int:
+    """The fewest frames that cover `seconds`: 8n + 1 at 24 a second, from 25 to 241. A clip is
+    never shorter than its scene, so the cut never has to loop it."""
+    return min(241, max(25, math.ceil((round(seconds * FPS) - 1) / 8) * 8 + 1))
+
+
+async def _sound_data(ctx: ActionContext, p: SceneIn) -> bytes | None:
+    if p.sound_kind == "silence":
+        return None
+    kind = ctx.library.get(p.sound_kind)
+    data = await kind.read(ctx, p.sound_id) if kind and kind.read and p.sound_id else None
+    if data is None:
+        what = "song" if p.sound_kind == "track" else "speech"
+        raise ActionRefused("not_found", f"That {what} is not in the library.")
+    return data
+
+
+async def _scene_check(p: SceneIn, ctx: ActionContext) -> None:
+    await _picture_data(ctx, p.image_id)
+    if p.last_image_id:
+        await _picture_data(ctx, p.last_image_id)
+    await _sound_data(ctx, p)
+
+
+async def _scene_input(p: SceneIn, ctx: ActionContext) -> dict:
+    frames = scene_frames(p.seconds)
+    try:
+        wav = await slice_wav(await _sound_data(ctx, p), p.start, frames / FPS)
+    except SoundError:
+        raise ActionRefused("unreadable_sound", "The sound could not be read.") from None
+    out = {
+        "mode": "audio", "prompt": p.prompt, "frames": frames, "setting": p.setting,
+        "image_key": await stage_picture(ctx, PRODUCT_ID, await _picture_data(ctx, p.image_id)),
+        "audio_key": await stage_sound(ctx, PRODUCT_ID, wav, frames / FPS),
+        "source_image_id": p.image_id, **_chosen(p),
+    }  # fmt: skip
+    if p.last_image_id:
+        out["image2_key"] = await stage_picture(
+            ctx, PRODUCT_ID, await _picture_data(ctx, p.last_image_id)
+        )
+    if p.seed is not None:
+        out["seed"] = p.seed
+    return out
+
+
+def _scene_result(outputs: dict, p: SceneIn) -> Outcome | None:
+    made = _made(outputs, p.prompt)
+    if made is None:
+        return None
+    made.output.update(seed=int(outputs.get("seed", 0)), setting=p.setting)
+    return made
+
+
 async def _source(ctx: ActionContext, video_id: str) -> VideoRecord:
     found = await video_store(need_deps(ctx).engine).get(
         ctx.actor.tenant_id, ctx.actor.user_id, video_id
@@ -185,6 +288,39 @@ class KeepIn(Strict):
     )  # fmt: skip
     from_id: str = Field(min_length=1, max_length=64, description="Its id.")
     title: str = Field(min_length=1, max_length=120, description="What the video is called.")
+    made_from: list[str] = Field(
+        default_factory=list, max_length=200,
+        description="The clips it was joined from: its Made with is theirs together.",
+    )  # fmt: skip
+    fps: Literal[24, 48] = Field(24, description="Its frame rate: 48 for a video of smooth scenes.")
+
+
+async def made_with_of(store: Any, tenant: str, user: str, ids: list[str]) -> dict[str, Any] | None:
+    """What made a video joined from clips (ADR-0111): the clips' model (the one most of them
+    used), local unless one ran in the cloud, their costs and times added up. None when no clip
+    says."""
+    found = [
+        MadeWith.from_json(v.made_with)
+        for i in dict.fromkeys(ids)
+        if (v := await store.get(tenant, user, i))
+    ]
+    known = [m for m in found if m is not None and m.model]
+    if not known:
+        return None
+    counts: dict[str, int] = {}
+    for m in known:
+        counts[m.model] = counts.get(m.model, 0) + 1
+    model = max(counts, key=lambda k: counts[k])
+    first = next(m for m in known if m.model == model)
+    costs = [m.cost for m in known if m.cost is not None]
+    times = [m.seconds for m in known if m.seconds is not None]
+    return MadeWith(
+        model=model, title=first.title,
+        where="cloud" if any(m.where == "cloud" for m in known) else "local",
+        provider=first.provider, provider_title=first.provider_title,
+        cost=round(sum(costs), 4) if costs else None, cost_from=first.cost_from if costs else None,
+        seconds=round(sum(times), 1) if times else None,
+    ).to_json()  # fmt: skip
 
 
 async def _keep(p: KeepIn, ctx: ActionContext) -> Outcome:
@@ -208,7 +344,7 @@ async def _keep(p: KeepIn, ctx: ActionContext) -> Outcome:
         VideoRecord(
             id=video_id, tenant_id=ctx.actor.tenant_id, product_id=PRODUCT_ID,
             user_id=ctx.actor.user_id, thread_id=None, run_id=None, mode="kept", status="working",
-            prompt=p.title, seconds=seconds, frames=seconds * 24, fps=24,
+            prompt=p.title, seconds=seconds, frames=seconds * p.fps, fps=p.fps,
             created_at=datetime.now(UTC),
         )
     )  # fmt: skip
@@ -217,7 +353,10 @@ async def _keep(p: KeepIn, ctx: ActionContext) -> Outcome:
             video_key, poster_key = f"{video_id}/video.mp4", f"{video_id}/poster.jpg"
             await deps.storage.put(video_key, data, "video/mp4")
             await deps.storage.put(poster_key, poster, "image/jpeg")
-        await store.finish(ctx.actor.tenant_id, video_id, width, height, video_key, poster_key)
+        made = await made_with_of(store, ctx.actor.tenant_id, ctx.actor.user_id, p.made_from)
+        await store.finish(
+            ctx.actor.tenant_id, video_id, width, height, video_key, poster_key, made_with=made
+        )
     except Exception:
         await store.fail(ctx.actor.tenant_id, video_id, "The video could not be saved.")
         raise
@@ -283,6 +422,30 @@ def actions() -> list[Action]:
             bind=RunBinding(PRODUCT_ID, "video", _animate_input, _animate_result,
                             check=_animate_check),
             ui="video.animate",
+        ),
+        Action(
+            id="video.animate_audio", title="Make a scene move to a sound",
+            summary="Make a picture move and sing to a slice of a song or speech.",
+            description=(
+                "Music Video's scene (ADR-0112): a picture of the library becomes a clip of 1 to "
+                "10 seconds that moves to a slice of a song or speech of the library, so the lips "
+                "and the motion follow it; optionally it ends on a second picture. A 5 s scene "
+                "takes minutes as a draft and 12 to 14 minutes final on a 64 GB Mac. Returns its "
+                "seed: the same seed with the final setting makes the same scene sharp. With a "
+                "cloud LTX-2.5 chosen for Video (Fast with a fal.ai key, Pro with a Runware key) "
+                "a scene of 2 to 10 seconds is made there, about $0.13 to $0.17 a second of its "
+                "sound; the cloud makes one quality whatever the setting, and does not end on a "
+                "second picture."
+            ),
+            input=SceneIn, output=SceneOut,
+            examples=({"image_id": "0b7c1f9e-0000-4000-8000-000000000000",
+                       "prompt": "She sings to the camera, her head swaying gently",
+                       "sound_kind": "track", "sound_id": "0b7c1f9e-0000-4000-8000-000000000001",
+                       "start": 12.0, "seconds": 5},),
+            effect="make", flags=("costly",), requires=(need_product(PRODUCT_ID),), long=True,
+            product=PRODUCT_ID,
+            bind=RunBinding(PRODUCT_ID, "video", _scene_input, _scene_result, check=_scene_check),
+            ui="musicvideo",
         ),
         Action(
             id="video.keep", title="Keep a finished video",

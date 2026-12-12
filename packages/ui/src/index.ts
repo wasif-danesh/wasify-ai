@@ -214,6 +214,11 @@ export { type MenuLink, SideMenu, type SideMenuProps } from "./shell/SideMenu";
 export type { RecentChat, Recents } from "./shell/RecentChats";
 export { VideoBuilder, type VideoBuilderProps } from "./videobuilder/VideoBuilder";
 export { Creative, type CreativeProps, type CreativeSong } from "./creative/Creative";
+export {
+  MusicVideo,
+  type MusicVideoProps,
+  type MusicVideoSpeech,
+} from "./musicvideo/MusicVideo";
 export type { CreativeVoice } from "./creative/BriefForm";
 export type {
   AddedFile,

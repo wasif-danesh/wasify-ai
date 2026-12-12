@@ -350,7 +350,6 @@ export {
   minutes,
 } from "./model3d";
 export {
-  type AnalysisState,
   type Brief as CreativeBrief,
   type CastMember,
   type FixedWords,
@@ -384,10 +383,34 @@ export {
   type ShotMotion,
   type SongFacts,
   type SongSection,
-  ANALYSIS_COMPONENT,
   CREATIVE_PRODUCT_ID,
   createCreativeApi,
 } from "./creative";
+export {
+  MUSICVIDEO_PRODUCT_ID,
+  type MusicVideoApi,
+  type MvAnchor,
+  type MvBrief,
+  type MvCamera,
+  type MvDoc,
+  type MvEdit,
+  type MvEstimate,
+  type MvFacts,
+  type MvFit,
+  type MvPerson,
+  type MvProject,
+  type MvRun,
+  type MvScene,
+  type MvSceneState,
+  type MvSetting,
+  type MvShape,
+  type MvSound,
+  type MvSoundKind,
+  type MvStatus,
+  type MvTake,
+  type MvVideo,
+  createMusicVideoApi,
+} from "./musicvideo";
 export {
   type CreationKind,
   type CreationsApi,

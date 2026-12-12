@@ -19,6 +19,7 @@ import type { ProjectCreations } from "./use-project-media";
 
 const POLL_LIST_MS = 3000;
 
+/** A song of the Library, as Music Video lists it (ADR-0112). */
 export type CreativeSong = {
   id: string;
   title: string;
@@ -29,7 +30,6 @@ export type CreativeSong = {
 
 export type CreativeProps = {
   api: CreativeApi;
-  songs: () => Promise<CreativeSong[]>;
   /** the person's saved voices, for a story's narrator and people */
   voices?: () => Promise<CreativeVoice[]>;
   /** the chat model button: the plan is written by the model the person chose */
@@ -42,7 +42,6 @@ export type CreativeProps = {
   addFile?: (file: File) => Promise<AddedFile>;
   /** Save a copy of a video kept in Your videos */
   saveVideo?: (videoId: string) => Promise<{ name: string; path: string }>;
-  onMakeSong?: () => void;
   /** a project to open at once, from the Library */
   open?: string | null;
   /** the Ask tab's assistant */
@@ -66,14 +65,12 @@ const STATUS: Record<CreativeProject["status"], string> = {
 
 export function Creative({
   api,
-  songs,
   voices,
   model,
   modelOfTab,
   makers,
   addFile,
   saveVideo,
-  onMakeSong,
   open = null,
   assistant,
   creations,
@@ -113,7 +110,6 @@ export function Creative({
         <div className="flex h-[calc(100dvh-3rem)] min-h-0 flex-col">
           <ProjectView
             api={api}
-            songs={songs}
             voices={voices}
             id={view.id}
             model={model}
@@ -124,7 +120,6 @@ export function Creative({
             assistant={assistant}
             creations={creations}
             onBack={() => setView({ at: "list" })}
-            onMakeSong={onMakeSong}
             onOpenScreen={onOpenScreen}
           />
         </div>
@@ -146,7 +141,7 @@ export function Creative({
               <div className="grid gap-1.5">
                 <h1 className="m-0 font-semibold text-xl">Creative Studio</h1>
                 <p className="m-0 text-muted-foreground">
-                  Turn a song or a story into a plan of shots, cut on the beat, that you can change,
+                  Turn a story into a plan of shots, cut as it is read aloud, that you can change,
                   then make the pictures and clips and export the finished video.
                 </p>
               </div>
@@ -163,7 +158,7 @@ export function Creative({
               <EmptyState
                 icon={Clapperboard}
                 title="No projects yet"
-                text="A project starts from a song in the Library and a line about what the video is."
+                text="A project starts from a story and a line about what the video is."
                 action={
                   <Button type="button" onClick={() => setView({ at: "new" })}>
                     New project
@@ -203,9 +198,7 @@ export function Creative({
         {view.at === "new" ? (
           <BriefForm
             api={api}
-            songs={songs}
             voices={voices}
-            onMakeSong={onMakeSong}
             pictures={picturesOf(creations)}
             onCancel={() => setView({ at: "list" })}
             submitLabel="Plan it"
@@ -216,7 +209,7 @@ export function Creative({
       {gone ? (
         <ConfirmDialog
           title={`Delete "${gone.title}"?`}
-          message="The plan goes. The song stays in the Library."
+          message="The plan goes. Its reading stays in the Library."
           onCancel={() => setGone(null)}
           onConfirm={() => {
             const id = gone.id;

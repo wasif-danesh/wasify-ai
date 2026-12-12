@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from test_shots import BASE, BRIEF, Pictures, setup, shot, wait_run
-from wasifyai_creative import motion
 from wasifyai_creative.runtime import store_for
+from wasifyai_film import motion
 
 
 class Clips(Pictures):

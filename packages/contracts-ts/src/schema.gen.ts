@@ -3479,6 +3479,347 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/wasifyai-musicvideo/musicvideo/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Projects */
+        get: operations["list_projects_products_wasifyai_musicvideo_musicvideo_projects_get"];
+        put?: never;
+        /** Add Project */
+        post: operations["add_project_products_wasifyai_musicvideo_musicvideo_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["get_project_products_wasifyai_musicvideo_musicvideo_projects__item__get"];
+        put?: never;
+        post?: never;
+        /** Remove Project */
+        delete: operations["remove_project_products_wasifyai_musicvideo_musicvideo_projects__item__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Project */
+        patch: operations["rename_project_products_wasifyai_musicvideo_musicvideo_projects__item__patch"];
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/analyse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyse */
+        post: operations["analyse_products_wasifyai_musicvideo_musicvideo_projects__item__analyse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose */
+        post: operations["choose_products_wasifyai_musicvideo_musicvideo_projects__item__choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit */
+        post: operations["edit_products_wasifyai_musicvideo_musicvideo_projects__item__edits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estimate */
+        get: operations["estimate_products_wasifyai_musicvideo_musicvideo_projects__item__estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export */
+        post: operations["export_products_wasifyai_musicvideo_musicvideo_projects__item__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish
+         * @description Remake every scene sharp (final) or sharp and smooth, each with its chosen take's seed: the same scenes.
+         */
+        post: operations["finish_products_wasifyai_musicvideo_musicvideo_projects__item__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep
+         * @description The finished video into Your videos.
+         */
+        post: operations["keep_products_wasifyai_musicvideo_musicvideo_projects__item__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lay Out
+         * @description Scenes cut on the beats (or even ones, to start empty). What the old scenes had is replaced.
+         */
+        post: operations["lay_out_products_wasifyai_musicvideo_musicvideo_projects__item__layout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pictures */
+        post: operations["pictures_products_wasifyai_musicvideo_musicvideo_projects__item__pictures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan It
+         * @description Plan it for me: every scene's words from one sentence. Undo takes the whole plan back.
+         */
+        post: operations["plan_it_products_wasifyai_musicvideo_musicvideo_projects__item__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_products_wasifyai_musicvideo_musicvideo_projects__item__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redo */
+        post: operations["redo_products_wasifyai_musicvideo_musicvideo_projects__item__redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make Scenes */
+        post: operations["make_scenes_products_wasifyai_musicvideo_musicvideo_projects__item__scenes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/song": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Song
+         * @description A new song: the scenes start over, the beats are found again.
+         */
+        post: operations["choose_song_products_wasifyai_musicvideo_musicvideo_projects__item__song_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_products_wasifyai_musicvideo_musicvideo_projects__item__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_products_wasifyai_musicvideo_musicvideo_projects__item__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/wasifyai-musicvideo/musicvideo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_products_wasifyai_musicvideo_musicvideo_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/wasifyai-notebooks/notebooks": {
         parameters: {
             query?: never;
@@ -6169,7 +6510,7 @@ export interface components {
         /** Brief */
         Brief: {
             /** Cast */
-            cast?: components["schemas"]["Person"][];
+            cast?: components["schemas"]["wasifyai_creative__document__Person"][];
             /**
              * Cut Speed
              * @description -2 few long shots, +2 many short ones.
@@ -6186,11 +6527,6 @@ export interface components {
              * @description What the video is about, in a line.
              */
             idea: string;
-            /**
-             * Lyrics
-             * @description The words of the song; left out, those it was made with.
-             */
-            lyrics?: string | null;
             /**
              * Narrator
              * @description A saved voice (voice.list) that reads a story.
@@ -6209,11 +6545,11 @@ export interface components {
             shape: "landscape" | "portrait" | "square";
             /**
              * Skill
-             * @description A music video of a song, or a story told by a voice.
-             * @default song
-             * @enum {string}
+             * @description A story told by a voice.
+             * @default story
+             * @constant
              */
-            skill: "song" | "story";
+            skill: "story";
             /**
              * Story
              * @description A story's text: what the narrator reads. Words in quotes are said by the person named in the same sentence.
@@ -6227,7 +6563,7 @@ export interface components {
             style: string;
             /**
              * Track Id
-             * @description The song, from the Library. For a story, the narration once it is made.
+             * @description The narration once it is made (set by the plan, not by a person).
              * @default
              */
             track_id: string;
@@ -6241,12 +6577,6 @@ export interface components {
             again: boolean;
             /** Item Ids */
             item_ids?: string[] | null;
-        };
-        /** ChangeProject */
-        ChangeProject: {
-            brief?: components["schemas"]["Brief"] | null;
-            /** Title */
-            title?: string | null;
         };
         /**
          * ChatOptions
@@ -6304,6 +6634,18 @@ export interface components {
             reason: string;
             /** Same */
             same?: boolean | null;
+        };
+        /** Choose */
+        Choose: {
+            /** Take */
+            take: string;
+        };
+        /** ChooseSong */
+        ChooseSong: {
+            /** Lyrics */
+            lyrics?: string | null;
+            /** Track Id */
+            track_id: string;
         };
         /** ChooseTake */
         ChooseTake: {
@@ -6935,13 +7277,6 @@ export interface components {
             /** Shape */
             shape?: string | null;
         };
-        /** Edits */
-        Edits: {
-            /** Edits */
-            edits: {
-                [key: string]: unknown;
-            }[];
-        };
         /** EnhanceIn */
         EnhanceIn: {
             /** Kind */
@@ -7032,6 +7367,15 @@ export interface components {
             required: boolean;
             /** Secret */
             secret: boolean;
+        };
+        /** Finish */
+        Finish: {
+            /**
+             * Setting
+             * @default final
+             * @enum {string}
+             */
+            setting: "final" | "smooth";
         };
         /** Fixed */
         Fixed: {
@@ -7297,6 +7641,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Keep */
+        Keep: {
+            /** Title */
+            title: string;
+        };
         /** KeepConversation */
         KeepConversation: {
             /** Conversation Id */
@@ -7320,10 +7669,34 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** LayOut */
+        LayOut: {
+            /**
+             * Cut Speed
+             * @default 0
+             */
+            cut_speed: number;
+            /**
+             * Empty
+             * @description Start empty: even scenes, not cut on the beats.
+             * @default false
+             */
+            empty: boolean;
+        };
         /** Look */
         Look: {
             /** Repo */
             repo: string;
+        };
+        /** Make */
+        Make: {
+            /**
+             * Redo
+             * @default false
+             */
+            redo: boolean;
+            /** Scenes */
+            scenes?: string[] | null;
         };
         /** MakeIn */
         MakeIn: {
@@ -7376,6 +7749,22 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /** MakeScenes */
+        MakeScenes: {
+            /**
+             * Redo
+             * @default false
+             */
+            redo: boolean;
+            /** Scenes */
+            scenes?: string[] | null;
+            /**
+             * Setting
+             * @default draft
+             * @enum {string}
+             */
+            setting: "draft" | "final" | "smooth";
         };
         /** MakeStills */
         MakeStills: {
@@ -7591,15 +7980,6 @@ export interface components {
              */
             title: string;
         };
-        /** NewProject */
-        NewProject: {
-            brief: components["schemas"]["Brief"];
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-        };
         /** NewTemplate */
         NewTemplate: {
             /** Instructions */
@@ -7689,36 +8069,6 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
-        /** Person */
-        Person: {
-            /**
-             * Look
-             * @description How they look, words used again in every picture.
-             * @default
-             */
-            look: string;
-            /**
-             * Name
-             * @description What the person is called.
-             */
-            name: string;
-            /**
-             * Photos Only
-             * @description They are only ever seen in photographs, never there in person.
-             * @default false
-             */
-            photos_only: boolean;
-            /**
-             * Pictures
-             * @description Pictures of them from the library, so every shot starts from the same face.
-             */
-            pictures?: string[];
-            /**
-             * Voice
-             * @description A saved voice (voice.list) for what they say in a story.
-             */
-            voice?: string | null;
-        };
         /** PersonName */
         PersonName: {
             /** Name */
@@ -7733,6 +8083,21 @@ export interface components {
             target: number;
             /** Text */
             text: string;
+        };
+        /** PlanIt */
+        PlanIt: {
+            /**
+             * Cast
+             * @description The people of the video, when the idea has any; left out, the project's cast stays.
+             */
+            cast?: components["schemas"]["wasifyai_musicvideo__document__Person"][] | null;
+            /**
+             * Idea
+             * @description What the video is about, in any language.
+             */
+            idea: string;
+            /** Places */
+            places?: string[];
         };
         /** ProductModels */
         ProductModels: {
@@ -7945,7 +8310,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "song" | "image" | "video" | "speech" | "transcript" | "lipsync" | "conversation" | "notebook" | "track" | "voice" | "composition" | "model3d" | "lora" | "creative_project" | "code_session" | "meeting";
+            kind: "song" | "image" | "video" | "speech" | "transcript" | "lipsync" | "conversation" | "notebook" | "track" | "voice" | "composition" | "model3d" | "lora" | "creative_project" | "musicvideo_project" | "code_session" | "meeting";
             /**
              * Match
              * @enum {string}
@@ -8478,10 +8843,119 @@ export interface components {
             /** Quality */
             quality?: string | null;
         };
+        /** Person */
+        wasifyai_creative__document__Person: {
+            /**
+             * Look
+             * @description How they look, words used again in every picture.
+             * @default
+             */
+            look: string;
+            /**
+             * Name
+             * @description What the person is called.
+             */
+            name: string;
+            /**
+             * Photos Only
+             * @description They are only ever seen in photographs, never there in person.
+             * @default false
+             */
+            photos_only: boolean;
+            /**
+             * Pictures
+             * @description Pictures of them from the library, so every shot starts from the same face.
+             */
+            pictures?: string[];
+            /**
+             * Voice
+             * @description A saved voice (voice.list) for what they say in a story.
+             */
+            voice?: string | null;
+        };
+        /** ChangeProject */
+        wasifyai_creative__routes__ChangeProject: {
+            brief?: components["schemas"]["Brief"] | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** Edits */
+        wasifyai_creative__routes__Edits: {
+            /** Edits */
+            edits: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** NewProject */
+        wasifyai_creative__routes__NewProject: {
+            brief: components["schemas"]["Brief"];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
         /** RenameIn */
         wasifyai_model3d__routes__RenameIn: {
             /** Title */
             title: string;
+        };
+        /** Person */
+        wasifyai_musicvideo__document__Person: {
+            /**
+             * Look
+             * @description How they look, words used again in every picture.
+             * @default
+             */
+            look: string;
+            /**
+             * Name
+             * @description What the person is called.
+             */
+            name: string;
+            /**
+             * Pictures
+             * @description Pictures of them from the library, so every scene starts from the same face.
+             */
+            pictures?: string[];
+        };
+        /** ChangeProject */
+        wasifyai_musicvideo__routes__ChangeProject: {
+            /** Title */
+            title: string;
+        };
+        /** Edits */
+        wasifyai_musicvideo__routes__Edits: {
+            /** Edits */
+            edits: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Note
+             * @default Edited
+             */
+            note: string;
+        };
+        /** NewProject */
+        wasifyai_musicvideo__routes__NewProject: {
+            /**
+             * Shape
+             * @default landscape
+             * @enum {string}
+             */
+            shape: "landscape" | "portrait" | "square";
+            /**
+             * Style
+             * @default
+             */
+            style: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Track Id */
+            track_id?: string | null;
         };
         /** AskIn */
         wasifyai_training__decision_routes__AskIn: {
@@ -9635,7 +10109,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
-                kind?: ("song" | "image" | "video" | "speech" | "transcript" | "lipsync" | "conversation" | "notebook" | "track" | "voice" | "composition" | "model3d" | "lora" | "creative_project" | "code_session" | "meeting") | null;
+                kind?: ("song" | "image" | "video" | "speech" | "transcript" | "lipsync" | "conversation" | "notebook" | "track" | "voice" | "composition" | "model3d" | "lora" | "creative_project" | "musicvideo_project" | "code_session" | "meeting") | null;
                 limit?: number;
             };
             header?: never;
@@ -12830,7 +13304,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewProject"];
+                "application/json": components["schemas"]["wasifyai_creative__routes__NewProject"];
             };
         };
         responses: {
@@ -12931,7 +13405,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChangeProject"];
+                "application/json": components["schemas"]["wasifyai_creative__routes__ChangeProject"];
             };
         };
         responses: {
@@ -13178,7 +13652,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Edits"];
+                "application/json": components["schemas"]["wasifyai_creative__routes__Edits"];
             };
         };
         responses: {
@@ -15467,6 +15941,764 @@ export interface operations {
         };
     };
     status_products_wasifyai_model3d_m3d_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_projects_products_wasifyai_musicvideo_musicvideo_projects_get: {
+        parameters: {
+            query?: {
+                ids?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_project_products_wasifyai_musicvideo_musicvideo_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["wasifyai_musicvideo__routes__NewProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_products_wasifyai_musicvideo_musicvideo_projects__item__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_project_products_wasifyai_musicvideo_musicvideo_projects__item__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_project_products_wasifyai_musicvideo_musicvideo_projects__item__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["wasifyai_musicvideo__routes__ChangeProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyse_products_wasifyai_musicvideo_musicvideo_projects__item__analyse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_products_wasifyai_musicvideo_musicvideo_projects__item__choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Choose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_products_wasifyai_musicvideo_musicvideo_projects__item__edits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["wasifyai_musicvideo__routes__Edits"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_products_wasifyai_musicvideo_musicvideo_projects__item__estimate_get: {
+        parameters: {
+            query?: {
+                setting?: "draft" | "final" | "smooth";
+                scenes?: string | null;
+                redo?: boolean;
+            };
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_products_wasifyai_musicvideo_musicvideo_projects__item__export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_products_wasifyai_musicvideo_musicvideo_projects__item__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Finish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_products_wasifyai_musicvideo_musicvideo_projects__item__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Keep"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lay_out_products_wasifyai_musicvideo_musicvideo_projects__item__layout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayOut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pictures_products_wasifyai_musicvideo_musicvideo_projects__item__pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Make"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_it_products_wasifyai_musicvideo_musicvideo_projects__item__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_products_wasifyai_musicvideo_musicvideo_projects__item__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_products_wasifyai_musicvideo_musicvideo_projects__item__redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_scenes_products_wasifyai_musicvideo_musicvideo_projects__item__scenes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeScenes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_song_products_wasifyai_musicvideo_musicvideo_projects__item__song_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseSong"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_products_wasifyai_musicvideo_musicvideo_projects__item__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_products_wasifyai_musicvideo_musicvideo_projects__item__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_products_wasifyai_musicvideo_musicvideo_status_get: {
         parameters: {
             query?: never;
             header?: never;

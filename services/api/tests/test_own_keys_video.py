@@ -4,7 +4,9 @@ offer cannot take goes to the one that can before anything is sent; Extend answe
 sent with the new part after it (`extended`), which the video product joins."""
 
 import base64
+import io
 import json
+import wave
 
 import httpx
 import pytest
@@ -65,7 +67,7 @@ RUNWARE_TAKES = {
     "minimax-h3-max": {"seed"}, "minimax-h3-max-turbo": {"seed"},
     "grok-imagine-video-1.5-lite": set(),
     # added 2026-11-30: Kling's sound switch is `providerSettings.klingai.sound`, not `settings`
-    "kling-3.0": set(), "wan-3.0": {"seed", "audio"},
+    "kling-3.0": set(), "wan-3.0": {"seed", "audio"}, "ltx-2.5-pro": set(),
 }  # fmt: skip
 
 CASES = [
@@ -73,6 +75,7 @@ CASES = [
     for m in VIDEO.values()
     for o in m.offers
     for verb in ("make", *sorted(o.can))
+    if verb != "animate_audio"  # a scene: its own tests below
 ]
 
 
@@ -93,14 +96,22 @@ def test_the_video_table_is_the_catalogue():
     assert set(VIDEO) == {
         "gemini-omni-flash-1.2", "seedance-2.5", "minimax-h3-max", "minimax-h3-max-turbo",
         "grok-imagine-video-1.5-lite", "kling-3.0", "wan-3.0", "happyhorse-1.0", "ltx-2.5-fast",
+        "ltx-2.5-pro",
     }  # fmt: skip
     extend = {m: sorted(o.provider for o in VIDEO[m].offers if "extend" in o.can) for m in VIDEO}
     assert extend == {
         "gemini-omni-flash-1.2": ["runware"], "seedance-2.5": ["runware", "wavespeed"],
         "minimax-h3-max": ["fal"], "minimax-h3-max-turbo": ["fal"],
         "grok-imagine-video-1.5-lite": [], "kling-3.0": [], "wan-3.0": [],
-        "happyhorse-1.0": ["wavespeed"], "ltx-2.5-fast": [],
+        "happyhorse-1.0": ["wavespeed"], "ltx-2.5-fast": [], "ltx-2.5-pro": [],
     }  # fmt: skip
+    scenes = {
+        m: sorted(o.provider for o in VIDEO[m].offers if "animate_audio" in o.can) for m in VIDEO
+    }
+    assert {m: p for m, p in scenes.items() if p} == {
+        "ltx-2.5-fast": ["fal"],
+        "ltx-2.5-pro": ["runware"],
+    }
     assert all(all("animate" in o.can for o in m.offers) for m in VIDEO.values())
 
 
@@ -237,3 +248,79 @@ async def test_a_clip_runware_will_not_keep_goes_to_the_next_offer_before_anythi
         await runner.run(job("video.extend"), _progress, {"video": CLIP})
     assert asked == ["mediaStorage"]  # the clip was refused; nothing was made there
     assert runner.cost.offer.provider == "wavespeed"
+
+
+def scene_job(seconds: float = 4.5, capability: str = "video.animate_audio_draft") -> JobRequest:
+    return JobRequest(
+        tenant_id="local", product_id="wasifyai-video", user_id="u1", capability=capability,
+        workflow="w", prompt={},
+        inputs={"prompt": "She sings to the sea", "length": round(seconds * 24) + 1,
+                "audio_seconds": seconds, "seed": 3, "setting": "draft"},
+        outputs={"video": {"node": "1", "type": "video"}},
+    )  # fmt: skip
+
+
+def _wav(seconds: float = 0.2) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\0\0" * int(16000 * seconds))
+    return buf.getvalue()
+
+
+WAV = _wav()
+
+
+@pytest.mark.parametrize(
+    ("model", "provider", "rate"), [("ltx-2.5-fast", "fal", 0.13), ("ltx-2.5-pro", "runware", 0.17)]
+)
+async def test_a_music_video_scene_is_made_in_the_cloud_from_its_picture_and_sound(
+    model, provider, rate
+):
+    """MU7 (ADR-0112): a scene goes to the offer's audio-to-video endpoint with its picture and
+    sound, at any setting, and costs its sound's seconds at 1080p."""
+    keys = await keyed(provider, model)
+    f = fake(provider)
+    async with f.client() as http:
+        runner = await KeyedMediaRouter(object(), keys, http, 60, 0).resolve(scene_job())
+        out = await runner.run(scene_job(), _progress, {"image": PIC, "audio": WAV})
+    where, body = sent(provider, f)
+    if provider == "fal":
+        assert where == "https://queue.fal.run/lightricks/ltx-2.5/audio-to-video/fast"
+        assert body["audio_url"] and body["image_url"] and body["prompt"] == "She sings to the sea"
+        assert "duration" not in body and "seed" not in body
+    else:
+        assert where == "lightricks:ltx@2.5-pro"
+        assert body["inputs"]["audio"] == "media-0" and len(body["inputs"]["referenceImages"]) == 1
+        assert "frameImages" not in body["inputs"] and "duration" not in body
+        # Runware takes no WAV (MU7's paid run): the sound goes up as MP3
+        assert isinstance(f, Runware)
+        (up,) = [t for t in f.tasks() if t["taskType"] == "mediaStorage"]
+        assert up["media"].startswith("data:audio/mpeg;base64,")
+        assert (body["width"], body["height"]) == (1920, 1080)
+    assert list(out) == ["video"]
+    assert runner.cost.cost == pytest.approx(rate * 4.5)
+
+
+async def test_a_scene_that_ends_on_a_picture_is_refused_before_anything_is_sent():
+    keys = await keyed("fal", "ltx-2.5-fast")
+    f = fake("fal")
+    job_ = scene_job(capability="video.animate_audio_ends_draft")
+    async with f.client() as http:
+        runner = await KeyedMediaRouter(object(), keys, http, 60, 0).resolve(job_)
+        with pytest.raises(Exception) as e:
+            await runner.run(job_, _progress, {"image": PIC, "image2": PIC, "audio": WAV})
+    assert getattr(e.value, "code", "") == "not_with_key"
+    assert isinstance(f, Fal) and f.posts() == []
+
+
+async def test_a_scene_longer_than_runware_takes_goes_nowhere_and_says_so():
+    keys = await keyed("runware", "ltx-2.5-pro")
+    f = fake("runware")
+    async with f.client() as http:
+        runner = await KeyedMediaRouter(object(), keys, http, 60, 0).resolve(scene_job(12))
+        with pytest.raises(Exception) as e:
+            await runner.run(scene_job(12), _progress, {"image": PIC, "audio": WAV})
+    assert "2 to 10 seconds" in str(getattr(e.value, "message", e.value))

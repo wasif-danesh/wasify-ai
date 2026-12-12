@@ -482,3 +482,76 @@ async def test_a_look_is_used_only_with_the_video_model_it_was_taught_on(tmp_pat
     )
     assert [j.prompt["loras"] for j in rig.sink.submitted] == [look, other]
     assert asked[-1] == ["by-hand.safetensors"]
+
+
+# ---- a picture moving to a sound (Music Video, ADR-0112) -------------------------------------
+
+SINGERS = [
+    MODELS[0],
+    {"id": "ltx-2.5", "settings": {"frames_per_second": 24, "draft": False}, "capabilities": {
+        verb: {"provider": "fake", "defaults": {"made_by": "ltx-2.5"}}
+        for verb in ("video.animate", "video.animate_audio", "video.animate_audio_draft",
+                     "video.animate_audio_smooth", "video.animate_audio_ends",
+                     "video.animate_audio_ends_draft", "video.animate_audio_ends_smooth")}},
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("setting", "ends", "verb", "fps"),
+    [("draft", False, "video.animate_audio_draft", 24),
+     ("final", True, "video.animate_audio_ends", 24),
+     ("smooth", False, "video.animate_audio_smooth", 48)],
+)  # fmt: skip
+async def test_a_scene_moves_to_its_sound_on_the_model_that_can(
+    tmp_path, ctx, setting, ends, verb, fps
+):
+    rig = make_rig(tmp_path, models=SINGERS)
+    picture, sound = await put_upload(rig), await put_upload(rig, data=b"RIFF")
+    last = await put_upload(rig) if ends else None
+    videos = InMemoryVideoStore()
+    s = await Story(rig, videos).start({
+        "mode": "audio", "prompt": "she sings", "image_key": picture.key, "audio_key": sound.key,
+        "image2_key": last.key if last else "", "frames": 121, "setting": setting, "seed": 42,
+    })  # fmt: skip
+    job = rig.sink.submitted[0]
+    assert job.capability == verb and job.prompt["made_by"] == "ltx-2.5"  # not the first model
+    assert job.prompt["length"] == 121 and job.prompt["audio_seconds"] == round(121 / 24, 4)
+    assert job.prompt["seed"] == 42 and job.prompt["audio_key"] == sound.key
+    assert ("image2_key" in job.prompt) == ends
+    await s.finish_job()
+    assert s.state["status"] == "done" and s.state["seed"] == 42
+    [made] = videos.videos
+    assert (made.mode, made.fps, made.seconds) == ("audio", fps, 5)
+    for up in (picture, sound, *([last] if last else [])):
+        assert not await exists(rig, up.key)  # nothing the person gave is kept
+
+
+async def test_a_scene_of_a_length_the_model_cannot_make_or_without_its_sound_is_refused(
+    tmp_path, ctx
+):
+    rig = make_rig(tmp_path, models=SINGERS)
+    picture, sound = await put_upload(rig), await put_upload(rig)
+    for frames, key in (
+        (120, sound.key),
+        (17, sound.key),
+        (249, sound.key),
+        (121, "uploads/x.wav"),
+    ):
+        s = await Story(rig).start({
+            "mode": "audio", "prompt": "x", "image_key": picture.key, "audio_key": key,
+            "frames": frames,
+        })  # fmt: skip
+        assert s.state["status"] == "refused"
+    assert rig.sink.submitted == []
+    plain = make_rig(tmp_path / "plain", models=MODELS[:1])  # no model here can
+    picture = await put_upload(plain)
+    s = await Story(plain).start(
+        {
+            "mode": "audio",
+            "prompt": "x",
+            "image_key": picture.key,
+            "audio_key": picture.key,
+            "frames": 121,
+        }
+    )
+    assert "No model here can" in s.state["refusal"]["message"]

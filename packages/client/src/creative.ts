@@ -1,15 +1,14 @@
-// Creative Studio (ADR-0090): a project goes from a song and an idea to a plan of shots a person can
-// change. The analysis tool is an optional component, set up with its size shown first. A project is a
-// creation of its own kind.
+// Creative Studio (ADR-0090): a project goes from a story and an idea to a plan of shots a person can
+// change. The story is read aloud first, and its reading times the plan. A project is a creation of its
+// own kind. Music videos are made in Music Video (ADR-0112).
 import { HttpError, type Transport, errorMessage } from "./transport";
 
 export const CREATIVE_PRODUCT_ID = "wasifyai-creative";
-export const ANALYSIS_COMPONENT = "music-analysis";
 
 export type CreativeShape = "landscape" | "portrait" | "square";
 export type ShotMotion = "Hold" | "Animate" | "Sing";
-/** a music video of a song, or a story read aloud (CS5) */
-export type CreativeSkill = "song" | "story";
+/** a story read aloud (CS5); music videos are made in Music Video (ADR-0112) */
+export type CreativeSkill = "story";
 export type ProjectStatus = "draft" | "planning" | "planned" | "failed" | "stopped" | "interrupted";
 
 export type CastMember = {
@@ -25,9 +24,8 @@ export type CastMember = {
 export type FixedWords = { name: string; words: string };
 
 export type Brief = {
-  /** "song" when left out */
   skill?: CreativeSkill;
-  /** the song; for a story, its reading once it is made */
+  /** the story's reading once it is made */
   track_id: string;
   /** a story's text: the narrator reads it, words in quotes are said by the person named in the sentence */
   story?: string | null;
@@ -38,8 +36,6 @@ export type Brief = {
   cast: CastMember[];
   places: string[];
   fixed?: FixedWords[];
-  /** left out, the words the song was made with are used */
-  lyrics: string | null;
   shape: CreativeShape;
   /** -2 few long shots, +2 many short ones */
   cut_speed: number;
@@ -315,20 +311,7 @@ export type ProjectMedia = {
 
 export type PlanLogEntry = { step: string; asked: string; said: string; created_at: string };
 
-/** The analysis tool as the setup card shows it. */
-export type AnalysisState =
-  | { state: "unsupported"; reason: string }
-  | { state: "missing"; bytes: number }
-  | { state: "installing"; share: number | null; label: string }
-  | { state: "ready" }
-  | { state: "failed"; message: string; bytes: number }
-  /** a service: the tool is on its workers, set up by an admin, not from this page */
-  | { state: "elsewhere"; reason: string };
-
 export type CreativeApi = {
-  analysis: () => Promise<AnalysisState>;
-  installAnalysis: (bytes: number) => Promise<void>;
-  cancelAnalysis: () => Promise<void>;
   list: (limit?: number) => Promise<CreativeProject[]>;
   byIds: (ids: string[]) => Promise<CreativeProject[]>;
   get: (id: string) => Promise<CreativeProject>;
@@ -365,24 +348,8 @@ export type CreativeApi = {
   keepVideo: (id: string, title?: string) => Promise<CreativeProject>;
 };
 
-type ComponentStatus =
-  | { state: "unsupported"; reason: string }
-  | { state: "not_installed"; needs_bytes: number }
-  | {
-      state: "installing";
-      progress: { label: string; bytes_done: number | null; bytes_total: number | null };
-    }
-  | { state: "installed" }
-  | { state: "failed"; message: string };
-
-export function createCreativeApi(
-  transport: Transport,
-  { hosted = false }: { hosted?: boolean } = {},
-): CreativeApi {
+export function createCreativeApi(transport: Transport): CreativeApi {
   const base = `/products/${CREATIVE_PRODUCT_ID}/creative/projects`;
-  const statusPath = `/products/${CREATIVE_PRODUCT_ID}/creative/status`;
-  const component = `/components/${ANALYSIS_COMPONENT}`;
-  let lastBytes = 0;
 
   async function json<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await transport.fetch(path, init);
@@ -399,43 +366,6 @@ export function createCreativeApi(
   const one = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
   return {
-    analysis: async () => {
-      if (hosted) {
-        const s = await json<{ analysis_ready: boolean; analysis_problem: string | null }>(
-          statusPath,
-        );
-        return s.analysis_ready
-          ? { state: "ready" }
-          : {
-              state: "elsewhere",
-              reason: s.analysis_problem ?? "Song analysis is not set up yet.",
-            };
-      }
-      const { status } = await json<{ status: ComponentStatus }>(component);
-      switch (status.state) {
-        case "unsupported":
-          return status;
-        case "not_installed":
-          lastBytes = status.needs_bytes;
-          return { state: "missing", bytes: status.needs_bytes };
-        case "installing": {
-          const { bytes_done: done, bytes_total: total, label } = status.progress;
-          return { state: "installing", label, share: done && total ? done / total : null };
-        }
-        case "installed":
-          return { state: "ready" };
-        default:
-          return { state: "failed", message: status.message, bytes: lastBytes };
-      }
-    },
-    installAnalysis: async (bytes) => {
-      if (hosted)
-        throw new Error("This is set up by whoever runs this service, not from this page.");
-      await post(`${component}/install`, { confirm_bytes: bytes, repair: false });
-    },
-    cancelAnalysis: async () => {
-      if (!hosted) await post(`${component}/cancel`);
-    },
     list: async (limit = 50) =>
       (await json<{ items: CreativeProject[] }>(`${base}?limit=${limit}`)).items,
     byIds: async (ids) =>

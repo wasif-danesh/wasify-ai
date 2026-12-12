@@ -752,6 +752,8 @@ async def _web_services(s: ApiServices, settings: Settings, r: _Running, given: 
         await _web_training(s, settings, queue)
     if (pdir / "wasifyai-creative").is_dir():
         await _web_creative(s, settings, queue)
+    if (pdir / "wasifyai-musicvideo").is_dir():
+        await _web_musicvideo(s, settings, queue)
 
 
 async def _web_voice(s: ApiServices, settings: Settings, queue: Callable[[], EngineQueue] | None):
@@ -943,6 +945,29 @@ async def _web_creative(s: ApiServices, settings: Settings, queue: Callable[[], 
         queue(), s.storage.backing, s.engine_workers, usage=s.usage
     )
     # work a gone replica left going: interrupted, to go on from its last finished step
+    stale = (datetime.now(UTC) - timedelta(minutes=CREATIVE_STALE_MIN)).isoformat()
+    await asyncio.to_thread(store.fail_stale, stale)
+
+
+async def _web_musicvideo(s: ApiServices, settings: Settings, queue: Callable[[], EngineQueue]):
+    try:
+        from wasifyai_musicvideo.store import MusicVideoStore
+
+        from wasifyai_api.remote_analysis import RemoteMusicAnalysis
+    except ImportError:  # Music Video is not part of this build
+        log.warning("the musicvideo product is not installed: no Music Video on the web")
+        return
+    assert s.storage is not None
+    # Music Video (ADR-0112, MU7): Postgres for the projects; pictures and scenes through their own
+    # actions (a scene on the cloud LTX-2.5 the admin chose for Video); a song's beats on a worker
+    # with the analysis tool, shared with Creative Studio; the preview and the finished video with
+    # FFmpeg here
+    store = await asyncio.to_thread(MusicVideoStore.on_postgres, settings.database_url)
+    s.musicvideo_store = store
+    if s.music_analysis is None:
+        s.music_analysis = RemoteMusicAnalysis(
+            queue(), s.storage.backing, s.engine_workers, usage=s.usage
+        )
     stale = (datetime.now(UTC) - timedelta(minutes=CREATIVE_STALE_MIN)).isoformat()
     await asyncio.to_thread(store.fail_stale, stale)
 
@@ -1186,6 +1211,7 @@ async def _close(
             s.training_store,
             s.builder_store,
             s.creative_store,
+            s.musicvideo_store,
             s.meetings_store,
         ):
             close_kept = getattr(kept, "close", None)

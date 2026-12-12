@@ -506,10 +506,22 @@ NEEDS: dict[str, tuple[str, ...]] = {
     "video.animate": ("animate",),
     "video.extend": ("extend",),
 }
+# Music Video's scene (ADR-0112): its draft, final and smooth, and with a last picture
+SCENE = "video.animate_audio"
+
+
+def needs_of(capability: str) -> tuple[str, ...]:
+    """What an offer must do for a job: a scene moves to a sound, and one with a last picture
+    also ends on it (no cloud offer does yet, so the person is told before anything is sent)."""
+    if capability.startswith(SCENE):
+        return ("animate_audio", "ends") if "_ends" in capability else ("animate_audio",)
+    return NEEDS.get(capability, ())
 
 
 def job_settings(job: JobRequest) -> dict[str, Any]:
-    """What a job's price is counted in: one picture, or the clip's seconds (24 frames each)."""
+    """What a job's price is counted in: one picture, or the clip's seconds (24 frames each). A
+    scene is priced on its sound's seconds at 1080p, as the providers bill it (fal.ai and
+    Runware, 2026-12-10)."""
     frames = job.inputs.get("length")
     out: dict[str, Any] = {"count": 1}
     if isinstance(frames, int) and frames > 0:
@@ -517,6 +529,11 @@ def job_settings(job: JobRequest) -> dict[str, Any]:
     for k in ("resolution",):
         if isinstance(job.inputs.get(k), str):
             out[k] = job.inputs[k]
+    if job.capability.startswith(SCENE):
+        heard = job.inputs.get("audio_seconds")
+        if isinstance(heard, int | float) and not isinstance(heard, bool) and heard > 0:
+            out["seconds"] = float(heard)
+        out["resolution"] = "1080p"
     return out
 
 
@@ -625,7 +642,7 @@ class OfferRunner:
     async def run(
         self, job: JobRequest, on_progress: ProgressFn, files: InputFiles | None = None
     ) -> Files:
-        needs = NEEDS.get(job.capability, ())
+        needs = needs_of(job.capability)
         if job.inputs.get("loras"):
             needs = (*needs, "lora")
             self._check_looks(job)

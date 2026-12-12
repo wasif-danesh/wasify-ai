@@ -2,7 +2,7 @@
 name = "wasifyai-creative"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["wasifyai-platform-sdk", "langgraph>=0.6", "pydantic>=2.9"]
+dependencies = ["wasifyai-platform-sdk", "wasifyai-film", "langgraph>=0.6", "pydantic>=2.9"]
 
 # The API discovers installed products through this entry point (GraphRegistry.load_entry_points).
 [project.entry-points."wasifyai.products"]

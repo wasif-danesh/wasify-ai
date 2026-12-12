@@ -1,22 +1,17 @@
 "use client";
-// The brief of a project: the song or the story, the idea, who is in it and where. The analysis tool is
-// set up from here, with its size shown first, because a song's plan cannot start without it. A story is
-// read aloud by saved voices instead, so it needs none.
-import {
-  type AnalysisState,
-  type CastMember,
-  type CreativeApi,
-  type CreativeBrief,
-  type CreativeShape,
-  type CreativeSkill,
-  type FixedWords,
-  gigabytes,
+// The brief of a project: the story, the idea, who is in it and where. The story is read aloud by saved
+// voices, and its reading times the plan. Music videos are made in Music Video (ADR-0112).
+import type {
+  CastMember,
+  CreativeApi,
+  CreativeBrief,
+  CreativeShape,
+  FixedWords,
 } from "@wasifyai/client";
 import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../components/button";
 import { Checkbox } from "../components/checkbox";
-import { JobMeter, WorkingCard } from "../components/create";
 import { Modal } from "../components/dialog";
 import { Field } from "../components/field";
 import { Input } from "../components/input";
@@ -25,19 +20,13 @@ import { Segmented } from "../components/segmented";
 import { Select } from "../components/select";
 import { Textarea } from "../components/textarea";
 import { actions, hint, panel } from "../styles";
-import type { CreativeSong } from "./Creative";
 
-const POLL_SETUP_MS = 700;
 const CUT_SPEEDS = [
   { value: "-2", label: "Slowest" },
   { value: "-1", label: "Slow" },
   { value: "0", label: "Medium" },
   { value: "1", label: "Fast" },
   { value: "2", label: "Fastest" },
-];
-const SKILLS = [
-  { value: "song", label: "A song" },
-  { value: "story", label: "A story" },
 ];
 const STORY_MIN = 40;
 const STORY_MAX = 12000;
@@ -51,102 +40,6 @@ const SHAPES = [
   { value: "portrait", label: "Portrait" },
   { value: "square", label: "Square" },
 ];
-
-function clock(seconds: number): string {
-  const whole = Math.round(seconds);
-  return `${Math.floor(whole / 60)}:${(whole % 60).toString().padStart(2, "0")}`;
-}
-
-/** The analysis tool: the card to set it up, and whether a plan can start. */
-export function useAnalysis(api: CreativeApi) {
-  const [state, setState] = useState<AnalysisState | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const installing = state?.state === "installing";
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      api
-        .analysis()
-        .then((s) => live && setState(s))
-        .catch((e: unknown) => {
-          if (live) setProblem(e instanceof Error ? e.message : "The engine did not answer.");
-        });
-    void read();
-    const timer = installing ? setInterval(read, POLL_SETUP_MS) : undefined;
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [api, installing]);
-  return {
-    state,
-    problem,
-    install: (bytes: number) =>
-      api
-        .installAnalysis(bytes)
-        .then(() => setState({ state: "installing", share: null, label: "Starting" }))
-        .catch((e: unknown) => setProblem(e instanceof Error ? e.message : "It did not start.")),
-    cancel: () => api.cancelAnalysis().then(() => api.analysis().then(setState)),
-  };
-}
-
-export function AnalysisCard({ analysis }: { analysis: ReturnType<typeof useAnalysis> }) {
-  const { state, problem } = analysis;
-  if (problem) {
-    return (
-      <Notice tone="error" title="Music analysis">
-        {problem}
-      </Notice>
-    );
-  }
-  if (!state || state.state === "ready") return null;
-  if (state.state === "unsupported") {
-    return (
-      <Notice tone="info" title="Not on this computer yet">
-        {state.reason}
-      </Notice>
-    );
-  }
-  if (state.state === "elsewhere") {
-    return (
-      <Notice tone="info" title="Song analysis is not set up">
-        {state.reason} A story needs no analysis.
-      </Notice>
-    );
-  }
-  if (state.state === "installing") {
-    return (
-      <WorkingCard label={state.label || "Setting up"} onCancel={() => void analysis.cancel()}>
-        <JobMeter
-          title="Setting up music analysis"
-          text={state.share === null ? "Working" : `${Math.round(state.share * 100)}%`}
-          value={state.share ?? undefined}
-          label="Setup progress"
-        />
-      </WorkingCard>
-    );
-  }
-  return (
-    <section className={panel} aria-label="Set up music analysis">
-      <h2 className="m-0 font-semibold text-lg">Set up music analysis</h2>
-      <p className="m-0 text-muted-foreground">
-        A plan needs the beats and sections of the song. The tool that finds them is not in the app.
-        It is downloaded once, every file checked, and kept in the app's own folder.
-      </p>
-      {state.state === "failed" ? (
-        <Notice tone="error" title="Setting up did not finish">
-          {state.message}
-        </Notice>
-      ) : null}
-      <div className={actions}>
-        <Button type="button" onClick={() => void analysis.install(state.bytes)}>
-          Download and set up ({gigabytes(state.bytes)})
-        </Button>
-        <span className="text-muted-foreground">It continues where it stopped.</span>
-      </div>
-    </section>
-  );
-}
 
 export type LibraryPicture = { id: string; url: string; title: string };
 
@@ -221,7 +114,7 @@ function PicturesOf({
 }
 
 const EMPTY: CreativeBrief = {
-  skill: "song",
+  skill: "story",
   track_id: "",
   story: null,
   narrator: null,
@@ -230,25 +123,21 @@ const EMPTY: CreativeBrief = {
   cast: [],
   places: [],
   fixed: [],
-  lyrics: null,
   shape: "landscape",
   cut_speed: 0,
 };
 
 export function BriefForm({
   api,
-  songs,
   initial,
   initialTitle = "",
   submitLabel,
   onSubmit,
   onCancel,
-  onMakeSong,
   pictures,
   voices,
 }: {
   api: CreativeApi;
-  songs: () => Promise<CreativeSong[]>;
   /** the person's saved voices, for a story's narrator and people */
   voices?: () => Promise<CreativeVoice[]>;
   /** the pictures of the library a person can be drawn from */
@@ -258,14 +147,10 @@ export function BriefForm({
   submitLabel: string;
   onSubmit: (title: string, brief: CreativeBrief) => Promise<void>;
   onCancel: () => void;
-  onMakeSong?: () => void;
 }) {
-  const analysis = useAnalysis(api);
-  const [list, setList] = useState<CreativeSong[] | null>(null);
   const [title, setTitle] = useState(initialTitle);
   const [brief, setBrief] = useState<CreativeBrief>(initial ?? EMPTY);
   const [places, setPlaces] = useState((initial?.places ?? []).join("\n"));
-  const [lyrics, setLyrics] = useState(initial?.lyrics ?? "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const change = (part: Partial<CreativeBrief>) => setBrief((b) => ({ ...b, ...part }));
@@ -288,26 +173,13 @@ export function BriefForm({
       .then(setSaved)
       .catch(() => setSaved([]));
   }, [voices]);
-  const story = brief.skill === "story";
   const voiceOptions = [
     { value: BUILT_IN, label: "The model's own voice" },
     ...saved.map((v) => ({ value: v.id, label: v.name })),
   ];
 
-  useEffect(() => {
-    songs()
-      .then(setList)
-      .catch((e: unknown) =>
-        setProblem(e instanceof Error ? e.message : "The Library could not be read."),
-      );
-  }, [songs]);
-
-  const song = list?.find((s) => s.id === brief.track_id);
-  const ready = analysis.state?.state === "ready";
   const missingName = brief.cast.some((p) => !p.name.trim());
-  const sourceReady = story
-    ? (brief.story ?? "").trim().length >= STORY_MIN
-    : ready && !!brief.track_id;
+  const sourceReady = (brief.story ?? "").trim().length >= STORY_MIN;
   const canGo = sourceReady && brief.idea.trim().length >= 3 && !missingName && !busy;
 
   const submit = async () => {
@@ -316,16 +188,16 @@ export function BriefForm({
     try {
       await onSubmit(title.trim(), {
         ...brief,
+        skill: "story",
         idea: brief.idea.trim(),
         style: brief.style.trim(),
-        story: story ? (brief.story ?? "").trim() : null,
-        narrator: story ? (brief.narrator ?? null) : null,
-        track_id: story && !initial ? "" : brief.track_id,
+        story: (brief.story ?? "").trim(),
+        narrator: brief.narrator ?? null,
+        track_id: initial ? brief.track_id : "",
         places: places
           .split("\n")
           .map((p) => p.trim())
           .filter(Boolean),
-        lyrics: story ? null : lyrics.trim() || null,
       });
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "The plan did not start.");
@@ -346,90 +218,44 @@ export function BriefForm({
           {initial ? "Change the brief" : "New project"}
         </h1>
         <p className="m-0 text-muted-foreground">
-          {story
-            ? "Your story is read aloud first, a line at a time, then planned like a song. Only the reading and words are made at this stage."
-            : "With an 8B chat model a 3-minute song takes about a minute to plan; a larger model can take many minutes. Only words are made at this stage."}
+          Your story is read aloud first, a line at a time, then planned shot by shot. Only the
+          reading and words are made at this stage.
         </p>
       </header>
-      {initial ? null : (
-        <Segmented
-          label="What the video is made from"
-          value={brief.skill ?? "song"}
-          onValueChange={(v) => change({ skill: v as CreativeSkill })}
-          options={SKILLS}
-        />
-      )}
-      {story ? null : <AnalysisCard analysis={analysis} />}
-      {!story && list && list.length === 0 ? (
-        <Notice
-          tone="info"
-          title="There is no song yet"
-          actions={
-            onMakeSong ? (
-              <Button type="button" onClick={onMakeSong}>
-                Make a song
-              </Button>
-            ) : null
+      <div className={panel}>
+        <Field
+          label="The story"
+          hint="What the narrator reads. Leave a blank line between paragraphs. Words in quotes are said by the person named in the same sentence, in their voice."
+        >
+          {({ id, describedBy }) => (
+            <Textarea
+              id={id}
+              aria-describedby={describedBy}
+              rows={8}
+              maxLength={STORY_MAX}
+              value={brief.story ?? ""}
+              onChange={(e) => change({ story: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Who reads it"
+          hint={
+            saved.length
+              ? "A saved voice, or the model's own."
+              : "You have no saved voices yet: make one under Voices, or the model's own voice reads it."
           }
         >
-          A project starts from a song in the Library.
-        </Notice>
-      ) : null}
-      <div className={panel}>
-        {story ? (
-          <>
-            <Field
-              label="The story"
-              hint="What the narrator reads. Leave a blank line between paragraphs. Words in quotes are said by the person named in the same sentence, in their voice."
-            >
-              {({ id, describedBy }) => (
-                <Textarea
-                  id={id}
-                  aria-describedby={describedBy}
-                  rows={8}
-                  maxLength={STORY_MAX}
-                  value={brief.story ?? ""}
-                  onChange={(e) => change({ story: e.target.value })}
-                />
-              )}
-            </Field>
-            <Field
-              label="Who reads it"
-              hint={
-                saved.length
-                  ? "A saved voice, or the model's own."
-                  : "You have no saved voices yet: make one under Voices, or the model's own voice reads it."
-              }
-            >
-              {({ id, describedBy }) => (
-                <Select
-                  id={id}
-                  aria-describedby={describedBy}
-                  value={brief.narrator || BUILT_IN}
-                  onValueChange={(v) => change({ narrator: v === BUILT_IN ? null : v })}
-                  options={voiceOptions}
-                />
-              )}
-            </Field>
-          </>
-        ) : (
-          <Field label="Song">
-            {({ id, describedBy }) => (
-              <Select
-                id={id}
-                aria-describedby={describedBy}
-                value={brief.track_id || undefined}
-                onValueChange={(track_id) => change({ track_id })}
-                placeholder="Choose a song"
-                options={(list ?? []).map((s) => ({
-                  value: s.id,
-                  label: s.title || "Untitled song",
-                  hint: clock(s.seconds),
-                }))}
-              />
-            )}
-          </Field>
-        )}
+          {({ id, describedBy }) => (
+            <Select
+              id={id}
+              aria-describedby={describedBy}
+              value={brief.narrator || BUILT_IN}
+              onValueChange={(v) => change({ narrator: v === BUILT_IN ? null : v })}
+              options={voiceOptions}
+            />
+          )}
+        </Field>
         <Field label="What is the video about?" hint="A line is enough.">
           {({ id, describedBy }) => (
             <Textarea
@@ -471,8 +297,8 @@ export function BriefForm({
         </h2>
         <p className={`${hint} m-0`}>
           Only these people appear in the plan. Their words for how they look are used in every
-          picture, so they stay the same person.
-          {story ? " Choose the voice that says the words in quotes after their name." : ""}
+          picture, so they stay the same person. Choose the voice that says the words in quotes
+          after their name.
         </p>
         {brief.cast.map((p, i) => (
           <div key={`person-${i.toString()}`} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
@@ -490,18 +316,16 @@ export function BriefForm({
               value={p.look}
               onChange={(e) => person(i, { look: e.target.value })}
             />
-            {story ? (
-              <Select
-                aria-label={`Voice of ${p.name || `person ${i + 1}`}`}
-                className="sm:col-span-2"
-                value={p.voice || BUILT_IN}
-                onValueChange={(v) => person(i, { voice: v === BUILT_IN ? null : v })}
-                options={[
-                  { value: BUILT_IN, label: "The narrator says their words" },
-                  ...saved.map((v) => ({ value: v.id, label: v.name })),
-                ]}
-              />
-            ) : null}
+            <Select
+              aria-label={`Voice of ${p.name || `person ${i + 1}`}`}
+              className="sm:col-span-2"
+              value={p.voice || BUILT_IN}
+              onValueChange={(v) => person(i, { voice: v === BUILT_IN ? null : v })}
+              options={[
+                { value: BUILT_IN, label: "The narrator says their words" },
+                ...saved.map((v) => ({ value: v.id, label: v.name })),
+              ]}
+            />
             <div className="flex items-center gap-2">
               <Checkbox
                 label="Only in photos"
@@ -618,28 +442,6 @@ export function BriefForm({
             />
           )}
         </Field>
-        {story ? null : (
-          <Field
-            label="The song's words"
-            optional
-            hint={
-              song?.lyrics
-                ? "Left empty, the words the song was made with are used. They are used as typed, never changed."
-                : "They are used as typed. Listening only finds when each line is sung."
-            }
-          >
-            {({ id, describedBy }) => (
-              <Textarea
-                id={id}
-                aria-describedby={describedBy}
-                rows={4}
-                maxLength={20000}
-                value={lyrics}
-                onChange={(e) => setLyrics(e.target.value)}
-              />
-            )}
-          </Field>
-        )}
         <Field label="Shape">
           <Segmented
             label="Shape"

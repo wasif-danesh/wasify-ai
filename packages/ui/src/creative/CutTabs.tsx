@@ -1,6 +1,6 @@
 "use client";
-// The Voice and Titles tabs of the Make panel in the Cut step (the amendment to ADR-0090). Voice is the song's
-// words as captions: on or off, each line's words, and the words where they were sung again. Titles are a title
+// The Voice and Titles tabs of the Make panel in the Cut step (the amendment to ADR-0090). Voice is the narration's
+// words as captions: on or off, each line's words, and the words where they were read again. Titles are a title
 // or a lower third over the cut, drawn with the captions. Motion graphics' templates over the cut come later.
 import type { CaptionKind, CutEdit, CutState } from "@wasifyai/client";
 import { useId, useState } from "react";
@@ -18,7 +18,7 @@ export function CaptionsTab({
   edit,
 }: {
   cut: CutState;
-  /** whether the times of the song's words are known */
+  /** whether the times of the narration's words are known */
   timed: boolean;
   busy: boolean;
   edit: (edits: CutEdit[]) => void;
@@ -26,13 +26,13 @@ export function CaptionsTab({
   const lines = cut.captions.filter((c) => c.kind === "line");
   return (
     <div className="grid gap-3">
-      <p className="m-0 font-medium text-sm">Captions from the singing</p>
+      <p className="m-0 font-medium text-sm">Captions from the narration</p>
       <Checkbox
         checked={cut.captions_on}
         disabled={busy || !lines.length}
         onCheckedChange={(on) => edit([{ op: "captions", on }])}
-        label="Show the song's words"
-        hint="Each line shows while it is sung."
+        label="Show the narration's words"
+        hint="Each line shows while it is read."
       />
       {timed ? (
         <Button
@@ -41,12 +41,12 @@ export function CaptionsTab({
           disabled={busy}
           onClick={() => edit([{ op: "song_lines" }])}
         >
-          Take the words from the song again
+          Take the words from the narration again
         </Button>
       ) : (
         <p className={`${hint} m-0`}>
-          The times of this song's words are not known, so there are no captions from the singing.
-          Titles still work.
+          The times of the narration's words are not known, so there are no captions from it. Titles
+          still work.
         </p>
       )}
       <ol className="m-0 grid list-none gap-1.5 p-0">

@@ -686,7 +686,7 @@
         "properties": {
           "cast": {
             "items": {
-              "$ref": "#/components/schemas/Person"
+              "$ref": "#/components/schemas/wasifyai_creative__document__Person"
             },
             "maxItems": 8,
             "title": "Cast",
@@ -715,19 +715,6 @@
             "minLength": 3,
             "title": "Idea",
             "type": "string"
-          },
-          "lyrics": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The words of the song; left out, those it was made with.",
-            "title": "Lyrics"
           },
           "narrator": {
             "anyOf": [
@@ -762,12 +749,9 @@
             "type": "string"
           },
           "skill": {
-            "default": "song",
-            "description": "A music video of a song, or a story told by a voice.",
-            "enum": [
-              "song",
-              "story"
-            ],
+            "const": "story",
+            "default": "story",
+            "description": "A story told by a voice.",
             "title": "Skill",
             "type": "string"
           },
@@ -793,7 +777,7 @@
           },
           "track_id": {
             "default": "",
-            "description": "The song, from the Library. For a story, the narration once it is made.",
+            "description": "The narration once it is made (set by the plan, not by a person).",
             "maxLength": 64,
             "title": "Track Id",
             "type": "string"
@@ -829,36 +813,6 @@
           }
         },
         "title": "CaptionsIn",
-        "type": "object"
-      },
-      "ChangeProject": {
-        "additionalProperties": false,
-        "properties": {
-          "brief": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Brief"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "title": "ChangeProject",
         "type": "object"
       },
       "ChatOptions": {
@@ -964,6 +918,50 @@
           "prompt"
         ],
         "title": "CheckedPicture",
+        "type": "object"
+      },
+      "Choose": {
+        "additionalProperties": false,
+        "properties": {
+          "take": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Take",
+            "type": "string"
+          }
+        },
+        "required": [
+          "take"
+        ],
+        "title": "Choose",
+        "type": "object"
+      },
+      "ChooseSong": {
+        "additionalProperties": false,
+        "properties": {
+          "lyrics": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lyrics"
+          },
+          "track_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "title": "ChooseSong",
         "type": "object"
       },
       "ChooseTake": {
@@ -2467,25 +2465,6 @@
         "title": "DraftIn",
         "type": "object"
       },
-      "Edits": {
-        "properties": {
-          "edits": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "maxItems": 50,
-            "minItems": 1,
-            "title": "Edits",
-            "type": "array"
-          }
-        },
-        "required": [
-          "edits"
-        ],
-        "title": "Edits",
-        "type": "object"
-      },
       "EnhanceIn": {
         "properties": {
           "kind": {
@@ -2708,6 +2687,22 @@
           "help"
         ],
         "title": "FieldView",
+        "type": "object"
+      },
+      "Finish": {
+        "additionalProperties": false,
+        "properties": {
+          "setting": {
+            "default": "final",
+            "enum": [
+              "final",
+              "smooth"
+            ],
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "title": "Finish",
         "type": "object"
       },
       "Fixed": {
@@ -3343,6 +3338,22 @@
         "title": "JobState",
         "type": "object"
       },
+      "Keep": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "Keep",
+        "type": "object"
+      },
       "KeepConversation": {
         "properties": {
           "conversation_id": {
@@ -3402,6 +3413,26 @@
         "title": "LauncherIn",
         "type": "object"
       },
+      "LayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cut_speed": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": -2.0,
+            "title": "Cut Speed",
+            "type": "integer"
+          },
+          "empty": {
+            "default": false,
+            "description": "Start empty: even scenes, not cut on the beats.",
+            "title": "Empty",
+            "type": "boolean"
+          }
+        },
+        "title": "LayOut",
+        "type": "object"
+      },
       "Look": {
         "properties": {
           "repo": {
@@ -3415,6 +3446,33 @@
           "repo"
         ],
         "title": "Look",
+        "type": "object"
+      },
+      "Make": {
+        "additionalProperties": false,
+        "properties": {
+          "redo": {
+            "default": false,
+            "title": "Redo",
+            "type": "boolean"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          }
+        },
+        "title": "Make",
         "type": "object"
       },
       "MakeIn": {
@@ -3508,6 +3566,43 @@
           }
         },
         "title": "MakePlan",
+        "type": "object"
+      },
+      "MakeScenes": {
+        "additionalProperties": false,
+        "properties": {
+          "redo": {
+            "default": false,
+            "title": "Redo",
+            "type": "boolean"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          },
+          "setting": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "final",
+              "smooth"
+            ],
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "title": "MakeScenes",
         "type": "object"
       },
       "MakeStills": {
@@ -4164,25 +4259,6 @@
         "title": "NewNotebook",
         "type": "object"
       },
-      "NewProject": {
-        "additionalProperties": false,
-        "properties": {
-          "brief": {
-            "$ref": "#/components/schemas/Brief"
-          },
-          "title": {
-            "default": "",
-            "maxLength": 200,
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "brief"
-        ],
-        "title": "NewProject",
-        "type": "object"
-      },
       "NewTemplate": {
         "additionalProperties": false,
         "properties": {
@@ -4390,58 +4466,6 @@
         "title": "OverviewVoices",
         "type": "object"
       },
-      "Person": {
-        "additionalProperties": false,
-        "properties": {
-          "look": {
-            "default": "",
-            "description": "How they look, words used again in every picture.",
-            "maxLength": 240,
-            "title": "Look",
-            "type": "string"
-          },
-          "name": {
-            "description": "What the person is called.",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "photos_only": {
-            "default": false,
-            "description": "They are only ever seen in photographs, never there in person.",
-            "title": "Photos Only",
-            "type": "boolean"
-          },
-          "pictures": {
-            "description": "Pictures of them from the library, so every shot starts from the same face.",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 3,
-            "title": "Pictures",
-            "type": "array"
-          },
-          "voice": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A saved voice (voice.list) for what they say in a story.",
-            "title": "Voice"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "Person",
-        "type": "object"
-      },
       "PersonName": {
         "additionalProperties": false,
         "properties": {
@@ -4479,6 +4503,47 @@
           "text"
         ],
         "title": "PlanBook",
+        "type": "object"
+      },
+      "PlanIt": {
+        "additionalProperties": false,
+        "properties": {
+          "cast": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/wasifyai_musicvideo__document__Person"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The people of the video, when the idea has any; left out, the project's cast stays.",
+            "title": "Cast"
+          },
+          "idea": {
+            "description": "What the video is about, in any language.",
+            "maxLength": 600,
+            "minLength": 3,
+            "title": "Idea",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "idea"
+        ],
+        "title": "PlanIt",
         "type": "object"
       },
       "ProductModels": {
@@ -5017,6 +5082,7 @@
               "model3d",
               "lora",
               "creative_project",
+              "musicvideo_project",
               "code_session",
               "meeting"
             ],
@@ -6502,6 +6568,126 @@
         "title": "WritingSetPatch",
         "type": "object"
       },
+      "wasifyai_creative__document__Person": {
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "default": "",
+            "description": "How they look, words used again in every picture.",
+            "maxLength": 240,
+            "title": "Look",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the person is called.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "photos_only": {
+            "default": false,
+            "description": "They are only ever seen in photographs, never there in person.",
+            "title": "Photos Only",
+            "type": "boolean"
+          },
+          "pictures": {
+            "description": "Pictures of them from the library, so every shot starts from the same face.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Pictures",
+            "type": "array"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A saved voice (voice.list) for what they say in a story.",
+            "title": "Voice"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Person",
+        "type": "object"
+      },
+      "wasifyai_creative__routes__ChangeProject": {
+        "additionalProperties": false,
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Brief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ChangeProject",
+        "type": "object"
+      },
+      "wasifyai_creative__routes__Edits": {
+        "properties": {
+          "edits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Edits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edits"
+        ],
+        "title": "Edits",
+        "type": "object"
+      },
+      "wasifyai_creative__routes__NewProject": {
+        "additionalProperties": false,
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "title": "NewProject",
+        "type": "object"
+      },
       "wasifyai_model3d__routes__RenameIn": {
         "properties": {
           "title": {
@@ -6515,6 +6701,122 @@
           "title"
         ],
         "title": "RenameIn",
+        "type": "object"
+      },
+      "wasifyai_musicvideo__document__Person": {
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "default": "",
+            "description": "How they look, words used again in every picture.",
+            "maxLength": 240,
+            "title": "Look",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the person is called.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pictures": {
+            "description": "Pictures of them from the library, so every scene starts from the same face.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Pictures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Person",
+        "type": "object"
+      },
+      "wasifyai_musicvideo__routes__ChangeProject": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ChangeProject",
+        "type": "object"
+      },
+      "wasifyai_musicvideo__routes__Edits": {
+        "additionalProperties": false,
+        "properties": {
+          "edits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Edits",
+            "type": "array"
+          },
+          "note": {
+            "default": "Edited",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edits"
+        ],
+        "title": "Edits",
+        "type": "object"
+      },
+      "wasifyai_musicvideo__routes__NewProject": {
+        "additionalProperties": false,
+        "properties": {
+          "shape": {
+            "default": "landscape",
+            "enum": [
+              "landscape",
+              "portrait",
+              "square"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "style": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Style",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          }
+        },
+        "title": "NewProject",
         "type": "object"
       },
       "wasifyai_training__decision_routes__AskIn": {
@@ -8116,6 +8418,7 @@
                     "model3d",
                     "lora",
                     "creative_project",
+                    "musicvideo_project",
                     "code_session",
                     "meeting"
                   ],
@@ -12606,7 +12909,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewProject"
+                "$ref": "#/components/schemas/wasifyai_creative__routes__NewProject"
               }
             }
           },
@@ -12745,7 +13048,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangeProject"
+                "$ref": "#/components/schemas/wasifyai_creative__routes__ChangeProject"
               }
             }
           },
@@ -13097,7 +13400,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Edits"
+                "$ref": "#/components/schemas/wasifyai_creative__routes__Edits"
               }
             }
           },
@@ -16406,6 +16709,1104 @@
         "summary": "Status",
         "tags": [
           "wasifyai-model3d"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects": {
+      "get": {
+        "operationId": "list_projects_products_wasifyai_musicvideo_musicvideo_projects_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ids"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Projects Products Wasifyai Musicvideo Musicvideo Projects Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Projects",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      },
+      "post": {
+        "operationId": "add_project_products_wasifyai_musicvideo_musicvideo_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/wasifyai_musicvideo__routes__NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Add Project Products Wasifyai Musicvideo Musicvideo Projects Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Project",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}": {
+      "delete": {
+        "operationId": "remove_project_products_wasifyai_musicvideo_musicvideo_projects__item__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Project",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      },
+      "get": {
+        "operationId": "get_project_products_wasifyai_musicvideo_musicvideo_projects__item__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Project Products Wasifyai Musicvideo Musicvideo Projects  Item  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      },
+      "patch": {
+        "operationId": "rename_project_products_wasifyai_musicvideo_musicvideo_projects__item__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/wasifyai_musicvideo__routes__ChangeProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rename Project Products Wasifyai Musicvideo Musicvideo Projects  Item  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Project",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/analyse": {
+      "post": {
+        "operationId": "analyse_products_wasifyai_musicvideo_musicvideo_projects__item__analyse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Analyse Products Wasifyai Musicvideo Musicvideo Projects  Item  Analyse Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyse",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/choose": {
+      "post": {
+        "operationId": "choose_products_wasifyai_musicvideo_musicvideo_projects__item__choose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Choose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Choose Products Wasifyai Musicvideo Musicvideo Projects  Item  Choose Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/edits": {
+      "post": {
+        "operationId": "edit_products_wasifyai_musicvideo_musicvideo_projects__item__edits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/wasifyai_musicvideo__routes__Edits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Edit Products Wasifyai Musicvideo Musicvideo Projects  Item  Edits Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/estimate": {
+      "get": {
+        "operationId": "estimate_products_wasifyai_musicvideo_musicvideo_projects__item__estimate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "setting",
+            "required": false,
+            "schema": {
+              "default": "draft",
+              "enum": [
+                "draft",
+                "final",
+                "smooth"
+              ],
+              "title": "Setting",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scenes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scenes"
+            }
+          },
+          {
+            "in": "query",
+            "name": "redo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Redo",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Estimate Products Wasifyai Musicvideo Musicvideo Projects  Item  Estimate Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/export": {
+      "post": {
+        "operationId": "export_products_wasifyai_musicvideo_musicvideo_projects__item__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Products Wasifyai Musicvideo Musicvideo Projects  Item  Export Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/finish": {
+      "post": {
+        "description": "Remake every scene sharp (final) or sharp and smooth, each with its chosen take's seed: the same scenes.",
+        "operationId": "finish_products_wasifyai_musicvideo_musicvideo_projects__item__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Finish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Products Wasifyai Musicvideo Musicvideo Projects  Item  Finish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/keep": {
+      "post": {
+        "description": "The finished video into Your videos.",
+        "operationId": "keep_products_wasifyai_musicvideo_musicvideo_projects__item__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Keep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Keep Products Wasifyai Musicvideo Musicvideo Projects  Item  Keep Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/layout": {
+      "post": {
+        "description": "Scenes cut on the beats (or even ones, to start empty). What the old scenes had is replaced.",
+        "operationId": "lay_out_products_wasifyai_musicvideo_musicvideo_projects__item__layout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Lay Out Products Wasifyai Musicvideo Musicvideo Projects  Item  Layout Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lay Out",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/pictures": {
+      "post": {
+        "operationId": "pictures_products_wasifyai_musicvideo_musicvideo_projects__item__pictures_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Make"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Pictures Products Wasifyai Musicvideo Musicvideo Projects  Item  Pictures Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pictures",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/plan": {
+      "post": {
+        "description": "Plan it for me: every scene's words from one sentence. Undo takes the whole plan back.",
+        "operationId": "plan_it_products_wasifyai_musicvideo_musicvideo_projects__item__plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Plan It Products Wasifyai Musicvideo Musicvideo Projects  Item  Plan Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan It",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/preview": {
+      "post": {
+        "operationId": "preview_products_wasifyai_musicvideo_musicvideo_projects__item__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Products Wasifyai Musicvideo Musicvideo Projects  Item  Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/redo": {
+      "post": {
+        "operationId": "redo_products_wasifyai_musicvideo_musicvideo_projects__item__redo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Redo Products Wasifyai Musicvideo Musicvideo Projects  Item  Redo Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redo",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/scenes": {
+      "post": {
+        "operationId": "make_scenes_products_wasifyai_musicvideo_musicvideo_projects__item__scenes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeScenes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Make Scenes Products Wasifyai Musicvideo Musicvideo Projects  Item  Scenes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Scenes",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/song": {
+      "post": {
+        "description": "A new song: the scenes start over, the beats are found again.",
+        "operationId": "choose_song_products_wasifyai_musicvideo_musicvideo_projects__item__song_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseSong"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Choose Song Products Wasifyai Musicvideo Musicvideo Projects  Item  Song Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Song",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/stop": {
+      "post": {
+        "operationId": "stop_products_wasifyai_musicvideo_musicvideo_projects__item__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Stop Products Wasifyai Musicvideo Musicvideo Projects  Item  Stop Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/projects/{item}/undo": {
+      "post": {
+        "operationId": "undo_products_wasifyai_musicvideo_musicvideo_projects__item__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Undo Products Wasifyai Musicvideo Musicvideo Projects  Item  Undo Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo",
+        "tags": [
+          "wasifyai-musicvideo"
+        ]
+      }
+    },
+    "/products/wasifyai-musicvideo/musicvideo/status": {
+      "get": {
+        "operationId": "status_products_wasifyai_musicvideo_musicvideo_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Status Products Wasifyai Musicvideo Musicvideo Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "wasifyai-musicvideo"
         ]
       }
     },

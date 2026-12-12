@@ -8,6 +8,8 @@ where the lines start."""
 import re
 from typing import Any
 
+from wasifyai_film.writer import speaker_at  # noqa: F401  (Creative's own name for it)
+
 PAUSE_IN_SENTENCE = 0.2  # between a quote and the words around it
 PAUSE_SENTENCE = 0.45
 PAUSE_PARAGRAPH = 0.9
@@ -127,14 +129,3 @@ def facts_of(
         "sections": [{k: v for k, v in s.items() if k != "paragraph"} for s in sections],
         "lines": lines, "lines_timed": True, "story": True,
     }  # fmt: skip
-
-
-def speaker_at(lines: list[dict[str, Any]], start: float, end: float) -> str | None:
-    """Who of the cast speaks during this shot, for the longest time, if anyone does."""
-    best, most = None, 0.0
-    for row in lines:
-        if row.get("who") and row.get("start") is not None:
-            overlap = min(end, row["end"]) - max(start, row["start"])
-            if overlap > most:
-                best, most = row["who"], overlap
-    return best if most >= 0.5 else None

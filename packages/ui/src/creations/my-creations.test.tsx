@@ -19,6 +19,7 @@ const NONE = {
   models3d: [],
   compositions: [],
   creativeProjects: [],
+  musicVideos: [],
   codeSessions: [],
   codeExtensions: [],
   codeSchedules: [],

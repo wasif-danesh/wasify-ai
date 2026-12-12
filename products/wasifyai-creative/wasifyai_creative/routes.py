@@ -7,10 +7,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
+from wasifyai_film.cut import CutRefused, apply_cut_edits, default_cut
+from wasifyai_film.stills import REFERENCE
 from wasifyai_platform_sdk import Identity, RouteDeps, parse_ids
 
 from wasifyai_creative import cutting
-from wasifyai_creative.cut import CutRefused, apply_cut_edits, default_cut
 from wasifyai_creative.document import Brief, EditRefused, apply_edits, problems
 from wasifyai_creative.runtime import (
     NotAvailable,
@@ -21,7 +22,6 @@ from wasifyai_creative.runtime import (
     store_for,
 )
 from wasifyai_creative.shots import view as shots_view
-from wasifyai_creative.stills import REFERENCE
 from wasifyai_creative.store import NotFound
 
 PRODUCT_ID = "wasifyai-creative"
@@ -177,15 +177,7 @@ def build_routes(deps: RouteDeps) -> APIRouter:
     @router.get("/status")
     async def status(identity: Identity = Depends(deps.identity)) -> dict[str, Any]:
         store()
-        tool = deps.state.music_analysis
-        return {
-            "analysis": tool.state() if tool is not None else None,
-            # whether a song can be analysed now and, if not, why (the web reads this: a worker's tool)
-            "analysis_ready": bool(tool is not None and tool.ready()),
-            "analysis_problem": (tool.problem() if tool is not None else None)
-            or (None if tool is not None else "Finding the beats of a song is not available here."),
-            "writing": manager_for(deps).active(identity),
-        }
+        return {"writing": manager_for(deps).active(identity)}
 
     @router.get("/projects")
     async def list_projects(

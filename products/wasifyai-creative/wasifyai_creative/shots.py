@@ -8,10 +8,7 @@ The preview is stills with a camera move, cut on the plan's times over the song,
 and the screen says how many."""
 
 import asyncio
-import hashlib
-import json
 import logging
-import shutil
 import tempfile
 import time
 from collections.abc import Callable
@@ -20,18 +17,18 @@ from types import SimpleNamespace
 from typing import Any
 
 import imageio_ffmpeg
+from wasifyai_film import motion, stills
+from wasifyai_film.preview import free_bytes, preview_command, preview_mark, run_ffmpeg
 from wasifyai_platform_sdk import Identity, RouteDeps, RunContext, set_context
 from wasifyai_platform_sdk.context import reset_context
 
-from wasifyai_creative import cutting, motion, stills
-from wasifyai_creative.cut import render_command
+from wasifyai_creative import cutting
 from wasifyai_creative.store import CreativeStore
 
 log = logging.getLogger(__name__)
 
 PRODUCT_ID = "wasifyai-creative"
 
-PREVIEW_SIZES = {"landscape": (1280, 720), "portrait": (720, 1280), "square": (960, 960)}
 FFMPEG_TIMEOUT_S = 1800
 GIVE_UP_AFTER = 3  # stills that fail in a row: something is wrong, so stop and say what
 
@@ -76,46 +73,15 @@ def view(store: CreativeStore, row: dict[str, Any]) -> dict[str, Any]:
         "takes": by_shot, "missing": missing, "out_of_date": stale, "run": store.run_of(item),
         "preview": {
             **{k: preview[k] for k in ("seconds", "empty_shots", "took_s", "created_at")},
-            "rel": preview["rel"], "current": preview["mark"] == preview_mark(row, chosen),
+            "rel": preview["rel"], "current": preview["mark"] == preview_mark((row["plan"] or {}).get("shots", []), chosen),
         } if preview else None,
     }  # fmt: skip
-
-
-def preview_mark(row: dict[str, Any], chosen: dict[str, str]) -> str:
-    """Changes when the shots' times, cameras or chosen takes do, so an old preview can say so."""
-    shots = (row["plan"] or {}).get("shots", [])
-    body = [[s["id"], s["start"], s["end"], s["camera"], chosen.get(s["id"])] for s in shots]
-    return hashlib.sha256(json.dumps(body).encode()).hexdigest()[:16]
-
-
-def free_bytes(folder: Any) -> int:
-    return shutil.disk_usage(folder).free
 
 
 def _measured(takes: list[dict[str, Any]], mode: str) -> float | None:
     """How long a still of this kind takes on this computer, once there are some to go by."""
     made = [t["seconds"] for t in takes if t["mode"] == mode and t["seconds"]][-12:]
     return sum(made) / len(made) if made else None
-
-
-def preview_command(
-    ffmpeg: str,
-    shots: list[dict[str, Any]],
-    files: dict[str, tuple[str, Path]],
-    song: Path,
-    shape: str,
-    out: Path,
-) -> list[str]:
-    """The ffmpeg call: each shot for its planned time, the same join as the Cut step's, as a quick draft."""
-    pieces = [
-        {"start": s["start"], "end": s["end"], "camera": s["camera"], "fade": False,
-         "kind": files[s["id"]][0] if s["id"] in files else None,
-         "path": files[s["id"]][1] if s["id"] in files else None}
-        for s in shots
-    ]  # fmt: skip
-    return render_command(
-        ffmpeg, pieces, song, shots[-1]["end"], None, PREVIEW_SIZES[shape], out, draft=True
-    )
 
 
 def _mark(shot: dict[str, Any], brief: dict[str, Any]) -> str:
@@ -582,19 +548,9 @@ class ShotJobs:
                 row["brief"].get("shape", "landscape"),
                 out,
             )
-            process = await asyncio.create_subprocess_exec(
-                *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
-            )
-            try:
-                _, err = await asyncio.wait_for(process.communicate(), FFMPEG_TIMEOUT_S)
-            except BaseException:
-                process.kill()
-                await process.wait()
-                raise
-            if process.returncode != 0:
-                log.warning(
-                    "the preview could not be joined: %s", err.decode(errors="replace")[-800:]
-                )
+            code, err = await run_ffmpeg(command, FFMPEG_TIMEOUT_S)
+            if code != 0:
+                log.warning("the preview could not be joined: %s", err)
                 raise Refused("not_made", "The shots could not be joined.")
             data = await asyncio.to_thread(out.read_bytes)
         owner = (identity.tenant_id, PRODUCT_ID, identity.user_id)
@@ -602,7 +558,7 @@ class ShotJobs:
         old = store.preview_of(item)
         await storage.put_for(owner, rel, data, "video/mp4")
         store.set_preview(
-            item, rel, preview_mark(row, chosen), float(shots[-1]["end"]), len(shots) - len(files),
+            item, rel, preview_mark((row["plan"] or {}).get("shots", []), chosen), float(shots[-1]["end"]), len(shots) - len(files),
             round(time.monotonic() - started, 1),
         )  # fmt: skip
         if old and old["rel"] != rel:

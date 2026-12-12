@@ -1,6 +1,6 @@
 "use client";
 // The Shots step (ADR-0090 decisions 6 and 8): the honest panel before anything starts, the run with its Stop,
-// the preview over the song, and each shot's still with its takes. Nothing replaces a chosen take without a click.
+// the preview over the narration, and each shot's still with its takes. Nothing replaces a chosen take without a click.
 import {
   type CreativeApi,
   type CreativeProject,
@@ -166,12 +166,12 @@ function Preview({ project }: { project: CreativeProject }) {
   if (!preview?.url) return null;
   return (
     <figure className="m-0 grid gap-1.5">
-      {/* biome-ignore lint/a11y/useMediaCaption: the song has no timed words yet; captions come with the Cut step */}
+      {/* biome-ignore lint/a11y/useMediaCaption: the narration has no timed words yet; captions come with the Cut step */}
       <video
         key={preview.url}
         src={preview.url}
         controls
-        aria-label="The preview over the song"
+        aria-label="The preview over the narration"
         className="max-h-[50dvh] w-full rounded-md bg-black"
       />
       <figcaption className={hint}>
@@ -197,7 +197,7 @@ function Still({ cover, alt }: { cover: string | undefined; alt: string }) {
 }
 
 function clipWord(take: Take | undefined): string | null {
-  if (take?.kind === "lipsync") return "Sung clip";
+  if (take?.kind === "lipsync") return "Lip sync clip";
   if (take?.kind !== "video") return null;
   return take.mode === "draft" ? "Draft clip" : take.mode === "final" ? "Clip" : "Clip, added";
 }

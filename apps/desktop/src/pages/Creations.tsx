@@ -39,6 +39,7 @@ export function navFor(go: (r: Route) => void, handOff?: HandOff): CreationsNav 
     model3d: "model3d",
     composition: "videobuilder",
     creative_project: "creative",
+    musicvideo_project: "musicvideo",
     taught: "train",
   } as const satisfies Record<string, Route>;
   const make = {

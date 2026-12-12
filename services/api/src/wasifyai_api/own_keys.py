@@ -184,6 +184,7 @@ CAN = {
     "mask": ("image.inpaint",),
     "animate": ("video.animate",),
     "extend": ("video.extend",),
+    "animate_audio": ("video.animate_audio",),  # Music Video's scene (ADR-0112)
     "clone": ("clone",),
     "design": ("design",),
 }

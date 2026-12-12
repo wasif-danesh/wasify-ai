@@ -993,7 +993,7 @@ def judge_creative(case: dict, message: dict) -> tuple[bool, str]:
 
 def judge_cut(case: dict, params: dict) -> tuple[bool, str]:
     """A change to the cut, applied to the cut the plan starts as."""
-    from wasifyai_creative.cut import CutRefused, apply_cut_edits, default_cut
+    from wasifyai_film.cut import CutRefused, apply_cut_edits, default_cut
 
     row, shown = CREATIVE_ROW, json.dumps(params)[:300]
     lines = [{"text": "Morning light on the street", "start": 1.0, "end": 3.0}]

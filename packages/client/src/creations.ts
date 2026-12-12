@@ -6,6 +6,7 @@ import type { CreativeProject } from "./creative";
 import type { ImagePage, ImageSummary } from "./images";
 import type { MeetingSummary } from "./meetings";
 import type { Model3d } from "./model3d";
+import type { MvBrief } from "./musicvideo";
 import type { NotebookSummary } from "./notebooks";
 import type { TrainedModel } from "./training";
 import { HttpError, type Transport, errorMessage } from "./transport";
@@ -39,6 +40,7 @@ export type CreationKind =
   | "model3d"
   | "composition"
   | "creative_project"
+  | "musicvideo_project"
   | "code_session"
   | "code_extension"
   | "code_schedule"
@@ -55,6 +57,8 @@ export type Others = {
   models3d: Model3d[];
   compositions: BuilderProject[];
   creativeProjects: CreativeProject[];
+  /** Music Video projects (ADR-0112): desktop only for now */
+  musicVideos: MvBrief[];
   /** coding sessions (ADR-0101): desktop only */
   codeSessions: CodeSession[];
   /** the skills a person added for the coding agent (ADR-0104): desktop only */
@@ -118,6 +122,7 @@ const NONE: Others = {
   models3d: [],
   compositions: [],
   creativeProjects: [],
+  musicVideos: [],
   codeSessions: [],
   codeExtensions: [],
   codeSchedules: [],
@@ -159,31 +164,42 @@ export function createCreationsApi(transport: Transport): CreationsApi {
     optional(json<{ items: T[] }>(`${VOICE}/${route}?${query}`, signal));
   /** the kinds that live in their own tools: every one optional (a service may not offer it) */
   async function others(signal?: AbortSignal): Promise<Others> {
-    const [models3d, compositions, creativeProjects, notebooks, taught, code, added, timed, met] =
-      await Promise.all([
-        optional(json<{ items: Model3d[] }>("/products/wasifyai-model3d/m3d/models", signal)),
-        optional(
-          json<{ items: BuilderProject[] }>("/products/wasifyai-video/builder/projects", signal),
-        ),
-        optional(
-          json<{ items: CreativeProject[] }>(
-            "/products/wasifyai-creative/creative/projects",
-            signal,
-          ),
-        ),
-        optional(json<NotebookSummary[]>("/products/wasifyai-notebooks/notebooks", signal)),
-        optional(
-          json<{ models: TrainedModel[] }>("/products/wasifyai-training/train/models", signal),
-        ),
-        present<{ items: CodeSession[] }>("/products/wasifyai-code/code/sessions", signal),
-        present<{ items: CodeExtension[] }>("/products/wasifyai-code/code/extensions", signal),
-        present<{ items: CodeSchedule[] }>("/products/wasifyai-code/code/schedules", signal),
-        optional(json<{ items: MeetingSummary[] }>("/products/wasifyai-meetings/meetings", signal)),
-      ]);
+    const [
+      models3d,
+      compositions,
+      creativeProjects,
+      notebooks,
+      taught,
+      code,
+      added,
+      timed,
+      met,
+      mv,
+    ] = await Promise.all([
+      optional(json<{ items: Model3d[] }>("/products/wasifyai-model3d/m3d/models", signal)),
+      optional(
+        json<{ items: BuilderProject[] }>("/products/wasifyai-video/builder/projects", signal),
+      ),
+      optional(
+        json<{ items: CreativeProject[] }>("/products/wasifyai-creative/creative/projects", signal),
+      ),
+      optional(json<NotebookSummary[]>("/products/wasifyai-notebooks/notebooks", signal)),
+      optional(
+        json<{ models: TrainedModel[] }>("/products/wasifyai-training/train/models", signal),
+      ),
+      present<{ items: CodeSession[] }>("/products/wasifyai-code/code/sessions", signal),
+      present<{ items: CodeExtension[] }>("/products/wasifyai-code/code/extensions", signal),
+      present<{ items: CodeSchedule[] }>("/products/wasifyai-code/code/schedules", signal),
+      optional(json<{ items: MeetingSummary[] }>("/products/wasifyai-meetings/meetings", signal)),
+      optional(
+        json<{ items: MvBrief[] }>("/products/wasifyai-musicvideo/musicvideo/projects", signal),
+      ),
+    ]);
     return {
       models3d: models3d?.items ?? [],
       compositions: compositions?.items ?? [],
       creativeProjects: creativeProjects?.items ?? [],
+      musicVideos: mv?.items ?? [],
       codeSessions: code?.items ?? [],
       // only what the person added is theirs to keep; the short list is the app's own. In the Library an
       // added one goes by the id search knows it by (without the "added:" in front)
@@ -274,6 +290,7 @@ export function createCreationsApi(transport: Transport): CreationsApi {
         has("model3d") ||
         has("composition") ||
         has("creative_project") ||
+        has("musicvideo_project") ||
         has("code_session") ||
         has("code_extension") ||
         has("code_schedule") ||
@@ -296,6 +313,7 @@ export function createCreationsApi(transport: Transport): CreationsApi {
           models3d: pick(all.models3d, "model3d"),
           compositions: pick(all.compositions, "composition"),
           creativeProjects: pick(all.creativeProjects, "creative_project"),
+          musicVideos: pick(all.musicVideos, "musicvideo_project"),
           codeSessions: pick(all.codeSessions, "code_session"),
           codeExtensions: pick(all.codeExtensions, "code_extension"),
           codeSchedules: pick(all.codeSchedules, "code_schedule"),
@@ -337,6 +355,7 @@ export function createCreationsApi(transport: Transport): CreationsApi {
         model3d: `/products/wasifyai-model3d/m3d/models/${at}`,
         composition: `/products/wasifyai-video/builder/projects/${at}`,
         creative_project: `/products/wasifyai-creative/creative/projects/${at}`,
+        musicvideo_project: `/products/wasifyai-musicvideo/musicvideo/projects/${at}`,
         code_session: `/products/wasifyai-code/code/sessions/${at}`,
         code_extension: `/products/wasifyai-code/code/extensions/${encodeURIComponent(`added:${id}`)}`,
         code_schedule: `/products/wasifyai-code/code/schedules/${at}`,
