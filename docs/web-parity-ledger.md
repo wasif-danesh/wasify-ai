@@ -57,9 +57,9 @@ web job's test step fail without one. The desktop's actions are held to the same
 |---|---|---|---|
 | `chat` | live | the shared chat |  |
 | `library` | live | shared My creations screen (search by meaning, a filter for each kind, cards or a table); the desktop's Library is the same screen |  |
-| `creative` | live | the shared Creative Studio screen (ADR-0090, web): projects in Postgres; pictures, clips, speech and lip sync through their own actions on workers; a song's beats on a worker with the analysis tool (an admin sets it up); the preview and the cut with FFmpeg in the API, like Extend video |  |
+| `creative` | live | the shared Creative Studio screen (ADR-0090, web): projects in Postgres; pictures, clips, speech and lip sync through their own actions on workers; a song's beats on a worker with the analysis tool (the chart's CPU engine worker, ADR-0113; an admin sets it up); the preview and the cut with FFmpeg in the API, like Extend video |  |
 | `model3d` | live | shared Model3d screen; Pixal3D runs as a job on an engine worker (ADR-0087, P3), rows in Postgres, files in storage |  |
-| `motion` | live | shared VideoBuilder screen; the sandboxed render runs as a job on an engine worker (ADR-0087, P4), rows in Postgres, videos are library clips |  |
+| `motion` | live | shared VideoBuilder screen; the sandboxed render runs as a job on an engine worker (ADR-0087, P4; the chart's CPU engine worker, ADR-0113, set up by an admin in Admin › Models and workers), rows in Postgres, videos are library clips |  |
 | `models` | live | for admins, Admin > Models and workers is the Models page (the same tab table, over the workers' models, with the picker on the voice, music and lip sync screens for everyone); other people use the pickers. The models.* actions need the desktop's model service, so the web assistant does not offer them |  |
 | `train` | live | the shared Train screen (ADR-0073, docs/train-web-plan.md): rows in Postgres, files in object storage, the teaching a job on an engine worker; a family is offered when a worker lists its trainer (video first, then image, decision, writing) |  |
 | `notebook.create` | live | the shared notebooks, with the notebooks worker |  |
