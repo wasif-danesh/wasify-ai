@@ -54,6 +54,7 @@ const FILTERS: { value: Filter; label: string; whenAny?: boolean }[] = [
   { value: "models3d", label: "3D models", whenAny: true },
   { value: "compositions", label: "Motion graphics", whenAny: true },
   { value: "creativeProjects", label: "Creative Studio", whenAny: true },
+  { value: "musicVideos", label: "Music videos", whenAny: true },
   { value: "codeSessions", label: "Coding sessions", whenAny: true },
   { value: "codeExtensions", label: "Coding skills", whenAny: true },
   { value: "codeSchedules", label: "Coding schedules", whenAny: true },
@@ -190,6 +191,12 @@ export function CreationsList({
         id: meeting.id,
         createdAt: meeting.created_at,
         meeting,
+      })),
+      ...(others?.musicVideos ?? []).map((musicVideo) => ({
+        kind: "musicvideo_project" as const,
+        id: musicVideo.id,
+        createdAt: musicVideo.updated_at || musicVideo.created_at,
+        musicVideo,
       })),
       ...(others?.creativeProjects ?? []).map((project) => ({
         kind: "creative_project" as const,

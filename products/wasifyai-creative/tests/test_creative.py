@@ -14,14 +14,14 @@ import pytest
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
 from wasifyai_creative import editor
-from wasifyai_creative import writer as writer_module
 from wasifyai_creative.actions import actions, library_kinds
 from wasifyai_creative.document import EditRefused, apply_edits, problems
 from wasifyai_creative.index import CreativeIndexSource
-from wasifyai_creative.layout import LONGEST_CLIP_S, SHORTEST_S, lay_out
 from wasifyai_creative.routes import build_routes
 from wasifyai_creative.store import LEFT_RUNNING, CreativeStore, NotFound
-from wasifyai_creative.writer import PlanWriter, bad_sentence, line_at, write_plan
+from wasifyai_film import writer as writer_module
+from wasifyai_film.layout import LONGEST_CLIP_S, SHORTEST_S, lay_out
+from wasifyai_film.writer import PlanWriter, bad_sentence, line_at, write_plan
 from wasifyai_platform_sdk import EngineServices, Identity, RouteDeps
 from wasifyai_platform_sdk.actions import (
     ActionExecutor,
@@ -44,8 +44,13 @@ FACTS = {
     "track_id": "song", "title": "Song", "seconds": 90.0, "bpm": 120.0, "beats": BEATS, "downbeats": DOWNS,
     "sections": SECTIONS, "lines": [{"text": "Morning light on the street", "start": 1.0, "end": 4.0}], "lines_timed": True,
 }  # fmt: skip
+STORY = (
+    "Mira left the city before the sun came up. The street was empty and the lamps were still on. "
+    "She drove past the bakery, past the river, past the last red barn. Morning light came over the hills. "
+    "\n\nAt the gate she stopped and listened. Somewhere a radio was playing her song. She smiled and drove on home."
+)
 BRIEF: dict[str, Any] = {
-    "track_id": "song", "idea": "Mira drives home at dawn",
+    "skill": "story", "story": STORY, "idea": "Mira drives home at dawn",
     "cast": [{"name": "Mira", "look": "short dark hair"}], "places": ["city street", "red barn"],
 }  # fmt: skip
 
@@ -340,14 +345,45 @@ def test_deleting_a_project_removes_its_revisions_checkpoints_and_log(tmp_path: 
 
 
 class FakeExecutor:
+    """The voice product for a story: each part spoken, then joined into a 90 s narration."""
+
     def __init__(self, status: str = "ok"):
         self.status, self.calls = status, []
 
     async def run_action(
-        self, action_id: str, params: dict[str, Any], origin: str, *, actor: Any
+        self,
+        action_id: str,
+        params: dict[str, Any],
+        origin: str,
+        *,
+        actor: Any,
+        person_approved: bool = False,
     ) -> Any:
         self.calls.append((action_id, params, origin))
-        return SimpleNamespace(status=self.status, output=FACTS, text="The song is not there.")
+        if self.status != "ok":
+            return SimpleNamespace(
+                status=self.status, output={}, text="The voice is not there.", code="refused"
+            )
+        if action_id == "speech.speak":
+            return SimpleNamespace(
+                status="ok",
+                output={"speech_id": f"sp{len(self.calls)}", "seconds": 2.5},
+                text="",
+                code=None,
+            )
+        n = len(params["parts"])
+        times = [[round(i * 89.0 / n, 3), round(i * 89.0 / n + 2.5, 3)] for i in range(n)]
+        return SimpleNamespace(
+            status="ok",
+            text="",
+            code=None,
+            output={
+                "track_id": "narration",
+                "title": params["title"],
+                "seconds": 90.0,
+                "times": times,
+            },
+        )
 
 
 def fake_index() -> SimpleNamespace:
@@ -373,7 +409,6 @@ def services(tmp_path: Path, model: Any = None, executor: Any = None) -> EngineS
     state.caps = {"wasifyai-creative": SimpleNamespace(text=SimpleNamespace(complete=complete))}
     state.actions = executor or FakeExecutor()  # type: ignore[assignment]
     state.creation_index = fake_index()
-    state.music_analysis = SimpleNamespace(state=lambda: {"installed": True})
     return state
 
 
@@ -412,7 +447,7 @@ def test_a_brief_becomes_a_plan_that_can_be_changed_undone_found_and_deleted(tmp
         assert problems(row["plan"], ["Mira"], 90.0) == []
         assert c.get(f"{BASE}/projects/{item}/log").json()["items"]
         actions: Any = state.actions
-        assert actions.calls[0][:2] == ("music.analyse", {"track_id": "song"})
+        assert actions.calls[0][0] == "speech.speak" and actions.calls[-1][0] == "speech.join"
         indexed = [a for a in state.creation_index.calls if a[0] == "t1"]
         assert indexed[-1][3:5] == ("creative_project", item)
         assert "Mira" in indexed[-1][5]
@@ -442,6 +477,25 @@ def test_a_brief_becomes_a_plan_that_can_be_changed_undone_found_and_deleted(tmp
         assert ("remove", "t1", "wasifyai-creative", item) in state.creation_index.calls
 
 
+def test_a_song_project_saved_before_the_move_opens_but_is_planned_in_music_video(tmp_path: Path):
+    """The song skill moved to Music Video (ADR-0112; removed 2026-12-10): an old project is never converted."""
+    state = services(tmp_path)
+    with client(state) as c:
+        old = {
+            "skill": "song",
+            "track_id": "song",
+            "idea": "Mira drives home at dawn",
+            "cast": [],
+            "lyrics": None,
+        }
+        c.get(f"{BASE}/status")  # opens the store
+        row = state.creative_store.add("t1", "u1", "Dawn", old)
+        assert c.get(f"{BASE}/projects/{row['id']}").json()["brief"]["skill"] == "song"
+        r = c.post(f"{BASE}/projects/{row['id']}/plan", json={})
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "moved"
+        assert "Music Video" in r.json()["detail"]["message"]
+
+
 def test_trying_another_idea_changes_only_that_part(tmp_path: Path):
     with client(services(tmp_path)) as c:
         item = new(c)
@@ -460,14 +514,14 @@ def test_trying_another_idea_changes_only_that_part(tmp_path: Path):
         assert [(s["start"], s["end"]) for s in after] == [(s["start"], s["end"]) for s in before]
 
 
-def test_a_song_that_cannot_be_read_fails_in_words_and_another_person_cannot_reach_it(
+def test_a_story_that_cannot_be_read_aloud_fails_in_words_and_another_person_cannot_reach_it(
     tmp_path: Path,
 ):
     with client(services(tmp_path, executor=FakeExecutor("refused"))) as c:
         item = new(c)
         c.post(f"{BASE}/projects/{item}/plan", json={})
         row = wait_for(c, item)
-        assert row["status"] == "failed" and row["error"] == "The song is not there."
+        assert row["status"] == "failed" and row["error"] == "The voice is not there."
         assert c.get(f"{BASE}/projects/{item}", headers={"x-user": "u2"}).status_code == 404
         assert (
             c.post(f"{BASE}/projects/{item}/plan", json={}, headers={"x-user": "u2"}).status_code
@@ -485,7 +539,8 @@ def test_a_model_that_goes_away_fails_the_plan_keeps_the_steps_and_going_on_fini
         row = wait_for(c, item)
         assert row["status"] == "failed" and "model" in row["error"]
         kept = state.creative_store.checkpoints(item)
-        assert "beats" in kept
+        assert any(k.startswith("joined-") for k in kept)  # the narration is kept
+        spoken = len(state.actions.calls)  # type: ignore[union-attr]
 
         model = Model()
 
@@ -496,8 +551,10 @@ def test_a_model_that_goes_away_fails_the_plan_keeps_the_steps_and_going_on_fini
         c.post(f"{BASE}/projects/{item}/plan", json={})
         row = wait_for(c, item)
         assert row["status"] == "planned"
-        assert not any("story beats" in p for p in model.calls)
-        assert state.creative_store.checkpoints(item) == {}
+        assert len(state.actions.calls) == spoken  # type: ignore[union-attr]  # not read aloud again
+        assert all(
+            k.startswith(("say-", "joined-")) for k in state.creative_store.checkpoints(item)
+        )
 
 
 def test_one_plan_at_a_time_and_stopping_keeps_what_is_done(tmp_path: Path):
@@ -518,7 +575,7 @@ def test_one_plan_at_a_time_and_stopping_keeps_what_is_done(tmp_path: Path):
             time.sleep(0.02)
         stopped = c.post(f"{BASE}/projects/{a}/plan/stop").json()
         assert stopped["status"] == "stopped" and not stopped["live"]
-        assert "beats" in state.creative_store.checkpoints(a)
+        assert state.creative_store.checkpoints(a)
 
 
 def test_where_there_is_no_folder_every_route_answers_404(tmp_path: Path):
@@ -671,11 +728,12 @@ async def test_media_is_the_library_tagged_with_the_project_and_goes_with_it(tmp
     assert unkept.status_code == 409 and unkept.json()["detail"]["code"] == "unavailable"
     added = c.post(media, json={"kind": "image", "item_id": "pic-1", "shot_id": "s1"})
     assert added.status_code == 201
-    assert [(m["item_id"], m["shot_id"]) for m in added.json()["items"]] == [("pic-1", "s1")]
+    pictures = [m for m in added.json()["items"] if m["kind"] == "image"]
+    assert [(m["item_id"], m["shot_id"]) for m in pictures] == [("pic-1", "s1")]
     # someone else cannot see or change them
     assert c.get(media, headers={"x-user": "u2"}).status_code == 404
     assert c.delete(f"{media}/image/pic-1", headers={"x-user": "u2"}).status_code == 404
-    assert c.delete(f"{media}/image/pic-1").json()["items"] == []
+    assert not [m for m in c.delete(f"{media}/image/pic-1").json()["items"] if m["kind"] == "image"]
     c.post(media, json={"kind": "image", "item_id": "pic-1"})
     assert c.delete(f"{BASE}/projects/{item}").status_code == 204
     assert state.creative_store.media_of(item) == []
@@ -702,7 +760,7 @@ async def test_search_reads_the_project_words_from_the_desktop_table(tmp_path: P
 
 
 def test_a_sentence_the_length_limit_cut_is_asked_for_again():
-    from wasifyai_creative.writer import bad_sentence
+    from wasifyai_film.writer import bad_sentence
 
     assert bad_sentence(
         "Mira turns the key in the grey car and the same hand grips the " + "x" * 120, []
@@ -712,7 +770,7 @@ def test_a_sentence_the_length_limit_cut_is_asked_for_again():
 
 
 def test_a_person_is_found_by_how_they_look_as_well_as_by_name():
-    from wasifyai_creative.writer import who_in
+    from wasifyai_film.writer import who_in
 
     cast = [
         {"name": "Mira", "look": "a woman in her thirties, short dark hair, green jacket"},
@@ -729,5 +787,5 @@ def test_a_brief_given_as_a_line_of_words_is_told_what_is_missing():
     from wasifyai_creative.actions import PlanIn
 
     # the model is told what is really missing, not that the brief is the wrong shape
-    with pytest.raises(ValidationError, match="Choose a song from the Library"):
-        PlanIn.model_validate({"brief": "a music video for a summer road trip song"})
+    with pytest.raises(ValidationError, match="Write the story"):
+        PlanIn.model_validate({"brief": "a video of a summer road trip"})

@@ -6,6 +6,8 @@ import asyncio
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from wasifyai_film import stills
+from wasifyai_film.cut import CutRefused, apply_cut_edits
 from wasifyai_platform_sdk.actions import (
     CHAT,
     Action,
@@ -18,8 +20,7 @@ from wasifyai_platform_sdk.actions import (
 )
 from wasifyai_platform_sdk.actions.helpers import need_deps
 
-from wasifyai_creative import cutting, editor, stills
-from wasifyai_creative.cut import CutRefused, apply_cut_edits
+from wasifyai_creative import cutting, editor
 from wasifyai_creative.document import Brief, EditRefused
 from wasifyai_creative.routes import edit_project, title_of
 from wasifyai_creative.runtime import (
@@ -42,7 +43,7 @@ SAMPLE_PROJECT = "1f8d2c3b4a5e4f60a7b8c9d0e1f20314"
 class PlanIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    brief: Brief = Field(description="The song, the idea, who is in it and where.")
+    brief: Brief = Field(description="The story, the idea, who is in it and where.")
     title: str = Field("", max_length=200, description="A name for the project.")
 
     @field_validator("brief", mode="before")
@@ -626,27 +627,32 @@ def actions() -> list[Action]:
     return [
         Action(
             id="creative.plan",
-            title="Plan a music video",
-            summary="Turn a song and an idea into an editable plan of shots. Nothing is made yet.",
+            title="Plan a video of a story",
+            summary="Turn a story and an idea into an editable plan of shots. Nothing is made yet.",
             description=(
-                "Plan a music video of a song in the library: the cuts follow the beats, and every "
-                "shot says what is seen, who is in it, where, how the camera moves and whether it "
-                "holds, moves or sings. It takes about a minute with an 8B chat model, longer with a larger one. No pictures "
-                "or clips are made. Use it when the person wants a music video or a plan for one; "
-                "they can then change it in Creative Studio. Returns the project and its first shots. "
-                "For a video of a story, set brief.skill to story and brief.story to its text: a "
-                "narrator reads it (brief.narrator, a saved voice) and words in quotes are said by the "
-                "person named in the same sentence (their voice); reading it first takes a few minutes."
+                "Plan a video of a story: brief.story is its text, which a narrator reads "
+                "(brief.narrator, a saved voice); words in quotes are said by the person named in "
+                "the same sentence (their voice). The cuts follow the narration, and every shot says "
+                "what is seen, who is in it, where, how the camera moves and whether it holds, moves "
+                "or speaks. Reading it aloud takes a few minutes, then about a minute of writing with "
+                "an 8B chat model. No pictures or clips are made; the person can change it in "
+                "Creative Studio. Returns the project and its first shots. For a music video of a "
+                "song, use musicvideo.new instead."
             ),
             input=PlanIn,
             output=PlanOut,
-            examples=({"brief": {"track_id": SAMPLE_ID, "idea": "A woman drives home at dawn"}},),
+            examples=(
+                {
+                    "brief": {
+                        "skill": "story",
+                        "idea": "A woman drives home at dawn",
+                        "story": "Mira left the city before the sun came up. The coast road was empty, and she sang to the radio all the way home.",
+                    }
+                },
+            ),
             effect="make",
             flags=("private",),
-            requires=(
-                HERE,
-                CHAT,
-            ),  # a song needs its analysis, which music.analyse asks for; a story does not
+            requires=(HERE, CHAT),
             long=True,
             product=PRODUCT_ID,
             bind=CallBinding(_plan),

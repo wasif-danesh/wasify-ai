@@ -1,6 +1,6 @@
 "use client";
 // One project on one screen (the amendment to ADR-0090): the Make panel, the stage, the media rail, and the
-// steps in the top bar. In the Plan step the stage is the plan, with its song strip, parts and shots, and
+// steps in the top bar. In the Plan step the stage is the plan, with its reading strip, parts and shots, and
 // planning with its progress and Stop, or going on after a stop or a crash. In the Shots step it is the stills. In
 // the Cut step it is the video, with the timeline under it.
 import type {
@@ -37,14 +37,7 @@ import { Textarea } from "../components/textarea";
 import { coverOf, indexKindOf } from "../creations/model";
 import { actions, hint } from "../styles";
 import { PageHeader } from "../window-bar";
-import {
-  AnalysisCard,
-  BriefForm,
-  type CreativeVoice,
-  type LibraryPicture,
-  useAnalysis,
-} from "./BriefForm";
-import type { CreativeSong } from "./Creative";
+import { BriefForm, type CreativeVoice, type LibraryPicture } from "./BriefForm";
 import { CutStage, Timeline } from "./CutStage";
 import {
   type AddedFile,
@@ -91,7 +84,6 @@ const roomy = {
 
 export function ProjectView({
   api,
-  songs,
   voices,
   id,
   model,
@@ -102,11 +94,9 @@ export function ProjectView({
   assistant,
   creations,
   onBack,
-  onMakeSong,
   onOpenScreen,
 }: {
   api: CreativeApi;
-  songs: () => Promise<CreativeSong[]>;
   voices?: () => Promise<CreativeVoice[]>;
   id: string;
   model?: ReactNode;
@@ -118,13 +108,11 @@ export function ProjectView({
   assistant?: CreativeAssistant;
   creations?: ProjectCreations;
   onBack: () => void;
-  onMakeSong?: () => void;
   onOpenScreen?: (screen: CreativeScreen) => void;
 }) {
   const [project, setProject] = useState<CreativeProject | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
-  const [song, setSong] = useState<CreativeSong | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [chatWorking, setChatWorking] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -134,7 +122,6 @@ export function ProjectView({
   const [saved, setSaved] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const wide = useSyncExternalStore(roomy.subscribe, roomy.now);
-  const analysis = useAnalysis(api);
   const live = (project?.live ?? false) || (project?.shots_live ?? false);
   const trackId = project?.brief.track_id;
   const revision = project?.revision ?? 0;
@@ -160,12 +147,6 @@ export function ProjectView({
     const timer = setInterval(() => void read(), POLL_MS);
     return () => clearInterval(timer);
   }, [live, read]);
-  useEffect(() => {
-    if (!trackId) return;
-    songs()
-      .then((all) => setSong(all.find((s) => s.id === trackId) ?? null))
-      .catch(() => setSong(null));
-  }, [songs, trackId]);
   // a change taken back stays taken back, though a later change will reach the same number
   useEffect(() => {
     for (const [tool, at] of madeByTools.current) {
@@ -227,9 +208,8 @@ export function ProjectView({
     );
   }
 
-  const story = project.brief.skill === "story";
-  // a story is timed by its reading, so it needs no music analysis
-  const ready = story || analysis.state?.state === "ready";
+  // the story's reading, once the plan has made it
+  const reading = media.entries.find((e) => e.kind === "song" && e.id === trackId);
   const shots = project.plan?.shots ?? [];
   const at = shots.findIndex((s) => s.id === selected);
   const covers = new Map(
@@ -346,13 +326,11 @@ export function ProjectView({
           {changing ? (
             <BriefForm
               api={api}
-              songs={songs}
               voices={voices}
               initial={project.brief}
               initialTitle={project.title}
               submitLabel="Save and plan again"
               pictures={pictures}
-              onMakeSong={onMakeSong}
               onCancel={() => setChanging(false)}
               onSubmit={async (title, brief) => {
                 await api.change(project.id, { title: title || undefined, brief });
@@ -405,8 +383,13 @@ export function ProjectView({
                     <p className="m-0 font-semibold text-lg">{project.brief.idea}</p>
                     <p className={`${hint} m-0`}>{factsLine(project)}</p>
                   </div>
-                  {song ? (
-                    <Player src={song.url} title={song.title} duration={song.seconds} waveform />
+                  {reading?.kind === "song" ? (
+                    <Player
+                      src={reading.song.audio_url}
+                      title={reading.song.title}
+                      duration={reading.song.seconds}
+                      waveform
+                    />
                   ) : null}
                   {project.live ? (
                     <WorkingCard
@@ -422,15 +405,11 @@ export function ProjectView({
                     </WorkingCard>
                   ) : null}
                   {!project.live && project.status !== "planned" ? (
-                    <>
-                      {story ? null : <AnalysisCard analysis={analysis} />}
-                      <Stopped
-                        project={project}
-                        ready={ready}
-                        onGo={(again) => void act(() => api.plan(project.id, again))}
-                        onChange={() => setChanging(true)}
-                      />
-                    </>
+                    <Stopped
+                      project={project}
+                      onGo={(again) => void act(() => api.plan(project.id, again))}
+                      onChange={() => setChanging(true)}
+                    />
                   ) : null}
                   {project.plan &&
                   (project.status === "planned" || (project.live && project.revision > 0)) ? (
@@ -485,11 +464,7 @@ function factsLine(project: CreativeProject): string {
   const { facts, plan, brief } = project;
   const seconds = facts.seconds ?? 0;
   const parts = [
-    plan?.bible
-      ? `${plan.bible.title}: ${plan.bible.tone}`
-      : brief.skill === "story"
-        ? "A story"
-        : "",
+    plan?.bible ? `${plan.bible.title}: ${plan.bible.tone}` : "A story",
     brief.style,
     brief.shape,
     seconds
@@ -572,7 +547,7 @@ function ProjectBar({
         {step === "cut"
           ? "Make the video"
           : step === "shots"
-            ? "Preview the whole song"
+            ? "Preview the whole video"
             : "Make the stills"}
       </Button>
     </>
@@ -617,12 +592,10 @@ function PlanLog({ api, id, onClose }: { api: CreativeApi; id: string; onClose: 
 
 function Stopped({
   project,
-  ready,
   onGo,
   onChange,
 }: {
   project: CreativeProject;
-  ready: boolean;
   onGo: (again: boolean) => void;
   onChange: () => void;
 }) {
@@ -648,11 +621,11 @@ function Stopped({
       title={said.title}
       actions={
         <div className={actions}>
-          <Button type="button" disabled={!ready} onClick={() => onGo(false)}>
+          <Button type="button" onClick={() => onGo(false)}>
             {project.status === "draft" ? "Plan it" : "Go on"}
           </Button>
           {project.status === "draft" ? null : (
-            <Button type="button" variant="outline" disabled={!ready} onClick={() => onGo(true)}>
+            <Button type="button" variant="outline" onClick={() => onGo(true)}>
               Start again
             </Button>
           )}
@@ -671,7 +644,6 @@ function SongStrip({ facts, shots }: { facts: SongFacts; shots: Shot[] }) {
   const seconds = facts.seconds ?? shots[shots.length - 1]?.end ?? 0;
   if (!seconds) return null;
   const at = (t: number) => `${(t / seconds) * 100}%`;
-  const strength = { low: 0.25, mid: 0.5, high: 0.85 } as Record<string, number>;
   return (
     <figure className="m-0 grid gap-1.5">
       <div className="relative h-10 overflow-hidden rounded-md border bg-muted">
@@ -682,8 +654,8 @@ function SongStrip({ facts, shots }: { facts: SongFacts; shots: Shot[] }) {
             style={{
               left: at(s.start),
               width: at(s.end - s.start),
-              // a story's paragraphs are told apart by shade, a song's sections by loudness
-              opacity: facts.story ? (i % 2 ? 0.6 : 0.35) : (strength[s.label] ?? 0.5),
+              // the story's paragraphs are told apart by shade
+              opacity: i % 2 ? 0.6 : 0.35,
             }}
           />
         ))}
@@ -696,19 +668,8 @@ function SongStrip({ facts, shots }: { facts: SongFacts; shots: Shot[] }) {
         ))}
       </div>
       <figcaption className={hint}>
-        {facts.story ? (
-          <>
-            {Math.round(seconds)} s read aloud, {shots.length} shots. Each block is a paragraph; the
-            thin lines are the cuts.
-          </>
-        ) : (
-          <>
-            {Math.round(seconds)} s
-            {facts.bpm ? `, about ${Math.round(facts.bpm)} beats a minute` : ""}, {shots.length}{" "}
-            shots. Darker is louder; the thin lines are the cuts.
-            {facts.lines_timed === false ? " The song's lines could not be timed." : ""}
-          </>
-        )}
+        {Math.round(seconds)} s read aloud, {shots.length} shots. Each block is a paragraph; the
+        thin lines are the cuts.
       </figcaption>
     </figure>
   );
@@ -892,7 +853,7 @@ function ShotCard({
           }
         }}
       />
-      {shot.line ? <p className={`${hint} m-0 italic`}>Sung here: {shot.line}</p> : null}
+      {shot.line ? <p className={`${hint} m-0 italic`}>Said here: {shot.line}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Select
           aria-label={`Motion of ${label}`}

@@ -1,6 +1,6 @@
 "use client";
 // The left of the screen: every product as a tab, with arrow keys between them (a sheet under the stage on a
-// phone, with the tabs as a dock). Image and Video make a version of the shot that is selected; Music makes a song
+// phone, with the tabs as a dock). Image and Video make a version of the shot that is selected; Music makes a track
 // for the project's media; Voice and Titles are the cut's captions and titles; Add and Ask work on the project.
 // 3D says where the same thing is made today.
 import type { CreativeApi, CreativeProject, CutEdit, CutState } from "@wasifyai/client";
@@ -39,8 +39,8 @@ type Waiting = { step: string; today: string };
 const WAITING: Record<CreativeScreen, Waiting> = {
   image: { step: "Making a picture for a shot comes with the Shots step.", today: "Images" },
   video: { step: "Making a clip for a shot comes with the Shots step.", today: "Video" },
-  voice: { step: "Captions from the singing come once there is a plan.", today: "Speak" },
-  music: { step: "Making a song here comes with the app's Music screen.", today: "Music" },
+  voice: { step: "Captions from the narration come once there is a plan.", today: "Speak" },
+  music: { step: "Making music here comes with the app's Music screen.", today: "Music" },
   titles: { step: "Titles over the cut come once there is a plan.", today: "Motion graphics" },
   model3d: { step: "3D comes after the Cut step.", today: "3D models" },
 };
@@ -56,7 +56,7 @@ export type MakePanelMakers = Partial<
 /** The cut, for the Voice and Titles tabs. */
 export type PanelCut = {
   state: CutState;
-  /** whether the times of the song's words are known */
+  /** whether the times of the narration's words are known */
   timed: boolean;
   busy: boolean;
   edit: (edits: CutEdit[]) => void;
@@ -74,7 +74,7 @@ const MADE_LINE: Record<"image" | "video" | "music" | "voice", (name: string | n
       ? `What you make here is a version of ${name}.`
       : "Select a shot to make a version for it. Otherwise it joins this project's media.",
   music: () =>
-    "What you make here joins this project's media. The video's song is the one in the brief.",
+    "What you make here joins this project's media. The video's narration is the story's reading.",
   voice: () =>
     "What you say here joins this project's media. A story's reading is made by its plan.",
 };

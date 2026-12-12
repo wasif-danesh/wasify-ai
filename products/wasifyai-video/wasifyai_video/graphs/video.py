@@ -7,11 +7,13 @@
         v
       refuse
 
-Three modes: `text` (a description, a shape and a length), `image` (an uploaded picture, a
-description of the motion and a length) and `extend` (one of the person's clips and what should
+Four modes: `text` (a description, a shape and a length), `image` (an uploaded picture, a
+description of the motion and a length), `extend` (one of the person's clips and what should
 keep happening: the last frames of the clip start a new clip and the two are joined, see
-docs/spikes/video-extend-vx0.md). Graph code names capabilities (`video.generate`, `video.animate`,
-`video.extend`), never models or workflow node IDs.
+docs/spikes/video-extend-vx0.md) and `audio` (Music Video's scene, ADR-0112: a picture that moves
+and sings to a slice of sound, of any length the model takes, optionally ending on a second
+picture). Graph code names capabilities (`video.generate`, `video.animate`, `video.extend`,
+`video.animate_audio`), never models or workflow node IDs.
 
 The clip's row is created when the job starts, with status "working", so the site can show "being
 made" on any page while the user explores it. The finished clip, a failure or a refusal ends it.
@@ -98,12 +100,16 @@ def frames_for(caps: Capabilities, model: str | None, seconds: int) -> int:
 
 
 # the capability verb of each mode, and what a model that lacks it cannot do (ADR-0097)
-VERBS = {"text": "generate", "image": "animate", "extend": "extend"}
+VERBS = {"text": "generate", "image": "animate", "extend": "extend", "audio": "animate_audio"}
 CANNOT = {
     "text": "make a video from words",
     "image": "animate a picture",
     "extend": "extend a video",
+    "audio": "make a picture move to a sound",
 }
+# audio: a scene's frames (8n + 1 at 24 a second, 1 to 10 seconds; MU0 measured 5), its settings
+AUDIO_FRAMES = (25, 241)
+AUDIO_SETTINGS = ("draft", "final", "smooth")
 
 
 class VideoState(TypedDict, total=False):
@@ -118,6 +124,13 @@ class VideoState(TypedDict, total=False):
     image_key: str
     source_id: str  # extend: the clip to carry on
     source_image_id: str  # image: the picture of the library it animates, when it came from there
+    # audio (Music Video, ADR-0112): the sound, the optional last picture, the exact frames, the
+    # setting and the seed (a draft and its final with the same seed are the same scene)
+    audio_key: str
+    image2_key: str
+    frames: int
+    setting: str
+    seed: int
     loras: list[dict[str, Any]]  # looks the person taught: [{name, weight}], checked
     lora_files: dict[
         str, str
@@ -206,7 +219,8 @@ def build_video_graph(
         """The clip will not be made: tell the row, and do not keep the user's picture."""
         if video_id := state.get("video_id"):
             await videos.fail(require_context().tenant_id, video_id, message)
-        await discard_upload(state.get("image_key"))
+        for key in ("image_key", "audio_key", "image2_key"):
+            await discard_upload(state.get(key))
         await discard_temp(state.get("temp_key"))
 
     # ---- the request ----------------------------------------------------------------------
@@ -222,7 +236,7 @@ def build_video_graph(
             }
         )
         mode = state.get("mode")
-        if mode not in ("text", "image", "extend"):
+        if mode not in ("text", "image", "extend", "audio"):
             return refuse_with("invalid_request", "Please choose what kind of video to make.")
         prompt = _clean(state.get("prompt"), MAX_PROMPT_CHARS + 1)
         if not prompt:
@@ -230,6 +244,7 @@ def build_video_graph(
                 "text": "describe the video",
                 "image": "say what should move",
                 "extend": "say what should keep happening",
+                "audio": "say what the scene shows",
             }[mode]
             return refuse_with("invalid_request", f"Please {what} you would like.")
         if len(prompt) > MAX_PROMPT_CHARS:
@@ -240,10 +255,23 @@ def build_video_graph(
         if mode == "text" and (state.get("shape") or DEFAULT_SHAPE) not in SHAPES:
             return refuse_with("invalid_request", "Please choose one of the video shapes.")
         seconds = state.get("seconds", DEFAULT_SECONDS)
-        if seconds not in LENGTHS:
+        frames = state.get("frames", 0)
+        if mode == "audio":
+            if (
+                not isinstance(frames, int)
+                or not AUDIO_FRAMES[0] <= frames <= AUDIO_FRAMES[1]
+                or frames % 8 != 1
+            ):
+                return refuse_with("invalid_request", "A scene is from 1 to 10 seconds long.")
+            seconds = max(1, round(frames / FPS))
+        elif seconds not in LENGTHS:
             lengths = " or ".join(str(n) for n in LENGTHS)
             return refuse_with("invalid_request", f"Please choose a length of {lengths} seconds.")
         model = state.get("model")
+        if mode == "audio" and model is None:  # the first model that can, not the product's first
+            model = next((m for m, v in caps.video.models().items() if VERBS[mode] in v), None)
+            if model is None:
+                return refuse_with("invalid_request", f"No model here can {CANNOT[mode]}.")
         chosen_by_admin = caps.extras.get("chosen_model")  # the web: an admin's choice (MV6)
         if model is None and chosen_by_admin is not None:
             admin_pick = await chosen_by_admin()
@@ -255,8 +283,16 @@ def build_video_graph(
                 return refuse_with("invalid_request", "Please choose one of the video models.")
             if VERBS[mode] not in offered[model]:
                 return refuse_with("invalid_request", f"This model cannot {CANNOT[mode]}.")
-        if mode == "image" and (not key or await find_upload(key) is None):
+        if mode in ("image", "audio") and (not key or await find_upload(key) is None):
             return refuse_with("invalid_request", "Please upload your picture again.")
+        sound, last = str(state.get("audio_key") or ""), str(state.get("image2_key") or "")
+        if mode == "audio":
+            if not sound or await find_upload(sound) is None:
+                return refuse_with("invalid_request", "Please give the scene its sound again.")
+            if last and await find_upload(last) is None:
+                return refuse_with("invalid_request", "Please choose the last picture again.")
+            if state.get("setting", "final") not in AUDIO_SETTINGS:
+                return refuse_with("invalid_request", "Please choose draft, final or smooth.")
         quality = state.get("quality") or "final"
         if quality not in ("final", "draft") or (quality == "draft" and mode != "image"):
             return refuse_with("invalid_request", "Only Animate has a draft setting.")
@@ -297,7 +333,7 @@ def build_video_graph(
             "shape": str(state.get("shape") or DEFAULT_SHAPE),
             "seconds": seconds,
             "quality": quality,
-            "image_key": key if mode == "image" else "",
+            "image_key": key if mode in ("image", "audio") else "",
             "loras": loras,
             "lora_files": lora_files,
             "status": "working",
@@ -307,7 +343,12 @@ def build_video_graph(
         }
         if model:
             out["model"] = str(model)
-        if mode == "image":
+        if mode == "audio":
+            out.update(audio_key=sound, image2_key=last, frames=frames,
+                       setting=str(state.get("setting", "final")))  # fmt: skip
+            if isinstance(state.get("seed"), int) and 0 <= state["seed"] < 2**31:
+                out["seed"] = state["seed"]
+        if mode in ("image", "audio"):
             # a picture of the library (Animate this): kept as where the clip came from. The
             # pictures are another product's, so only its shape is checked here; the picture list,
             # which only gives a person their own, is what opens it later.
@@ -334,7 +375,9 @@ def build_video_graph(
             out["seconds"] = round((keep + LENGTHS[seconds]) / FPS)  # the whole clip
 
         async def refused(code: str, message: str) -> VideoState:
-            await discard_upload(key if mode == "image" else None)
+            if mode in ("image", "audio"):
+                for k in (key, sound, last):
+                    await discard_upload(k)
             return refuse_with(code, message)
 
         if await busy():  # the GPU does one clip at a time
@@ -358,17 +401,21 @@ def build_video_graph(
 
     async def start_job(state: VideoState) -> VideoState:
         if await busy():  # a second run that started while this one was being checked
-            await discard_upload(state.get("image_key"))
+            for k in ("image_key", "audio_key", "image2_key"):
+                await discard_upload(state.get(k))
             raise RunError("busy", BUSY)
         ctx = require_context()
         seconds, edit = state["seconds"], state["mode"] == "image"
-        extend = state["mode"] == "extend"
+        extend, audio = state["mode"] == "extend", state["mode"] == "audio"
         chosen: dict[str, Any] = {"model": state["model"]} if state.get("model") else {}
         frames = (
             state["keep_frames"] + state["new_frames"]
             if extend
+            else state["frames"]
+            if audio
             else frames_for(caps, state.get("model"), seconds)
         )
+        smooth = audio and state.get("setting") == "smooth"
         video_id = str(uuid4())
         await videos.add(
             VideoRecord(
@@ -382,8 +429,8 @@ def build_video_graph(
                 status="working",
                 prompt=state["prompt"],
                 seconds=seconds,
-                frames=frames,
-                fps=FPS,
+                frames=(frames - 1) * 2 + 1 if smooth else frames,  # smooth: twice the frame rate
+                fps=FPS * 2 if smooth else FPS,
                 source_id=(state.get("source_id") if extend else state.get("source_image_id"))
                 or None,
             )
@@ -397,7 +444,7 @@ def build_video_graph(
                 "label": "Making your video",
             }
         )
-        seed = secrets.randbelow(2**31)
+        seed = state["seed"] if "seed" in state else secrets.randbelow(2**31)
         looks: dict[str, Any] = {"loras": state["loras"]} if state.get("loras") else {}
         if state.get("lora_files"):
             looks["lora_files"] = state["lora_files"]
@@ -420,6 +467,21 @@ def build_video_graph(
                     from_frame=from_frame,
                     length=state["new_frames"],
                     seed=seed,
+                    **looks,
+                    **chosen,
+                )
+            elif audio:
+                ends = {"image2_key": state["image2_key"]} if state.get("image2_key") else {}
+                handle = await caps.video.animate_audio(
+                    str(state.get("setting", "final")),
+                    bool(ends),
+                    prompt=state["prompt"],
+                    image_key=state["image_key"],
+                    audio_key=state["audio_key"],
+                    length=frames,
+                    audio_seconds=round(frames / FPS, 4),
+                    seed=seed,
+                    **ends,
                     **looks,
                     **chosen,
                 )
@@ -449,11 +511,15 @@ def build_video_graph(
                 {
                     "video_id": video_id,
                     "image_key": state.get("image_key", ""),
+                    "audio_key": state.get("audio_key", ""),
+                    "image2_key": state.get("image2_key", ""),
                     "temp_key": temp_key,
                 }
             )
             raise
-        started: VideoState = {"video_id": video_id, "job_id": handle.job_id, "temp_key": temp_key}
+        started: VideoState = {
+            "video_id": video_id, "job_id": handle.job_id, "temp_key": temp_key, "seed": seed,
+        }  # fmt: skip
         if extend:
             started["sent_frames"] = sent
         return started
@@ -514,7 +580,8 @@ def build_video_graph(
         except (PosterError, JoinError):
             await fail_clip(state)
             raise RunError("video_failed", FAILED, retryable=True) from None
-        await discard_upload(state.get("image_key"))  # the user's original is not kept
+        for key in ("image_key", "audio_key", "image2_key"):  # the user's originals are not kept
+            await discard_upload(state.get(key))
         await discard_temp(state.get("temp_key"))
         await caps.index_creation(
             "video", video_id, index_text(state["prompt"], state.get("made_with"))
@@ -535,6 +602,7 @@ def build_video_graph(
             "width": width,
             "height": height,
             "status": "done",
+            "seed": state.get("seed", 0),
             # the result shows it as the details do: the price to admins only (ADR-0111)
             "made_with": shown_to(state.get("made_with"), ctx.role == "admin"),
         }

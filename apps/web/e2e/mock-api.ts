@@ -366,6 +366,19 @@ export async function mockApi(
         ),
       });
     }
+    // Music Video (ADR-0112, MU7): no projects yet; scenes wait for an admin's cloud LTX-2.5
+    if (path === "/products/wasifyai-musicvideo/musicvideo/status" && method === "GET") {
+      return json(route, {
+        analysis_ready: true,
+        analysis_problem: null,
+        scenes: { ready: true, step: null },
+        pictures: { ready: true, step: null },
+        running: null,
+      });
+    }
+    if (path === "/products/wasifyai-musicvideo/musicvideo/projects" && method === "GET") {
+      return json(route, { items: [] });
+    }
     return json(route, { detail: `not mocked: ${method} ${path}` }, 404);
   });
 }

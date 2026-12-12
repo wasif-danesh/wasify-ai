@@ -23,7 +23,11 @@ export const PARITY: Record<string, Parity> = {
   },
   creative: {
     status: "live",
-    note: "the shared Creative Studio screen (ADR-0090, web): projects in Postgres; pictures, clips, speech and lip sync through their own actions on workers; a song's beats on a worker with the analysis tool (the chart's CPU engine worker, ADR-0113; an admin sets it up); the preview and the cut with FFmpeg in the API, like Extend video",
+    note: "the shared Creative Studio screen (ADR-0090, web): projects in Postgres; pictures, clips, speech and lip sync through their own actions on workers; a story's reading times the plan; the preview and the cut with FFmpeg in the API, like Extend video",
+  },
+  musicvideo: {
+    status: "live",
+    note: "the shared Music Video screen (ADR-0112, MU7): projects in Postgres; pictures through their own action; each scene made from its slice of the song on the cloud LTX-2.5 the admin chose for Video (Fast on fal.ai, Pro on Runware); the song's beats on a worker with the analysis tool (the chart's CPU engine worker, ADR-0113; an admin sets it up); the preview and the finished video with FFmpeg in the API",
   },
   model3d: {
     status: "live",

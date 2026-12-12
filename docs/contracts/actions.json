@@ -2744,27 +2744,24 @@
     },
     {
       "id": "creative.plan",
-      "title": "Plan a music video",
-      "summary": "Turn a song and an idea into an editable plan of shots. Nothing is made yet.",
-      "description": "Plan a music video of a song in the library: the cuts follow the beats, and every shot says what is seen, who is in it, where, how the camera moves and whether it holds, moves or sings. It takes about a minute with an 8B chat model, longer with a larger one. No pictures or clips are made. Use it when the person wants a music video or a plan for one; they can then change it in Creative Studio. Returns the project and its first shots. For a video of a story, set brief.skill to story and brief.story to its text: a narrator reads it (brief.narrator, a saved voice) and words in quotes are said by the person named in the same sentence (their voice); reading it first takes a few minutes.",
+      "title": "Plan a video of a story",
+      "summary": "Turn a story and an idea into an editable plan of shots. Nothing is made yet.",
+      "description": "Plan a video of a story: brief.story is its text, which a narrator reads (brief.narrator, a saved voice); words in quotes are said by the person named in the same sentence (their voice). The cuts follow the narration, and every shot says what is seen, who is in it, where, how the camera moves and whether it holds, moves or speaks. Reading it aloud takes a few minutes, then about a minute of writing with an 8B chat model. No pictures or clips are made; the person can change it in Creative Studio. Returns the project and its first shots. For a music video of a song, use musicvideo.new instead.",
       "input": {
         "$defs": {
           "Brief": {
             "additionalProperties": false,
             "properties": {
               "skill": {
-                "default": "song",
-                "description": "A music video of a song, or a story told by a voice.",
-                "enum": [
-                  "song",
-                  "story"
-                ],
+                "const": "story",
+                "default": "story",
+                "description": "A story told by a voice.",
                 "title": "Skill",
                 "type": "string"
               },
               "track_id": {
                 "default": "",
-                "description": "The song, from the Library. For a story, the narration once it is made.",
+                "description": "The narration once it is made (set by the plan, not by a person).",
                 "maxLength": 64,
                 "title": "Track Id",
                 "type": "string"
@@ -2836,20 +2833,6 @@
                 "maxItems": 12,
                 "title": "Fixed",
                 "type": "array"
-              },
-              "lyrics": {
-                "anyOf": [
-                  {
-                    "maxLength": 20000,
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "default": null,
-                "description": "The words of the song; left out, those it was made with.",
-                "title": "Lyrics"
               },
               "shape": {
                 "default": "landscape",
@@ -2959,7 +2942,7 @@
         "properties": {
           "brief": {
             "$ref": "#/$defs/Brief",
-            "description": "The song, the idea, who is in it and where."
+            "description": "The story, the idea, who is in it and where."
           },
           "title": {
             "default": "",
@@ -3027,8 +3010,9 @@
       "examples": [
         {
           "brief": {
-            "track_id": "0b7c1f9e-0000-4000-8000-000000000000",
-            "idea": "A woman drives home at dawn"
+            "skill": "story",
+            "idea": "A woman drives home at dawn",
+            "story": "Mira left the city before the sun came up. The coast road was empty, and she sang to the radio all the way home."
           }
         }
       ],
@@ -5265,6 +5249,7 @@
               "model3d",
               "lora",
               "creative_project",
+              "musicvideo_project",
               "meeting"
             ],
             "title": "Kind",
@@ -5352,6 +5337,7 @@
               "model3d",
               "lora",
               "creative_project",
+              "musicvideo_project",
               "meeting"
             ],
             "title": "Kind",
@@ -5453,6 +5439,7 @@
               "model3d",
               "lora",
               "creative_project",
+              "musicvideo_project",
               "meeting"
             ],
             "title": "Kind",
@@ -5665,6 +5652,7 @@
               "model3d",
               "lora",
               "creative_project",
+              "musicvideo_project",
               "meeting"
             ],
             "title": "Kind",
@@ -5791,6 +5779,7 @@
               "model3d",
               "lora",
               "creative_project",
+              "musicvideo_project",
               "meeting"
             ],
             "title": "Kind",
@@ -11179,6 +11168,1204 @@
       "help": "docs/help/music.separate.md"
     },
     {
+      "id": "musicvideo.choose_take",
+      "title": "Choose a scene's take",
+      "summary": "Use another picture or clip that was made for a scene.",
+      "description": "Choose which of the pictures or clips made for a scene of a Music Video project is used.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "take_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Take Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "take_id"
+        ],
+        "title": "ChooseIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901",
+          "take_id": "55555555555555555555555555555555"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.choose_take.md"
+    },
+    {
+      "id": "musicvideo.edit",
+      "title": "Change a music video's timeline",
+      "summary": "Change scenes: what they show, who is in them, their cuts, pictures, sound and framing.",
+      "description": "Change a Music Video project: what a scene shows (any language), who of the cast is in it, its picture or last picture (pictures of the library), whether it ends on the next scene's picture, its sound (the song, another song, a speech, or silence), how it fits the frame; move a cut to a time or by beats, split or join scenes, set the cast. Scenes always cover the chosen part of the song and are 1 to 10 seconds. Each call can be undone.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "edits": {
+            "description": "Edits in order, all or none: {op: set_scene, scene, shows?, who?, camera?, picture?, last_picture?, ends_on_next?, sound?: {kind: song|track|speech|silence, id?, start?, under?}, fit?: fill|fit, anchor?: center|top|bottom|left|right}; {op: set_cut, scene, at}; {op: move_cut, scene, by} (beats); {op: split, scene, at?}; {op: merge, scene}; {op: set_cast, cast: [{name, look, pictures}]}; {op: set_project, shape?, style?, start?, end?}.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Edits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "edits"
+        ],
+        "title": "EditIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901",
+          "edits": [
+            {
+              "op": "set_scene",
+              "scene": "s1",
+              "shows": "She sings at a window at dawn",
+              "who": [
+                "Mira"
+              ]
+            }
+          ]
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.edit.md"
+    },
+    {
+      "id": "musicvideo.export",
+      "title": "Export a music video",
+      "summary": "Make the finished music video with its song and keep it in Your videos.",
+      "description": "Join every scene's chosen clip at full size over the original song (with any scene's own sound mixed in) and save it to Your videos as a new video. Every scene needs its clip first. A few minutes.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "The name in Your videos; the project's when left out.",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "ExportIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "project_id",
+          "video_id",
+          "uri",
+          "seconds"
+        ],
+        "title": "ExportOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901",
+          "title": "Dawn drive"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.export.md"
+    },
+    {
+      "id": "musicvideo.finish",
+      "title": "Finish a music video's scenes",
+      "summary": "Remake the chosen drafts sharp (final) or sharp and smooth: the same scenes.",
+      "description": "Remake every scene at final (sharp, twice the size) or smooth (also 48 frames a second), each with its chosen take's seed, so each is the same scene as its draft. On a 64 GB Mac a 5 s scene takes a few minutes as a draft and 12 to 14 minutes final; a 3-minute song is hours of work, so make drafts first and finish once they are right.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "setting": {
+            "default": "final",
+            "enum": [
+              "final",
+              "smooth"
+            ],
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "FinishIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "made": {
+            "title": "Made",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Message"
+          }
+        },
+        "required": [
+          "project_id",
+          "made",
+          "failed"
+        ],
+        "title": "MadeOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901",
+          "setting": "final"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private",
+        "costly"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.finish.md"
+    },
+    {
+      "id": "musicvideo.make_pictures",
+      "title": "Make a music video's pictures",
+      "summary": "Make the picture every scene starts from. Costly: one picture a scene.",
+      "description": "Make the first picture of every scene that has none (or of the scenes named), as one job; people of the cast with words but no pictures get two portraits first so every scene shows the same face. About 35 to 40 seconds a picture on a Mac. Each is saved as it is made.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only these scenes; all that need it when left out.",
+            "title": "Scenes"
+          },
+          "redo": {
+            "default": false,
+            "description": "Make again what is out of date (or, with scenes, those scenes).",
+            "title": "Redo",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "MakeIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "made": {
+            "title": "Made",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Message"
+          }
+        },
+        "required": [
+          "project_id",
+          "made",
+          "failed"
+        ],
+        "title": "MadeOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private",
+        "costly"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.make_pictures.md"
+    },
+    {
+      "id": "musicvideo.make_scenes",
+      "title": "Make a music video's scenes",
+      "summary": "Make each scene move and sing to its slice of the song. Costly: minutes per scene.",
+      "description": "Make the clip of every scene that has a picture and no clip at this setting (or of the scenes named): the picture moves and sings to the scene's own slice of the song, so lips and motion follow the real music. On a 64 GB Mac a 5 s scene takes a few minutes as a draft and 12 to 14 minutes final; a 3-minute song is hours of work, so make drafts first and finish once they are right. Each scene is saved as it is made; stopping keeps them.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only these scenes; all that need it when left out.",
+            "title": "Scenes"
+          },
+          "redo": {
+            "default": false,
+            "description": "Make again what is out of date (or, with scenes, those scenes).",
+            "title": "Redo",
+            "type": "boolean"
+          },
+          "setting": {
+            "default": "draft",
+            "description": "draft (quick, half size), final (sharp) or smooth (sharp, 48 frames a second).",
+            "enum": [
+              "draft",
+              "final",
+              "smooth"
+            ],
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "ScenesIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "made": {
+            "title": "Made",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Message"
+          }
+        },
+        "required": [
+          "project_id",
+          "made",
+          "failed"
+        ],
+        "title": "MadeOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901",
+          "setting": "draft"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private",
+        "costly"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.make_scenes.md"
+    },
+    {
+      "id": "musicvideo.new",
+      "title": "Start a music video",
+      "summary": "Start a Music Video project from a song of the library: its scenes cut on the beats.",
+      "description": "Start a music video of a song in the library (or a part of it, start to end): the beats and the sung lines are found, then the song is cut into scenes on its downbeats and sections, each up to 5 seconds. Nothing is made yet. Use it when the person wants a music video where the singer and the dancers move to the real song; then say what each scene shows with musicvideo.edit.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "track_id": {
+            "description": "The song in the library.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Track Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "What the project is called; the song's title when left out.",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "shape": {
+            "default": "landscape",
+            "description": "landscape (16:9), portrait (9:16) or square.",
+            "enum": [
+              "landscape",
+              "portrait",
+              "square"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "style": {
+            "default": "",
+            "description": "A look for every picture, such as 'warm film photo, golden hour'.",
+            "maxLength": 200,
+            "title": "Style",
+            "type": "string"
+          },
+          "start": {
+            "default": 0,
+            "description": "Use the song from this second.",
+            "minimum": 0,
+            "title": "Start",
+            "type": "number"
+          },
+          "end": {
+            "default": 0,
+            "description": "Use the song up to this second; 0 is its end.",
+            "minimum": 0,
+            "title": "End",
+            "type": "number"
+          },
+          "cut_speed": {
+            "default": 0,
+            "description": "-2 few long scenes ... +2 many short ones.",
+            "maximum": 2,
+            "minimum": -2,
+            "title": "Cut Speed",
+            "type": "integer"
+          },
+          "lyrics": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The words of the song, when it was not made here.",
+            "title": "Lyrics"
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "title": "NewIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "track_id": "0b7c1f9e-0000-4000-8000-000000000000",
+          "title": "Dawn drive"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.new.md"
+    },
+    {
+      "id": "musicvideo.plan",
+      "title": "Plan a music video for me",
+      "summary": "Write what every scene shows, who is in it and its camera, from one sentence.",
+      "description": "Plan it for me: from one sentence (any language) the chosen chat model writes what every scene of a Music Video project shows, who of the cast is in it and its camera, following the song's sections and words; the singer's close ups fall where a line is sung. The scenes keep their times, sounds and pictures. Only the cast can be in a scene: when the idea has people and the project has no cast, give them in `cast`. Nothing is made. About a minute with an 8B chat model. One Undo takes it back.",
+      "input": {
+        "$defs": {
+          "CastPerson": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "What the person is called.",
+                "maxLength": 60,
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              "look": {
+                "default": "",
+                "description": "How they look, in a few words.",
+                "maxLength": 240,
+                "title": "Look",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "title": "CastPerson",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "idea": {
+            "description": "What the video is about, in any language.",
+            "maxLength": 600,
+            "minLength": 3,
+            "title": "Idea",
+            "type": "string"
+          },
+          "places": {
+            "description": "Where it happens, in order; the model suggests some when left out.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Places",
+            "type": "array"
+          },
+          "cast": {
+            "description": "The people the idea is about, each with a short name and how they look (for 'a woman walks on the beach': name 'Woman', look 'a woman in her thirties, long dark hair, white dress'). Only the cast can be in a scene. Left empty, the project's cast stays.",
+            "items": {
+              "$ref": "#/$defs/CastPerson"
+            },
+            "maxItems": 6,
+            "title": "Cast",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "idea"
+        ],
+        "title": "PlanIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901",
+          "idea": "A woman drives home along the coast at dawn",
+          "cast": [
+            {
+              "name": "Mira",
+              "look": "a woman in her thirties, short dark hair"
+            }
+          ]
+        }
+      ],
+      "effect": "change",
+      "flags": [
+        "private"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        },
+        {
+          "kind": "chat",
+          "name": ""
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.plan.md"
+    },
+    {
+      "id": "musicvideo.preview",
+      "title": "Preview a music video",
+      "summary": "Join the pictures and the scenes made so far over the song, small and quick.",
+      "description": "Join what a Music Video project has so far (each scene's clip, else its picture, else black) over the song, small and quick, to watch it whole. A minute or two.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901"
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "private"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.preview.md"
+    },
+    {
+      "id": "musicvideo.read",
+      "title": "Read a music video project",
+      "summary": "The timeline of a Music Video project: its scenes, what each shows and what is made.",
+      "description": "Read a Music Video project: its song, shape, style, cast and every scene with its time, what it shows, its sound and whether its picture and clip are made.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "song": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Song"
+          },
+          "shape": {
+            "title": "Shape",
+            "type": "string"
+          },
+          "style": {
+            "title": "Style",
+            "type": "string"
+          },
+          "cast": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "timeline": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "missing_pictures": {
+            "title": "Missing Pictures",
+            "type": "integer"
+          },
+          "missing_scenes": {
+            "title": "Missing Scenes",
+            "type": "integer"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "integer"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes",
+          "song",
+          "shape",
+          "style",
+          "cast",
+          "timeline",
+          "missing_pictures",
+          "missing_scenes",
+          "out_of_date",
+          "run"
+        ],
+        "title": "ReadOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901"
+        }
+      ],
+      "effect": "read",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.read.md"
+    },
+    {
+      "id": "musicvideo.undo",
+      "title": "Undo a music video change",
+      "summary": "Take back the last change to a Music Video project.",
+      "description": "Take back the last change to a Music Video project's timeline, cast or settings.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "uri",
+          "title",
+          "scenes"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "project_id": "2a9c3d4e5f60718293a4b5c6d7e8f901"
+        }
+      ],
+      "effect": "change",
+      "flags": [],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-musicvideo"
+        }
+      ],
+      "long": false,
+      "product": "wasifyai-musicvideo",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/musicvideo.undo.md"
+    },
+    {
       "id": "notebook.add_source",
       "title": "Add a note to a notebook",
       "summary": "Add a text note as a source of a notebook.",
@@ -13027,6 +14214,215 @@
       "help": "docs/help/video.animate.md"
     },
     {
+      "id": "video.animate_audio",
+      "title": "Make a scene move to a sound",
+      "summary": "Make a picture move and sing to a slice of a song or speech.",
+      "description": "Music Video's scene (ADR-0112): a picture of the library becomes a clip of 1 to 10 seconds that moves to a slice of a song or speech of the library, so the lips and the motion follow it; optionally it ends on a second picture. A 5 s scene takes minutes as a draft and 12 to 14 minutes final on a 64 GB Mac. Returns its seed: the same seed with the final setting makes the same scene sharp. With a cloud LTX-2.5 chosen for Video (Fast with a fal.ai key, Pro with a Runware key) a scene of 2 to 10 seconds is made there, about $0.13 to $0.17 a second of its sound; the cloud makes one quality whatever the setting, and does not end on a second picture.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {
+            "description": "The picture the scene starts from.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Image Id",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "What the scene shows and how it moves, and what is heard, in English.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "sound_kind": {
+            "default": "track",
+            "description": "Where the scene's sound comes from: a song, a speech, or silence.",
+            "enum": [
+              "track",
+              "speech",
+              "silence"
+            ],
+            "title": "Sound Kind",
+            "type": "string"
+          },
+          "sound_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The song or speech of the library; none for silence.",
+            "title": "Sound Id"
+          },
+          "start": {
+            "default": 0,
+            "description": "Where in the sound the scene starts, in seconds.",
+            "maximum": 3600,
+            "minimum": 0,
+            "title": "Start",
+            "type": "number"
+          },
+          "seconds": {
+            "default": 5,
+            "description": "How long the scene is, in seconds.",
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "last_image_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A picture the scene ends on, when it should.",
+            "title": "Last Image Id"
+          },
+          "setting": {
+            "default": "draft",
+            "description": "draft (about a third of the time, half size, to judge the motion), final (sharp) or smooth (final at twice the frame rate). The same seed makes the same scene.",
+            "enum": [
+              "draft",
+              "final",
+              "smooth"
+            ],
+            "title": "Setting",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 2147483648,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Repeat a scene: the seed of its take.",
+            "title": "Seed"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Which video model makes it, by its id (as the Models page names it, for example wan2.2-14b); leave it out for the default model.",
+            "title": "Model"
+          }
+        },
+        "required": [
+          "image_id",
+          "prompt"
+        ],
+        "title": "SceneIn",
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "setting": {
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "product_id",
+          "uri",
+          "prompt",
+          "seconds",
+          "width",
+          "height",
+          "seed",
+          "setting"
+        ],
+        "title": "SceneOut",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "image_id": "0b7c1f9e-0000-4000-8000-000000000000",
+          "prompt": "She sings to the camera, her head swaying gently",
+          "sound_kind": "track",
+          "sound_id": "0b7c1f9e-0000-4000-8000-000000000001",
+          "start": 12.0,
+          "seconds": 5
+        }
+      ],
+      "effect": "make",
+      "flags": [
+        "costly"
+      ],
+      "requires": [
+        {
+          "kind": "product",
+          "name": "wasifyai-video"
+        }
+      ],
+      "long": true,
+      "product": "wasifyai-video",
+      "ui": "musicvideo",
+      "ui_exempt": "",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "consent": "",
+      "help": "docs/help/video.animate_audio.md"
+    },
+    {
       "id": "video.extend",
       "title": "Extend a video",
       "summary": "Carry on a video of the library for about 5 or 8 more seconds.",
@@ -13310,6 +14706,25 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "made_from": {
+            "description": "The clips it was joined from: its Made with is theirs together.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Made From",
+            "type": "array"
+          },
+          "fps": {
+            "default": 24,
+            "description": "Its frame rate: 48 for a video of smooth scenes.",
+            "enum": [
+              24,
+              48
+            ],
+            "title": "Fps",
+            "type": "integer"
           }
         },
         "required": [

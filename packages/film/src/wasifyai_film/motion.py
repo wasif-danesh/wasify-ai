@@ -11,7 +11,7 @@ and in Make it better alike; its time goes with the length sung."""
 
 from typing import Any
 
-from wasifyai_creative import stills
+from wasifyai_film import stills
 
 DRAFT, FINAL = "draft", "final"
 QUALITIES = (DRAFT, FINAL)

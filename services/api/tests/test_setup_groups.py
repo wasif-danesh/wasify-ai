@@ -115,6 +115,7 @@ def test_every_action_need_of_a_menu_item_resolves_or_is_known_to_need_nothing()
     nothing = {
         "product:wasifyai-image", "product:wasifyai-video", "product:wasifyai-notebooks",
         "product:wasifyai-meetings", "product:wasifyai-code", "product:wasifyai-creative",
+        "product:wasifyai-musicvideo",
         "product:wasifyai-model3d", "product:wasifyai-training", "runtime:styles",
         "runtime:models", "runtime:training", "runtime:decision_training",
     }  # fmt: skip
@@ -236,6 +237,25 @@ def test_motion_graphics_needs_no_video_model_and_creative_counts_each_part_once
     assert len(ids) == len(set(ids))
     assert {"model:ltx-video-2b", "model:kokoro-82m", "component:music-analysis"} <= set(ids)
     assert creative["download_bytes"] > p["video"]["download_bytes"] + p["voice"]["download_bytes"]
+
+
+def test_music_video_sets_up_the_song_analysis_ltx_2_5_and_the_picture_model() -> None:
+    p = plans(memory_gb=64)
+    ids = {x["id"] for x in p["musicvideo"]["parts"]}
+    assert {"component:music-analysis", "component:comfyui", "model:ltx-2.5"} <= ids
+    assert set(p["musicvideo"]["with"]) == {"images"}
+
+
+def test_music_video_needs_no_ltx_2_5_here_when_its_scenes_are_made_in_the_cloud() -> None:
+    """MU7 (ADR-0112): Video on a cloud model whose offers make scenes (LTX-2.5 Fast on
+    fal.ai, Pro on Runware)."""
+    from dataclasses import replace
+
+    from wasifyai_api.setup_groups import plan_all
+
+    p = {g["id"]: g for g in plan_all(replace(sources(memory_gb=64), scenes_in_cloud=True))}
+    ids = {x["id"] for x in p["musicvideo"]["parts"]}
+    assert "component:music-analysis" in ids and "model:ltx-2.5" not in ids
 
 
 def test_an_unsupported_part_makes_its_item_unavailable() -> None:

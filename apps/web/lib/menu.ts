@@ -75,6 +75,9 @@ export function resolveWebItem(
         return page("/train");
       case "creative":
         return page("/creative");
+      case "musicvideo":
+        // its scenes are made on the cloud LTX-2.5 the admin chose for Video (ADR-0112, MU7)
+        return page("/musicvideo");
       case "meetings.list":
         return page("/meetings");
       case "meetings.people":

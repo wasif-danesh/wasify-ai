@@ -31,6 +31,7 @@ export type Route =
   | "extend"
   | "videobuilder"
   | "creative"
+  | "musicvideo"
   | "model3d"
   | "code"
   | "extensions"
@@ -71,6 +72,7 @@ const PATHS: Record<Route, string> = {
   extend: "/video/extend",
   videobuilder: "/video/builder",
   creative: "/creative",
+  musicvideo: "/music-video",
   model3d: "/images/3d",
   code: "/code",
   extensions: "/extensions",

@@ -102,6 +102,8 @@ class EngineServices:
     model3d_jobs: Any = None
     creative_store: Any = None  # Creative Studio's projects (ADR-0090)
     creative_jobs: Any = None
+    musicvideo_store: Any = None  # Music Video's projects (ADR-0112)
+    musicvideo_jobs: Any = None
     code_sessions: Any = None  # wasifyai_code.runtime.Sessions: the coding sessions in flight
     model3d_notices: Any = None
     meetings_store: Any = None  # wasifyai_meetings' rows (ADR-0108)

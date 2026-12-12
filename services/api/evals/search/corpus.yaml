@@ -252,13 +252,22 @@ concepts:
       - { lang: bn, text: "সবুজ ব্যাঙের আকারের কফি মগের থ্রিডি মডেল" }
   - id: dawn-drive-video-plan
     items:
-      - { kind: creative_project, lang: en, text: "Drive home at dawn. A music video plan. Mira drives a grey car along an empty coast road, stops at a petrol station, and reads an old letter as the sun comes up." }
+      - { kind: creative_project, lang: en, text: "Drive home at dawn. A plan for a video of a story. Mira drives a grey car along an empty coast road, stops at a petrol station, and reads an old letter as the sun comes up." }
       - { kind: song, lang: es, text: "Conduciendo al amanecer. Balada de carretera. Vuelvo a casa por la costa vacía con una carta vieja." }
       - { kind: image, lang: de, text: "Ein grauer Wagen auf einer leeren Küstenstraße im Morgengrauen, die Sonne geht über dem Meer auf" }
     queries:
-      - { lang: en, text: "the music video plan about driving along the coast at sunrise" }
-      - { lang: fr, text: "le clip d'une femme qui conduit sur la côte à l'aube" }
-      - { lang: es, text: "plan de un videoclip de un viaje en coche al amanecer" }
+      - { lang: en, text: "the video plan about driving along the coast at sunrise" }
+      - { lang: fr, text: "la vidéo d'une femme qui conduit sur la côte à l'aube" }
+      - { lang: es, text: "plan de un vídeo de un viaje en coche al amanecer" }
+  - id: rooftop-dance-music-video
+    items:
+      - { kind: musicvideo_project, lang: en, text: "Rooftop Summer. Song: Rooftop Summer. Style: neon night, 35 mm film. Lena dances on a rooftop over the city lights; the crowd jumps as the chorus hits; Lena sings to the camera at the edge of the roof. Lyrics: we dance until the morning comes" }
+      - { kind: song, lang: de, text: "Sommer auf dem Dach. Elektropop. Wir tanzen bis der Morgen kommt, über den Lichtern der Stadt." }
+      - { kind: image, lang: it, text: "Una donna balla su un tetto di notte, luci al neon della città sullo sfondo" }
+    queries:
+      - { lang: en, text: "the music video where she dances on a roof at night" }
+      - { lang: hi, text: "रात में छत पर नाचती लड़की वाला म्यूज़िक वीडियो" }
+      - { lang: es, text: "videoclip de baile en una azotea con luces de neón" }
   - id: bakery-site-coding-session
     items:
       - { kind: code_session, lang: en, text: "Opening hours on the home page. Coding session on bakery-site. Where are the opening hours shown, and what would have to change to say Closed today on Mondays?" }

@@ -54,10 +54,10 @@ describe("SideMenu", () => {
     render(<SideMenu resolve={none} />);
     await user.click(screen.getByRole("button", { name: /^Images/ }));
     expect(screen.getByRole("button", { name: /Inpaint/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Music/ }));
+    await user.click(screen.getByRole("button", { name: /^Music(?! Video)/ }));
     expect(screen.queryByRole("button", { name: /Inpaint/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Lyrics/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Music/ }));
+    await user.click(screen.getByRole("button", { name: /^Music(?! Video)/ }));
     expect(screen.queryByRole("button", { name: /Lyrics/ })).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe("SideMenu", () => {
       id === page ? { href: `/${id}`, current: true } : id.startsWith("music.") ? {} : undefined;
     const { rerender } = render(<SideMenu resolve={resolve} />);
     expect(screen.getByRole("link", { name: /Extend video/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Music/ }));
+    await user.click(screen.getByRole("button", { name: /^Music(?! Video)/ }));
     expect(screen.getByRole("button", { name: /Lyrics/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Extend video/ })).toBeNull();
     // opening a page of another group opens that group again

@@ -41,6 +41,8 @@ export function hrefOf(target: CreationEntry | MakeTarget): string {
       return "/image/3d";
     case "composition":
       return "/video/builder";
+    case "musicvideo_project":
+      return `/musicvideo?open=${encodeURIComponent(target.id)}`;
     case "creative_project":
       return `/creative?open=${encodeURIComponent(target.id)}`;
     case "code_session":

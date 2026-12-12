@@ -9,7 +9,7 @@ dependencies = []
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1.380", "httpx>=0.27"]
 
 [tool.uv.workspace]
-members = ["services/*", "packages/contracts", "packages/platform-sdk", "products/*"]
+members = ["services/*", "packages/contracts", "packages/platform-sdk", "packages/film", "products/*"]
 exclude = ["products/hello", "products/media-demo", "services/comfyui", "services/coding-engine"]   # config-only samples; a container-only service; the coding engine's pins (no package of ours)
 
 [tool.uv.sources]
@@ -18,11 +18,13 @@ wasifyai-media-worker = { workspace = true }
 wasifyai-engine-worker = { workspace = true }
 wasifyai-contracts = { workspace = true }
 wasifyai-platform-sdk = { workspace = true }
+wasifyai-film = { workspace = true }
 wasifyai-notebooks = { workspace = true }
 wasifyai-voice = { workspace = true }
 wasifyai-video = { workspace = true }
 wasifyai-model3d = { workspace = true }
 wasifyai-creative = { workspace = true }
+wasifyai-musicvideo = { workspace = true }
 wasifyai-training = { workspace = true }
 wasifyai-code = { workspace = true }
 wasifyai-meetings = { workspace = true }
@@ -51,7 +53,7 @@ exclude = ["services/api/src/wasifyai_api/lipsync_server", "services/api/src/was
 typeCheckingMode = "standard"
 # Test helper modules (conftest, fake_comfyui) are imported by name; pytest puts their folders on
 # sys.path, so tell pyright too.
-extraPaths = ["products/wasifyai-image/tests", "products/wasifyai-video/tests", "products/wasifyai-model3d/tests", "products/wasifyai-creative/tests", "products/wasifyai-training/tests", "products/wasifyai-assistant/tests", "products/wasifyai-notebooks/tests", "products/wasifyai-voice/tests", "products/wasifyai-code/tests", "products/wasifyai-meetings/tests", "services/media-worker/tests", "services/engine-worker/tests"]
+extraPaths = ["products/wasifyai-image/tests", "products/wasifyai-video/tests", "products/wasifyai-model3d/tests", "products/wasifyai-creative/tests", "products/wasifyai-musicvideo/tests", "products/wasifyai-training/tests", "products/wasifyai-assistant/tests", "products/wasifyai-notebooks/tests", "products/wasifyai-voice/tests", "products/wasifyai-code/tests", "products/wasifyai-meetings/tests", "services/media-worker/tests", "services/engine-worker/tests"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

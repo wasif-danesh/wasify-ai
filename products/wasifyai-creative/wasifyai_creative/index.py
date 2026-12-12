@@ -10,9 +10,9 @@ from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
+from wasifyai_film.cut import captions_of
 from wasifyai_platform_sdk import IndexItem, search_text
 
-from wasifyai_creative.cut import captions_of
 from wasifyai_creative.document import index_words
 
 PRODUCT_ID = "wasifyai-creative"

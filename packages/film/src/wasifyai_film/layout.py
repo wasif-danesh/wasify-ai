@@ -83,3 +83,32 @@ def lay_out_story(starts: list[float], seconds: float, cut_speed: int = 0) -> li
     """Slots for a story read aloud: cuts where its lines start, a long line split so a shot can be made."""
     picked = starts[:: STORY_EVERY.get(cut_speed, 1)]
     return lay_out(starts, [], seconds, picked, -2, STORY_LONGEST.get(cut_speed, LONGEST_CLIP_S))
+
+
+def cut_scores(
+    beats: list[float],
+    downbeats: list[float],
+    sections: list[dict],
+    lines: list[dict] | None = None,
+) -> list[dict]:
+    """How good a place each beat is for a cut (ADR-0112's placement scores), from 0 to 1: a beat scores, a downbeat
+    more, the start of a section most, and the start of a sung line a little (a cut there lands with the words). A
+    section that changes energy counts more than one that does not. For the screen's marks and for snapping."""
+    if not beats:
+        return []
+    near = lambda t: min(beats, key=lambda b: abs(b - t))  # noqa: E731
+    score = {b: 0.1 for b in beats}
+    for d in downbeats:
+        score[near(d)] += 0.3
+    previous = None
+    for s in sections:
+        start, label = float(s.get("start", 0)), s.get("label")
+        if start > 0:
+            score[near(start)] += 0.4 if label != previous else 0.25
+        previous = label
+    for line in lines or []:
+        if line.get("start") is not None:
+            b = near(float(line["start"]))
+            if abs(b - float(line["start"])) < 0.3:
+                score[b] += 0.15
+    return [{"t": round(b, 3), "score": round(min(1.0, v), 2)} for b, v in sorted(score.items())]

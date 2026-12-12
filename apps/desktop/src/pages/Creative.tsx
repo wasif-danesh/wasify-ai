@@ -30,17 +30,6 @@ import type { Route } from "../router";
 import { useVideoLooks } from "../video-looks";
 import { videos } from "../videos";
 
-const songs = async () => {
-  const tracks = await voiceApi.tracks({ limit: 200 });
-  return tracks.map((t) => ({
-    id: t.id,
-    title: t.title,
-    seconds: t.seconds,
-    lyrics: t.lyrics,
-    url: t.audio_url,
-  }));
-};
-
 const voices = async () => (await voiceApi.voices()).map((v) => ({ id: v.id, name: v.name }));
 
 const SCREENS: Record<CreativeScreen, Route> = {
@@ -263,7 +252,6 @@ export function CreativePage({ go }: { go: (r: Route) => void }) {
   return (
     <Creative
       api={creative}
-      songs={songs}
       voices={voices}
       model={<ModelSelect group="chat" api={choices} handleRef={picker} />}
       modelOfTab={(tab) =>
@@ -276,7 +264,6 @@ export function CreativePage({ go }: { go: (r: Route) => void }) {
       makers={makers}
       addFile={addFile}
       saveVideo={(id) => videos.exportCopy(id)}
-      onMakeSong={() => go("music")}
       creations={creationsApi}
       onOpenScreen={(screen) => go(SCREENS[screen])}
       assistant={{

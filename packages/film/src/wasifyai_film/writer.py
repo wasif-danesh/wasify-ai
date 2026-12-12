@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (prose and test data are easier to read on one line)
-"""Writing the plan (ADR-0090 decision 4). The model is small, so the code owns almost everything: the times, the
+"""Writing a plan of shots for a song or a story (ADR-0090 decision 4; shared with Music Video by ADR-0112, MU6). The model is small, so the code owns almost everything: the times, the
 cast, the order of places, the camera and the motion. The model answers two questions under a schema: the story beats
 for the whole song, then one sentence per shot, a part at a time (`docs/spikes/creative-cs0.md`).
 
@@ -12,9 +12,32 @@ import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from wasifyai_creative.document import ANIMATED_CAMERA, FRAMINGS
-from wasifyai_creative.layout import Slot
-from wasifyai_creative.story import speaker_at
+from wasifyai_film.layout import Slot
+
+# how each shot is framed, in turn, and what it looks at: the code picks, the model writes the sentence
+FRAMINGS: tuple[tuple[str, str], ...] = (
+    ("wide slow push in", "the whole place, with the person small in it, or the place alone"),
+    ("medium slow pan", "the person doing one clear action"),
+    ("close still", "one object or hands, in close up"),
+    ("close slow push in", "the person's face and what they feel"),
+    ("overhead still", "the place seen from above"),
+    ("medium still", "the person together with something from the place"),
+)
+ANIMATED_CAMERA = (
+    "medium slow pan"  # about one shot in six moves; the rest are stills with a camera move
+)
+
+
+def speaker_at(lines: list[dict[str, Any]], start: float, end: float) -> str | None:
+    """Who of the cast speaks during this shot, for the longest time, if anyone does."""
+    best, most = None, 0.0
+    for row in lines:
+        if row.get("who") and row.get("start") is not None:
+            overlap = min(end, row["end"]) - max(start, row["start"])
+            if overlap > most:
+                best, most = row["who"], overlap
+    return best if most >= 0.5 else None
+
 
 GUIDE = (
     "You write one plain sentence per shot for a short video. Concrete: who, doing what, with which "

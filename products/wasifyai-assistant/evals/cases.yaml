@@ -1311,32 +1311,43 @@ cases:
     expect: propose_action
     action: notebook.studio_output
     mentions: [7a1e5c20-0000-4000-8000-00000000e001]
+  - id: menu-musicvideo
+    menu: musicvideo
+    say: "Start a Music Video project for my summer song, in portrait."
+    expect: [search_creations, propose_action]
+    action: musicvideo.new
+    mentions: [summer, portrait]
+  - id: menu-musicvideo-follow
+    menu: musicvideo
+    after: *song
+    say: "Turn it into a Music Video project, square."
+    expect: propose_action
+    action: musicvideo.new
+    mentions: [7a1e5c20-0000-4000-8000-00000000d001, square]
+  - id: menu-musicvideo-chain
+    menu: musicvideo
+    after:
+      say: "Start a Music Video project for my summer song."
+      action: musicvideo.new
+      params: { track_id: 7a1e5c20-0000-4000-8000-00000000d001 }
+      output: { project_id: 7a1e5c200000400080000000000f0001, uri: "wasify://creation/musicvideo_project/7a1e5c200000400080000000000f0001", title: Summer, scenes: 8, problems: [] }
+      text: 'The Music Video project "Summer" has 8 scenes for 30 s (project_id 7a1e5c200000400080000000000f0001).'
+    say: "Plan it for me: a road trip at golden hour."
+    expect: propose_action
+    action: musicvideo.plan
+    mentions: [7a1e5c200000400080000000000f0001, road trip]
   - id: menu-creative
     menu: creative
-    say: "Make a music video for my summer song: a road trip at golden hour."
-    expect: [search_creations, propose_action]
-    action: creative.plan
-    mentions: [road trip, summer]
-  - id: menu-creative-attach
-    menu: creative
-    say: "Make a music video for this song."
-    attach: [{ kind: audio, name: song.mp3 }]
-    expect: propose_action
-    action: library.keep_attachment
-    kept_for: [creative.plan]
-  - id: menu-creative-follow
-    menu: creative
-    after: *song
-    say: "Make a music video for it, with a couple dancing on a beach."
+    say: "Make a video of this story, read aloud: Mira left the city before dawn. The coast road was empty, and at the last bend she stopped to watch the sun come up over the sea."
     expect: propose_action
     action: creative.plan
-    mentions: [7a1e5c20-0000-4000-8000-00000000d001]
+    mentions: [Mira, coast road]
   - id: menu-creative-chain
     menu: creative
     after:
-      say: "Make a music video for my summer song: a road trip at golden hour."
+      say: "Make a video of this story, read aloud: Mira drives home along the coast at golden hour and stops to watch the sea."
       action: creative.plan
-      params: { brief: { track_id: 7a1e5c20-0000-4000-8000-00000000d001, idea: "a road trip at golden hour" } }
+      params: { brief: { skill: story, idea: "a road trip at golden hour", story: "Mira drives home along the coast at golden hour and stops to watch the sea." } }
       output: { project_id: 7a1e5c200000400080000000000e0001, uri: "wasify://creation/creative/7a1e5c200000400080000000000e0001", title: Summer Road, shots: 12, plain_shots: 0, seconds: 60 }
       text: 'The plan "Summer Road" has 12 shots for 60 s (project_id 7a1e5c200000400080000000000e0001).'
     say: "Looks good. Make the shots."

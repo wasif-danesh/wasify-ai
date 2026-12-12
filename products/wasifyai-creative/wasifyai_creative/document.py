@@ -1,29 +1,21 @@
 # ruff: noqa: E501  (prose and test data are easier to read on one line)
-"""The project's document (ADR-0090 decision 3): the brief, what was found in the song, and the plan. The plan holds
+"""The project's document (ADR-0090 decision 3): the brief, what was found in the narration, and the plan. The plan holds
 nothing about a model. Edits go through `apply_edits`, used by the screen, the assistant and MCP alike, and every
 result is checked by `problems`."""
 
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from wasifyai_film.writer import FRAMINGS
 
 Motion = Literal["Hold", "Animate", "Sing"]
-Skill = Literal["song", "story"]
+# a story read by a voice; music videos are made in Music Video (ADR-0112; the song skill removed 2026-12-10, owner)
+Skill = Literal["story"]
+MOVED = "Music videos are made in Music Video now: start one there from this song."
 MAX_STORY = 12000
 SHOT_FIELDS = ("shows", "motion", "place", "camera", "note", "line")
 # the framings the code hands out, each with what the writer is asked to look at (docs/spikes/creative-cs0.md)
-FRAMINGS: tuple[tuple[str, str], ...] = (
-    ("wide slow push in", "the whole place, with the person small in it, or the place alone"),
-    ("medium slow pan", "the person doing one clear action"),
-    ("close still", "one object or hands, in close up"),
-    ("close slow push in", "the person's face and what they feel"),
-    ("overhead still", "the place seen from above"),
-    ("medium still", "the person together with something from the place"),
-)
 CAMERAS = tuple(c for c, _ in FRAMINGS)
-ANIMATED_CAMERA = (
-    "medium slow pan"  # about one shot in six moves; the rest are stills with a camera move
-)
 
 
 class EditRefused(Exception):
@@ -62,10 +54,9 @@ class Fixed(BaseModel):
 class Brief(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    skill: Skill = Field("song", description="A music video of a song, or a story told by a voice.")
+    skill: Skill = Field("story", description="A story told by a voice.")
     track_id: str = Field(
-        "", max_length=64,
-        description="The song, from the Library. For a story, the narration once it is made.",
+        "", max_length=64, description="The narration once it is made (set by the plan, not by a person).",
     )  # fmt: skip
     story: str | None = Field(
         None, max_length=MAX_STORY,
@@ -89,19 +80,12 @@ class Brief(BaseModel):
         max_length=12,
         description="Objects and places that must look the same in every shot.",
     )
-    lyrics: str | None = Field(
-        None,
-        max_length=20000,
-        description="The words of the song; left out, those it was made with.",
-    )
     shape: Literal["landscape", "portrait", "square"] = "landscape"
     cut_speed: int = Field(0, ge=-2, le=2, description="-2 few long shots, +2 many short ones.")
 
     @model_validator(mode="after")
     def _source(self) -> "Brief":
-        if self.skill == "song" and not self.track_id:
-            raise ValueError("Choose a song from the Library.")
-        if self.skill == "story" and len((self.story or "").strip()) < 40:
+        if len((self.story or "").strip()) < 40:
             raise ValueError("Write the story, at least a few sentences.")
         return self
 

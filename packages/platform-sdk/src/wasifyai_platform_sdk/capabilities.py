@@ -211,6 +211,18 @@ class MediaCapabilities:
         """Carry on a clip: pass its copy in the user's uploads as `video_key`."""
         return await self._run("extend", inputs)
 
+    async def animate_audio(
+        self, setting: str = "final", ends: bool = False, **inputs: Any
+    ) -> JobHandle:
+        """Make a clip from a picture (`image_key`) that moves to a sound (`audio_key`): Music
+        Video's scene (ADR-0112). With `ends`, a last picture (`image2_key`) guides its last frame.
+        `setting` is draft (quick, half size), final or smooth (twice the frames)."""
+        if setting not in ("draft", "final", "smooth"):
+            raise ValueError(f"no such setting {setting!r}")
+        suffix = "" if setting == "final" else f"_{setting}"
+        verb = "animate_audio" + ("_ends" if ends else "") + suffix
+        return await self._run(verb, inputs)
+
     async def _run(self, verb: str, inputs: dict[str, Any]) -> JobHandle:
         name = f"{self._family}.{verb}"
         model = inputs.pop(

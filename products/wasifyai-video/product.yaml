@@ -29,6 +29,13 @@ models:
     capabilities:
       video.generate:  { provider: comfyui, workflow: ltx-2.5-t2v, defaults: { width: 1024, height: 576, length: 121 } }
       video.animate:   { provider: comfyui, workflow: ltx-2.5-i2v, defaults: { length: 121, megapixels: 0.6 } }
+      # Music Video's scenes (ADR-0112): a picture moving to a slice of sound; scripts/build_a2v_workflows.py
+      video.animate_audio:             { provider: comfyui, workflow: ltx-2.5-a2v, defaults: { megapixels: 0.6 } }
+      video.animate_audio_draft:       { provider: comfyui, workflow: ltx-2.5-a2v-draft, defaults: { megapixels: 0.6 } }
+      video.animate_audio_smooth:      { provider: comfyui, workflow: ltx-2.5-a2v-smooth, defaults: { megapixels: 0.6 } }
+      video.animate_audio_ends:        { provider: comfyui, workflow: ltx-2.5-a2v-ends, defaults: { megapixels: 0.6 } }
+      video.animate_audio_ends_draft:  { provider: comfyui, workflow: ltx-2.5-a2v-ends-draft, defaults: { megapixels: 0.6 } }
+      video.animate_audio_ends_smooth: { provider: comfyui, workflow: ltx-2.5-a2v-ends-smooth, defaults: { megapixels: 0.6 } }
 uploads:
   image: { max_bytes: 10485760 }
 enhance:

@@ -296,6 +296,22 @@ def mark_of(pieces: list[dict[str, Any]], cut: dict[str, Any], shape: str) -> st
     return hashlib.sha256(json.dumps(body).encode()).hexdigest()[:16]
 
 
+ANCHORS = {"center": ("(iw-ow)/2", "(ih-oh)/2"), "top": ("(iw-ow)/2", "0"), "bottom": ("(iw-ow)/2", "ih-oh"),
+           "left": ("0", "(ih-oh)/2"), "right": ("iw-ow", "(ih-oh)/2")}  # fmt: skip
+
+
+def frame_filter(width: int, height: int, fit: str = "fill", anchor: str = "center") -> str:
+    """How a picture or clip of another shape takes the frame: `fill` crops it (keeping the side `anchor` names),
+    `fit` shows all of it on black."""
+    if fit == "fit":
+        return (
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
+        )
+    x, y = ANCHORS.get(anchor, ANCHORS["center"])
+    return f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}:{x}:{y},setsar=1"
+
+
 def camera_filter(camera: str, frames: int, width: int, height: int) -> str:
     """A still with a camera move: a push in, a pan or a very slow drift."""
     z = f"min(1.0+0.10*on/{frames},1.10)" if "push" in camera else "1.04"
@@ -315,17 +331,19 @@ def render_command(
     size: tuple[int, int],
     out: Path,
     draft: bool = False,
+    fps: int = FPS,
 ) -> list[str]:
     """The ffmpeg call. `pieces` is the timeline with each piece's file: a picture gets its camera move, a clip is
     trimmed (looped if short), a piece with no file is black. Frames are counted from the song's start, so the cuts
     cannot drift; the pictures end where the song does, with black after the last piece if they are shorter. A
-    draft (the Shots step's preview) is quicker and smaller."""
+    draft (the Shots step's preview) is quicker and smaller. A piece may say how it takes the frame (`fit`, `anchor`,
+    see `frame_filter`); `fps` is the video's frame rate (Music Video's smooth setting makes 48)."""
     width, height = size
     preset, crf, audio = ("veryfast", "26", "160k") if draft else ("medium", "20", "192k")
     inputs: list[str] = []
     parts: list[str] = []
     labels: list[str] = []
-    shown = [p for p in pieces if p["start"] < song_s - 1 / FPS]
+    shown = [p for p in pieces if p["start"] < song_s - 1 / fps]
     if shown and shown[-1]["end"] < song_s:
         shown.append(
             {
@@ -339,13 +357,13 @@ def render_command(
         )
     for n, p in enumerate(shown):
         end = min(p["end"], song_s)
-        frames = max(1, round(end * FPS) - round(p["start"] * FPS))
-        length = f"{frames / FPS:.4f}"
+        frames = max(1, round(end * fps) - round(p["start"] * fps))
+        length = f"{frames / fps:.4f}"
         fade = ""
         if p.get("fade"):
             fade += f",fade=t=in:st=0:d={FADE_S}"
         if n + 1 < len(shown) and shown[n + 1].get("fade"):
-            fade += f",fade=t=out:st={max(0.0, frames / FPS - FADE_S):.4f}:d={FADE_S}"
+            fade += f",fade=t=out:st={max(0.0, frames / fps - FADE_S):.4f}:d={FADE_S}"
         tail = f"trim=end_frame={frames},setpts=PTS-STARTPTS{fade},format=yuv420p[v{n}]"
         if not p.get("path"):
             inputs += [
@@ -354,24 +372,28 @@ def render_command(
                 "-t",
                 length,
                 "-i",
-                f"color=c=black:s={width}x{height}:r={FPS}",
+                f"color=c=black:s={width}x{height}:r={fps}",
             ]
             parts.append(f"[{n}:v]setsar=1,{tail}")
+        elif p["kind"] == "image" and "fit" in p:  # a framed still (Music Video): no camera move
+            inputs += ["-loop", "1", "-framerate", str(fps), "-t", length, "-i", str(p["path"])]
+            parts.append(
+                f"[{n}:v]{frame_filter(width, height, p['fit'], p.get('anchor', 'center'))},{tail}"
+            )
         elif p["kind"] == "image":
-            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", length, "-i", str(p["path"])]
+            inputs += ["-loop", "1", "-framerate", str(fps), "-t", length, "-i", str(p["path"])]
             parts.append(
                 f"[{n}:v]{camera_filter(p.get('camera') or '', frames, width, height)},{tail}"
             )
         else:
             inputs += ["-stream_loop", "-1", "-t", length, "-i", str(p["path"])]
-            parts.append(
-                f"[{n}:v]fps={FPS},scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,{tail}"
-            )
+            framed = frame_filter(width, height, p.get("fit", "fill"), p.get("anchor", "center"))
+            parts.append(f"[{n}:v]fps={fps},{framed},{tail}")
         labels.append(f"[v{n}]")
     graph = ";".join(parts) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=1:a=0[joined]"
     graph += f";[joined]ass=filename={captions.name}[v]" if captions else ";[joined]null[v]"
     return [
         ffmpeg, "-nostdin", "-v", "error", "-y", *inputs, "-i", str(song), "-filter_complex", graph,
         "-map", "[v]", "-map", f"{len(shown)}:a", "-t", f"{song_s:.3f}", "-c:v", "libx264", "-preset", preset,
-        "-crf", crf, "-r", str(FPS), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", audio, "-movflags", "+faststart", str(out),
+        "-crf", crf, "-r", str(fps), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", audio, "-movflags", "+faststart", str(out),
     ]  # fmt: skip

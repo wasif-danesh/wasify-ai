@@ -1,0 +1,31 @@
+# made by scripts/build_a2v_workflows.py from ltx-2.5-i2v.json; do not edit by hand
+workflow: ltx-2.5-a2v-ends.json
+notes: >
+  Music Video (ADR-0112, docs/spikes/musicvideo-mu0.md): a picture and a slice of sound to video with LTX-2.5.
+  The sound is encoded with the audio VAE and frozen, so the picture moves and sings to it; both passes: the x2 spatial upscaler and 3 refine steps, as in ltx-2.5-i2v. A last picture guides the scene's last frame.
+models:
+  - diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors
+  - text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors
+  - vae/ltx-2.5-video-vae-bf16.safetensors
+  - vae/ltx-2.5-audio-vae-bf16.safetensors
+  - latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors
+inputs:
+  prompt: { node: "19", field: text }
+  seed:
+    - { node: "4", field: noise_seed }
+    - { node: "3", field: noise_seed }
+  megapixels: { node: "11", field: megapixels }
+  length: { node: "15", field: length }
+  audio_seconds: { node: "51", field: duration }
+  image: { node: "2", field: image }
+  image2: { node: "60", field: image }
+  audio: { node: "50", field: audio }
+outputs:
+  video: { node: "1", type: video }
+lora_chain:
+  loader: LoraLoaderModelOnly
+  max: 2
+  from: { node: "33", output: 0 }
+  to:
+    - { node: "37", field: model }
+    - { node: "38", field: model }

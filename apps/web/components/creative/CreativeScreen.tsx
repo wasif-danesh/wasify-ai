@@ -57,15 +57,6 @@ type VideoMakeMode = Exclude<VideoMode, "import"> | "lipsync";
 // the same model as the Music page uses
 const MUSIC_MODEL = "wasifyai.music.model";
 
-const songs = async () =>
-  (await webVoice.tracks({ limit: 200 })).map((t) => ({
-    id: t.id,
-    title: t.title,
-    seconds: t.seconds,
-    lyrics: t.lyrics,
-    url: t.audio_url,
-  }));
-
 const voices = async () => (await webVoice.voices()).map((v) => ({ id: v.id, name: v.name }));
 
 async function addFile(file: File) {
@@ -156,7 +147,7 @@ function VideoMaker({ onMade }: { onMade: (id: string, kind?: string) => void })
 }
 
 /** Creative Studio: the shared screen (also the desktop's), talking to the BFF. Pictures, clips, speech and lip sync
- * are made by their own products on the service's workers; a song's beats on a worker with the analysis tool. */
+ * are made by their own products on the service's workers. */
 export function CreativeScreen({ open = null }: { open?: string | null }) {
   const router = useRouter();
   const chat = useChoicesFor("chat");
@@ -193,7 +184,6 @@ export function CreativeScreen({ open = null }: { open?: string | null }) {
       <Creative
         api={webCreative}
         open={open}
-        songs={songs}
         voices={voices}
         model={model}
         modelOfTab={(tab) =>
@@ -206,7 +196,6 @@ export function CreativeScreen({ open = null }: { open?: string | null }) {
         makers={makers}
         addFile={addFile}
         saveVideo={saveVideo}
-        onMakeSong={() => router.push("/voice/music")}
         creations={webCreations}
         onOpenScreen={(screen) => router.push(SCREENS[screen])}
         assistant={{

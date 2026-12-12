@@ -15,10 +15,12 @@ members = [
     "wasifyai-contracts",
     "wasifyai-creative",
     "wasifyai-engine-worker",
+    "wasifyai-film",
     "wasifyai-image",
     "wasifyai-media-worker",
     "wasifyai-meetings",
     "wasifyai-model3d",
+    "wasifyai-musicvideo",
     "wasifyai-notebooks",
     "wasifyai-platform-sdk",
     "wasifyai-training",
@@ -3291,6 +3293,7 @@ desktop = [
     { name = "wasifyai-media-worker" },
     { name = "wasifyai-meetings" },
     { name = "wasifyai-model3d" },
+    { name = "wasifyai-musicvideo" },
     { name = "wasifyai-notebooks" },
     { name = "wasifyai-training" },
     { name = "wasifyai-video" },
@@ -3323,6 +3326,7 @@ requires-dist = [
     { name = "wasifyai-media-worker", marker = "extra == 'desktop'", editable = "services/media-worker" },
     { name = "wasifyai-meetings", marker = "extra == 'desktop'", editable = "products/wasifyai-meetings" },
     { name = "wasifyai-model3d", marker = "extra == 'desktop'", editable = "products/wasifyai-model3d" },
+    { name = "wasifyai-musicvideo", marker = "extra == 'desktop'", editable = "products/wasifyai-musicvideo" },
     { name = "wasifyai-notebooks", marker = "extra == 'desktop'", editable = "products/wasifyai-notebooks" },
     { name = "wasifyai-platform-sdk", editable = "packages/platform-sdk" },
     { name = "wasifyai-training", marker = "extra == 'desktop'", editable = "products/wasifyai-training" },
@@ -3391,6 +3395,7 @@ source = { editable = "products/wasifyai-creative" }
 dependencies = [
     { name = "langgraph" },
     { name = "pydantic" },
+    { name = "wasifyai-film" },
     { name = "wasifyai-platform-sdk" },
 ]
 
@@ -3398,6 +3403,7 @@ dependencies = [
 requires-dist = [
     { name = "langgraph", specifier = ">=0.6" },
     { name = "pydantic", specifier = ">=2.9" },
+    { name = "wasifyai-film", editable = "packages/film" },
     { name = "wasifyai-platform-sdk", editable = "packages/platform-sdk" },
 ]
 
@@ -3419,6 +3425,11 @@ requires-dist = [
     { name = "wasifyai-api", editable = "services/api" },
     { name = "wasifyai-platform-sdk", editable = "packages/platform-sdk" },
 ]
+
+[[package]]
+name = "wasifyai-film"
+version = "0.0.0"
+source = { editable = "packages/film" }
 
 [[package]]
 name = "wasifyai-image"
@@ -3509,6 +3520,25 @@ requires-dist = [
     { name = "langgraph", specifier = ">=0.6" },
     { name = "pillow", specifier = ">=10" },
     { name = "pydantic", specifier = ">=2.9" },
+    { name = "wasifyai-platform-sdk", editable = "packages/platform-sdk" },
+]
+
+[[package]]
+name = "wasifyai-musicvideo"
+version = "0.0.0"
+source = { editable = "products/wasifyai-musicvideo" }
+dependencies = [
+    { name = "langgraph" },
+    { name = "pydantic" },
+    { name = "wasifyai-film" },
+    { name = "wasifyai-platform-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "langgraph", specifier = ">=0.6" },
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "wasifyai-film", editable = "packages/film" },
     { name = "wasifyai-platform-sdk", editable = "packages/platform-sdk" },
 ]
 

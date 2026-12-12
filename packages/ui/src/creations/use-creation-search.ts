@@ -34,6 +34,7 @@ async function cards(
       model3d: ids("model3d"),
       composition: ids("composition"),
       creative_project: ids("creative_project"),
+      musicvideo_project: ids("musicvideo_project"),
       code_session: ids("code_session"),
       code_extension: ids("code_extension"),
       code_schedule: ids("code_schedule"),
@@ -123,6 +124,13 @@ async function cards(
       id: meeting.id,
       createdAt: meeting.created_at,
       meeting,
+    });
+  for (const musicVideo of found.others.musicVideos)
+    byKey.set(`musicvideo_project:${musicVideo.id}`, {
+      kind: "musicvideo_project",
+      id: musicVideo.id,
+      createdAt: musicVideo.updated_at || musicVideo.created_at,
+      musicVideo,
     });
   for (const project of creativeProjects)
     byKey.set(`creative_project:${project.id}`, {

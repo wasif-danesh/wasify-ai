@@ -142,6 +142,12 @@ models:
         url: https://huggingface.co/Lightricks/LTX-2.5/resolve/49b093a39c19169a8a81721dcc541e07e945232f/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors
         size: 995778752
         sha256: eb5a71fe4068ee87ccdb1c3aa635e547ca76bd2d30ae20ae889f2c325c0677e8
+      # Music Video's smooth setting (ADR-0112, docs/spikes/musicvideo-mu0.md): 24 to 48 frames a second
+      - folder: latent_upscale_models
+        name: ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors
+        url: https://huggingface.co/Lightricks/LTX-2.5/resolve/49b093a39c19169a8a81721dcc541e07e945232f/latent_upscale_models/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors
+        size: 261944000
+        sha256: 2bc3300f2b3c3c1834d72164fbf13a3b9fd73e5a741e8a2c3f4035f89a75c3fe
       - folder: vae
         name: ltx-2.5-video-vae-bf16.safetensors
         url: https://huggingface.co/Lightricks/LTX-2.5/resolve/49b093a39c19169a8a81721dcc541e07e945232f/vae/ltx-2.5-video-vae-bf16.safetensors

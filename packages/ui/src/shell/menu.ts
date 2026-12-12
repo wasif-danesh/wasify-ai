@@ -26,6 +26,7 @@ import {
   Mic,
   MicVocal,
   Music,
+  Music2,
   Paintbrush,
   Pencil,
   Puzzle,
@@ -130,6 +131,7 @@ export const EXTRA_ITEMS: MenuItemDef[] = [
   // Its id, address, action and help stay `voice.lipsync`
   { id: "voice.lipsync", label: "Lip sync", icon: Film },
   { id: "creative", label: "Creative Studio", icon: Clapperboard },
+  { id: "musicvideo", label: "Music Video", icon: Music2 },
   { id: "motion", label: "Motion graphics", icon: Shapes },
   { id: "model3d", label: "3D model", icon: Box },
   { id: "library", label: "Library", icon: Library },

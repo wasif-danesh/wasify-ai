@@ -35,6 +35,7 @@ LIBRARY_KINDS = (
     "model3d",
     "lora",
     "creative_project",
+    "musicvideo_project",
     "meeting",
 )
 Kind = Literal[
@@ -50,6 +51,7 @@ Kind = Literal[
     "model3d",
     "lora",
     "creative_project",
+    "musicvideo_project",
     "meeting",
 ]
 MAX_STATUS_LINES = 12

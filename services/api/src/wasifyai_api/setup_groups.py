@@ -72,6 +72,7 @@ GROUPS: tuple[Group, ...] = (
     Group("code", ("code.projects", "code.scheduled", "code.extensions")),
     Group("lipsync", ("voice.lipsync",), key_covers=True),
     Group("creative", ("creative",), uses=("video", "voice")),
+    Group("musicvideo", ("musicvideo",), uses=("images",)),
     Group("motion", ("motion",)),
     Group("model3d", ("model3d",), key_covers=True),
     Group("library", ("library",)),
@@ -90,8 +91,16 @@ ITEM_ALSO: dict[str, tuple[Need, ...]] = {
     "voice.voices": (Need(kind="model", name="clone"), Need(kind="model", name="design")),
     **{i: (IMAGE,) for i in ("images.create", "images.edit", "images.inpaint", "images.reference")},
     **{i: (VIDEO,) for i in ("video.create", "video.animate", "video.extend")},
+    # Music Video (ADR-0112): the song's beats, and the video model that moves a picture to sound
+    "musicvideo": (
+        Need(kind="runtime", name="music_analysis"),
+        Need(kind="runtime", name="musicvideo_scenes"),
+    ),
 }
 MEDIA_PRODUCT = {"image": "wasifyai-image", "video": "wasifyai-video"}
+SCENES_MODEL = (
+    "ltx-2.5"  # the video model with the animate_audio workflows (products/wasifyai-video)
+)
 
 # what each voice-model engine runs on (VoiceModel.engine)
 ENGINE_COMPONENT = {
@@ -123,6 +132,9 @@ class Sources:
     languages: tuple[str, ...] = ()  # the app's or the computer's languages, two letters
     # GB, for a component that runs its own model (3D)
     component_memory: dict[str, float] = field(default_factory=dict)
+    # Video runs on a cloud model whose offers make Music Video's scenes (ADR-0112 MU7):
+    # no LTX-2.5 here
+    scenes_in_cloud: bool = False
 
 
 def _voice_model(src: Sources, task: str) -> Any | None:
@@ -158,6 +170,10 @@ def parts_of_need(need: Need, src: Sources) -> list[PartRef]:
         return [PartRef("chat")]
     if k == "runtime" and n == "music_analysis":
         return [PartRef("component", "music-analysis")]
+    if k == "runtime" and n == "musicvideo_scenes":  # LTX-2.5, whichever video model is chosen
+        if src.scenes_in_cloud:
+            return []
+        return [PartRef("component", "comfyui"), PartRef("model", SCENES_MODEL)]
     if k == "runtime" and n == "video-builder":
         return [PartRef("component", "video-builder")]
     if k == "runtime" and n == "model3d":
@@ -379,6 +395,13 @@ async def sources_of(request: Request) -> Sources:
     if not chat_ready and keys is not None and hasattr(keys, "route"):
         # chat and writing on a cloud model with the person's key (ADR-0100): nothing to download
         chat_ready = await keys.route("chat") is not None
+    scenes_in_cloud = False
+    if keys is not None and hasattr(keys, "route"):
+        video = await keys.route("video")
+        scenes_in_cloud = video is not None and any(
+            "animate_audio" in getattr(c.offer, "can", ())
+            for c in getattr(video, "choices", ()) or ()
+        )
     comp_memory: dict[str, float] = {}
     if s.model3d is not None:
         comp_memory["model3d"] = float(s.model3d.installer.pins.need_gb)
@@ -392,6 +415,7 @@ async def sources_of(request: Request) -> Sources:
         memory_bytes=memory_bytes(),
         languages=computer_languages(),
         component_memory=comp_memory,
+        scenes_in_cloud=scenes_in_cloud,
     )
 
 

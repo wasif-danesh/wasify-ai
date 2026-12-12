@@ -12,9 +12,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import imageio_ffmpeg
+from wasifyai_film import cut as cuts
+from wasifyai_film.preview import run_ffmpeg
 from wasifyai_platform_sdk import Identity, RouteDeps
 
-from wasifyai_creative import cut as cuts
 from wasifyai_creative.store import CreativeStore
 
 log = logging.getLogger(__name__)
@@ -163,17 +164,9 @@ async def render(
             out,
         )
         progress("Making the video")
-        process = await asyncio.create_subprocess_exec(
-            *command, cwd=folder, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
-        )
-        try:
-            _, err = await asyncio.wait_for(process.communicate(), RENDER_TIMEOUT_S)
-        except BaseException:
-            process.kill()
-            await process.wait()
-            raise
-        if process.returncode != 0:
-            log.warning("the cut could not be made: %s", err.decode(errors="replace")[-800:])
+        code, err = await run_ffmpeg(command, RENDER_TIMEOUT_S, cwd=folder)
+        if code != 0:
+            log.warning("the cut could not be made: %s", err)
             raise CutFailed("not_made", "The video could not be made.")
         data = await asyncio.to_thread(out.read_bytes)
     owner = (identity.tenant_id, PRODUCT_ID, identity.user_id)

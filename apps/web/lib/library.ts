@@ -8,6 +8,7 @@ import {
   createMeetingsApi,
   createModel3dApi,
   createModelsInUseApi,
+  createMusicVideoApi,
   createNotebooksApi,
   createServiceStylesApi,
   createStylesApi,
@@ -48,5 +49,7 @@ export const webWorkers = createWorkersApi(transport);
 export const webModelsInUse = createModelsInUseApi(transport);
 /** My creations: every kind a person made, listed and searched (ADR-0040, ADR-0041). */
 export const webCreations = createCreationsApi(transport);
-/** Creative Studio (ADR-0090): projects from a song or a story to a finished video; song analysis on a worker. */
-export const webCreative = createCreativeApi(transport, { hosted: true });
+/** Creative Studio (ADR-0090): projects from a story read aloud to a finished video. */
+export const webCreative = createCreativeApi(transport);
+/** Music Video (ADR-0112, MU7): a song and its scenes, each made in the cloud from its slice of the song. */
+export const webMusicVideo = createMusicVideoApi(transport);

@@ -30,8 +30,14 @@ LEFT_OUT = {"chat", "library", "models"}
 # whose actions are steps of one job. Keyed by menu item id; a test checks the keys and the words.
 ABOUT = {
     "creative": (
-        "turn a song and an idea into a plan for a music video, shot by shot; change the plan, "
-        "make a picture for each shot, and preview the cut"
+        "turn a story and an idea into a plan for a video, shot by shot, read aloud by a "
+        "narrator; change the plan, make a picture for each shot, and preview the cut (music "
+        "videos are made in Music Video)"
+    ),
+    "musicvideo": (
+        "make a music video of a song in the Library: the song is cut into scenes on its "
+        "beats, each scene says what it shows and who is in it, and moves and sings to its "
+        "own slice of the song; make quick drafts, finish them sharp, then export the video"
     ),
     "motion": (
         "describe a video and the assistant lays out its scenes (titles, quotes, charts, your own "

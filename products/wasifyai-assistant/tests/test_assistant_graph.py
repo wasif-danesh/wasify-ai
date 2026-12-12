@@ -820,7 +820,7 @@ def test_the_assistant_is_told_what_train_creative_studio_and_motion_graphics_ar
     from wasifyai_assistant.features import actions_prompt
 
     said = actions_prompt({"train.start", "creative.plan", "motion.make", "image.generate"})
-    assert ". Creative Studio: turn a song and an idea into a plan for a music video" in said
+    assert ". Creative Studio: turn a story and an idea into a plan for a video" in said
     assert "Motion graphics: describe a video" in said
     train = said.split("Train models: ")[1].split("\n")[0]
     for job in ("pictures", "writing", "decides", "video"):

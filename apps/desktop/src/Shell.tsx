@@ -44,6 +44,7 @@ import { HomePage } from "./pages/Home";
 import { MeetingsPage, PeoplePage, RecordPage } from "./pages/Meetings";
 import { Model3dPage } from "./pages/Model3d";
 import { ModelsPage } from "./pages/Models";
+import { MusicVideoPage } from "./pages/MusicVideo";
 import { NotebookPage } from "./pages/Notebook";
 import { NotebooksPage } from "./pages/Notebooks";
 import { SettingsPage } from "./pages/Settings";
@@ -387,6 +388,7 @@ export function Shell() {
                 ) : null}
                 {route === "videobuilder" ? <VideoBuilderPage go={go} /> : null}
                 {route === "creative" ? <CreativePage go={go} /> : null}
+                {route === "musicvideo" ? <MusicVideoPage go={go} /> : null}
                 {route === "model3d" ? <Model3dPage go={go} /> : null}
                 {route === "code" ? <CodePage go={go} /> : null}
                 {route === "extensions" ? <ExtensionsPage go={go} /> : null}

@@ -196,11 +196,18 @@ CATALOGUE: tuple[CloudModel, ...] = (
                             "extend": "alibaba/happyhorse-1.0/video-extend"}),
            offer("fal", "alibaba/happy-horse/text-to-video", 0.14, "second", "animate", minimum=0.42,
                  endpoints={"animate": "alibaba/happy-horse/image-to-video"})),
-    _media("video", "ltx-2.5-fast", "LTX-2.5 Fast", "Lightricks. The LTX-2.5 that runs on this computer, in the cloud; makes and animates clips of 6 to 20 s.",
-           offer("fal", "lightricks/ltx-2.5/text-to-video/fast", 0.09, "second", "animate", minimum=0.54,
-                 endpoints={"animate": "lightricks/ltx-2.5/image-to-video/fast"}),
+    # a Music Video scene ("animate_audio", ADR-0112 MU7, owner's yes 2026-12-10) is billed per second of its sound
+    # at 1080p: fal.ai's audio-to-video Fast $0.13, Runware's LTX-2.5 Pro $0.17 (listed 2026-12-10)
+    _media("video", "ltx-2.5-fast", "LTX-2.5 Fast", "Lightricks. The LTX-2.5 that runs on this computer, in the cloud; makes and animates clips of 6 to 20 s, and Music Video's scenes to a sound with a fal.ai key.",
+           offer("fal", "lightricks/ltx-2.5/text-to-video/fast", 0.09, "second", "animate", "animate_audio",
+                 setting="resolution", by={"720p": 0.09, "1080p": 0.13}, minimum=0.26,
+                 endpoints={"animate": "lightricks/ltx-2.5/image-to-video/fast",
+                            "animate_audio": "lightricks/ltx-2.5/audio-to-video/fast"}),
            offer("wavespeed", "wavespeed-ai/ltx-2.5/text-to-video", 0.10, "second", "animate", minimum=0.50,
                  endpoints={"animate": "wavespeed-ai/ltx-2.5/image-to-video"})),
+    _media("video", "ltx-2.5-pro", "LTX-2.5 Pro", "Lightricks. The sharper LTX-2.5; makes and animates clips of 6, 8 or 10 s, and Music Video's scenes to a sound (2 to 10 s, 1080p).",
+           offer("runware", "lightricks:ltx@2.5-pro", 0.12, "second", "animate", "animate_audio",
+                 setting="resolution", by={"720p": 0.12, "1080p": 0.17}, minimum=0.34)),
     # ---- voice (ADR-0100, CP7: speaking per 1,000 characters; a copied or designed MiniMax voice
     # once, then per character on the provider it was made on; listening and changing per minute)
     _media("voice", "kokoro", "Kokoro", "Speaks text in American voices.",

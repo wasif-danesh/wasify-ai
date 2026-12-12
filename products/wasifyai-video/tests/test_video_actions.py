@@ -196,6 +196,31 @@ async def test_a_picture_of_the_library_is_set_moving(rig):
     assert (ghost.status, ghost.code) == ("refused", "not_found")
 
 
+async def test_a_scene_moves_to_a_slice_of_a_song_of_the_library(rig):
+    """Music Video's scene (ADR-0112): the slice is cut to the scene's frames and staged with the
+    pictures; a missing song or picture is refused before anything runs."""
+    rig.host.script("wasifyai-video", finished(video_id="vid-5", seed=77))
+    r = await rig.go("video.animate_audio", {
+        "image_id": "img1", "prompt": "she sings", "sound_kind": "silence", "seconds": 5,
+        "last_image_id": "img1", "setting": "final", "seed": 77,
+    })  # fmt: skip
+    assert r.ok and r.output["seed"] == 77 and r.output["setting"] == "final"
+    [(_, graph_input)] = rig.host.runs
+    assert graph_input["mode"] == "audio" and graph_input["frames"] == 121
+    assert graph_input["seed"] == 77 and graph_input["setting"] == "final"
+    for key in ("image_key", "image2_key", "audio_key"):
+        assert await rig.state.uploads.find("t1", "wasifyai-video", "u1", graph_input[key])
+    wav = await rig.state.storage.get_for(("t1", "wasifyai-video", "u1"), graph_input["audio_key"])
+    assert wav[:4] == b"RIFF" and abs((len(wav) - 44) / (48000 * 4) - 121 / 24) < 0.01
+    ghost = await rig.go("video.animate_audio", {
+        "image_id": "img1", "prompt": "x", "sound_kind": "track", "sound_id": "ghost",
+    })  # fmt: skip
+    assert (ghost.status, ghost.code) == ("refused", "not_found")
+    assert len(rig.host.runs) == 1
+    action = rig.ex.registry.get("video.animate_audio")
+    assert action and action.long and "costly" in action.flags and action.ui == "musicvideo"
+
+
 async def test_a_video_of_the_library_is_carried_on(rig):
     await rig.keep()
     rig.host.script("wasifyai-video", finished(video_id="vid-3", seconds=4))
@@ -289,3 +314,26 @@ def test_every_video_action_is_run_in_this_file():
     )
     missing = [a.id for a in actions() if f'"{a.id}"' not in source]
     assert not missing, f"no test runs {missing}"
+
+
+async def test_a_video_joined_from_clips_is_made_with_what_made_them():
+    from types import SimpleNamespace
+
+    from wasifyai_video.actions import made_with_of
+
+    clips = {
+        "a": {"model": "m1", "title": "Model one", "where": "local", "seconds": 300.0},
+        "b": {"model": "m1", "title": "Model one", "where": "local", "seconds": 250.5},
+        "c": {"model": "m2", "title": "Model two", "where": "cloud", "cost": 0.4, "seconds": 20.0},
+        "d": None,
+    }
+
+    class Store:
+        async def get(self, _t: str, _u: str, item: str):
+            return SimpleNamespace(made_with=clips[item]) if item in clips else None
+
+    made = await made_with_of(Store(), "t1", "u1", ["a", "b", "c", "d", "gone", "a"])
+    assert made is not None
+    assert (made["model"], made["title"], made["where"]) == ("m1", "Model one", "cloud")
+    assert made["seconds"] == 570.5 and made["cost"] == 0.4
+    assert await made_with_of(Store(), "t1", "u1", ["d", "gone"]) is None

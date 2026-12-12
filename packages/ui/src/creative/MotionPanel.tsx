@@ -133,8 +133,8 @@ export function MotionPanel({
               ? "A draft is quick and soft: a preview of the motion, not for the finished video. "
               : "Make it better is sharp and takes about four times as long as a draft. "}
             Each clip is 5 seconds, is used for its shot, and goes into Your videos; the still stays
-            as another version. A shot marked Sing is lip sync instead: its face sings its part of
-            the song (only the mouth moves). Stop keeps the clips made.
+            as another version. A shot marked Sing is lip sync instead: its face says its part of
+            the narration (only the mouth moves). Stop keeps the clips made.
           </p>
           {ask.no_still ? (
             <Notice tone="info" title="Some shots have no still">

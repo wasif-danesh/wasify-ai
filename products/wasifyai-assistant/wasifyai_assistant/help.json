@@ -445,27 +445,23 @@
  },
  {
   "action": "creative.plan",
-  "title": "Plan a music video",
+  "title": "Plan a video of a story",
   "screen": "creative",
   "synonyms": [
-   "music video",
-   "plan a music video",
    "video of a story",
    "story video",
    "narrated story",
    "read my story aloud",
-   "video for my song",
    "shot list",
    "storyboard",
    "plan shots",
-   "cut to the beat",
-   "make a video from a song",
+   "plan a video",
    "creative studio"
   ],
   "fields": [
    "brief"
   ],
-  "body": "# Plan a music video\n\nAction: `creative.plan`\n\n## What it is for\n\nTurn a song and an idea into a plan you can change: the cuts follow the beats, and each shot says what\nis seen, who is in it, where, how the camera moves and whether it holds, moves or sings. Only words are\nmade at this stage, no pictures or clips. Your typed lyrics stay exactly as you wrote them.\n\nIt also makes a video of a **story**: you write the story, a narrator reads it in a saved voice, and words\nin quotes are said by the person named in the same sentence, in their own saved voice. The reading is\nkept in the Library, its lines become the captions, and the cuts fall where the lines start.\n\n**Sing.** In a song, the close ups of the first person of the cast who is there in person sing while a\nline is sung (about one shot in six). In a story, a shot where someone of the cast speaks is a close up of\nthem speaking. These shots are made with lip sync on their part of the sound.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**. Pick a song from the Library, say what the video is about, and add the look,\n   the people and the places. Type the song's words if you have them. Choose the shape and how fast it\n   cuts.\n3. Choose **Plan it**. You can stop at any time and go on later from where it stopped.\n4. Read the plan, then change it: see `creative.edit_plan`.\n\n## Fields\n\n- `brief.skill`: `song` (the default) or `story`.\n- `brief.track_id`: The song in the Library. For a story it is filled in when the reading is made. A\n  song the person names in words (\"my summer road trip song\") is found with `search_creations` first,\n  and its track id goes here; ask only when nothing or more than one matches.\n- `brief.story`: A story's text (a story only). Separate paragraphs with a blank line.\n- `brief.narrator`: The saved voice that reads a story (`voice.list`); left out, the model's own voice.\n- `brief.idea`: What the video is about.\n- `brief.style`: The look, in your own words.\n- `brief.cast`: The people, each with a `name`, fixed words for how they look (`look`),\n  `photos_only` when they are only ever seen in photographs, and `voice`, a saved voice for what they\n  say in a story.\n- `brief.places`: The places, in the order the story visits them.\n- `brief.lyrics`: The words of the song, typed.\n- `brief.shape`: landscape, portrait or square.\n- `brief.cut_speed`: From -2 (few long shots) to 2 (many short ones). 0 is the middle.\n- `title`: A name for the project.\n\n## Limits\n\n- The time depends on the chat model you chose. Measured on an M5 Pro with Qwen3-8B: 44 s for a 3-minute\n  song, 31 to 49 s for a 90 second one. A 27B model on Ollama took about 9 minutes for 90 seconds.\n- The writing is a first draft. Details can drift from shot to shot, and some lines cannot be filmed;\n  expect to change some of them. A shot the model could not write gets plain words and a mark, so you\n  can see which ones to rewrite.\n- Changing how fast it cuts means planning again.\n- Planning draws nothing. Make the stills, the clips and the cut on the Shots and Cut steps.\n- On the web, a song needs song analysis set up on a worker by an admin. A story does not.\n\n- A story is read one part at a time before it is planned: a story of about 150 words (20 parts, 78 s read aloud)\n  was read and planned in about 70 s on an M5 Pro with Qwen3-8B. On the web, a shorter one (8 parts) took 30 s.\n- A quote is said by the person named in the same sentence, outside the quote. With nobody named, the\n  narrator reads it.\n\n## Needs\n\n- Music analysis set up (about 970 MB, shown before it starts).\n- A language model, chosen with the model button.\n- A song in the Library, or for a story a speech model, and saved voices for its narrator and people\n  (Voices).\n\n## Examples\n\n- Plan a music video for my song \"Drive home\": a woman drives home along the coast at dawn.\n- Make a shot list for this track, vertical, with fast cuts.\n- Make a video of my story about Mira and Tom opening the old house, read by my Narrator voice.\n\n## Problems\n\n- **The plan stopped when the app closed** It keeps what it had. Open the project and choose **Go on**.\n- **Choose a language model first** The plan is written by the model you chose.\n- **It is very slow** Choose a smaller chat model with the model button; 8B is the size it was measured on.\n- **Some shots are marked plain** The model's sentence did not pass the checks, so the shot says what the\n  beat says. Rewrite it, or choose **Try another idea** on that part.\n- **A plan is already being made** One plan at a time. Wait for it or stop it."
+  "body": "# Plan a video of a story\n\nAction: `creative.plan`\n\n## What it is for\n\nMake a video of a **story**: you write the story, a narrator reads it in a saved voice, and words in quotes\nare said by the person named in the same sentence, in their own saved voice. The reading is kept in the\nLibrary, its lines become the captions, and the cuts fall where the lines start. Each shot says what is\nseen, who is in it, where, how the camera moves and whether it holds, moves or speaks. Only words are made\nat this stage, no pictures or clips.\n\n**Speaking.** A shot where someone of the cast speaks is a close up of them speaking, made with lip sync on\ntheir part of the narration.\n\nMusic videos of a song are made in **Music Video** (`musicvideo.new`), not here.\n\n## Steps in the app\n\n1. Open **Creative Studio**.\n2. Choose **New project**. Write the story, choose the narrator, say what the video is about, and add the\n   look, the people and the places. Choose the shape and how fast it cuts.\n3. Choose **Plan it**. You can stop at any time and go on later from where it stopped.\n4. Read the plan, then change it: see `creative.edit_plan`.\n\n## Fields\n\n- `brief.skill`: `story`.\n- `brief.story`: The story's text, at least a few sentences. Separate paragraphs with a blank line.\n- `brief.narrator`: The saved voice that reads it (`voice.list`); left out, the model's own voice.\n- `brief.track_id`: Filled in when the reading is made; leave it out.\n- `brief.idea`: What the video is about.\n- `brief.style`: The look, in your own words.\n- `brief.cast`: The people, each with a `name`, fixed words for how they look (`look`),\n  `photos_only` when they are only ever seen in photographs, and `voice`, a saved voice for what they\n  say.\n- `brief.places`: The places, in the order the story visits them.\n- `brief.shape`: landscape, portrait or square.\n- `brief.cut_speed`: From -2 (few long shots) to 2 (many short ones). 0 is the middle.\n- `title`: A name for the project.\n\n## Limits\n\n- A story is read one part at a time before it is planned: a story of about 150 words (20 parts, 78 s read\n  aloud) was read and planned in about 70 s on an M5 Pro with Qwen3-8B. On the web, a shorter one (8 parts)\n  took 30 s.\n- The writing is a first draft. Details can drift from shot to shot, and some lines cannot be filmed;\n  expect to change some of them. A shot the model could not write gets plain words and a mark, so you\n  can see which ones to rewrite.\n- A quote is said by the person named in the same sentence, outside the quote. With nobody named, the\n  narrator reads it.\n- Changing how fast it cuts means planning again.\n- Planning draws nothing. Make the stills, the clips and the cut on the Shots and Cut steps.\n- A project planned from a song before music videos moved to Music Video still opens, cuts and exports,\n  but cannot be planned again here.\n\n## Needs\n\n- A language model, chosen with the model button.\n- A speech model, and saved voices for the narrator and the people (Voices).\n\n## Examples\n\n- Make a video of my story about Mira and Tom opening the old house, read by my Narrator voice.\n- Plan a vertical video of this short story, with fast cuts.\n\n## Problems\n\n- **The plan stopped when the app closed** It keeps what it had. Open the project and choose **Go on**.\n- **Choose a language model first** The plan is written by the model you chose.\n- **Write the story, at least a few sentences** A story under about 40 characters is too short to plan.\n- **Music videos are made in Music Video now** The project was planned from a song before the move. Start a\n  music video of the song in Music Video.\n- **It is very slow** Choose a smaller chat model with the model button; 8B is the size it was measured on.\n- **Some shots are marked plain** The model's sentence did not pass the checks, so the shot says what the\n  part says. Rewrite it, or choose **Try another idea** on that part.\n- **A plan is already being made** One plan at a time. Wait for it or stop it."
  },
  {
   "action": "creative.preview",
@@ -1475,6 +1471,181 @@
   "body": "# Split into parts\n\nAction: `music.separate`\n\n## What it is for\n\nSplit a recording into its parts (voice, drums, bass, other); each part is saved.\n\n## Steps in the app\n\n1. Open **Music › Split into parts**.\n2. Choose a recording.\n3. Choose the parts to keep.\n4. Choose **Split the song**. Each part plays where it appears and is kept in the Library.\n\n## Fields\n\n- `source_kind`: track or speech.\n- `source_id`: The recording.\n- `stems`: Which parts, or all.\n\n## Limits\n\n- Recordings up to an hour.\n\n## Needs\n\n- A separation model (Models).\n\n## Examples\n\n- Give me just the vocals of that song.\n\n## Problems\n\n- **No such part** That model does not make that part; choose from the list."
  },
  {
+  "action": "musicvideo.choose_take",
+  "title": "Choose a scene's take",
+  "screen": "musicvideo",
+  "synonyms": [
+   "use the other take",
+   "choose that picture",
+   "go back to the earlier clip"
+  ],
+  "fields": [
+   "project_id",
+   "take_id"
+  ],
+  "body": "# Choose a scene's take\n\nAction: `musicvideo.choose_take`\n\n## What it is for\n\nUse another picture or clip that was made for a scene.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose a scene, then a take under it.\n\n## Fields\n\n- `project_id`: The project.\n- `take_id`: The take.\n\n## Limits\n\n- Only takes made for that scene.\n\n## Needs\n\n- A Music Video project.\n\n## Examples\n\n- Use the first take of scene 2.\n\n## Problems\n\n- **Not found.** That take is not in the project."
+ },
+ {
+  "action": "musicvideo.edit",
+  "title": "Change a music video's timeline",
+  "screen": "musicvideo",
+  "synonyms": [
+   "change a scene",
+   "move a cut",
+   "split a scene",
+   "join two scenes",
+   "change the sound of a scene",
+   "put silence on a scene",
+   "fit the picture",
+   "add a person to the cast"
+  ],
+  "fields": [
+   "project_id",
+   "edits"
+  ],
+  "body": "# Change a music video's timeline\n\nAction: `musicvideo.edit`\n\n## What it is for\n\nChange what a scene shows (in any language), who of the cast is in it, its first and last pictures, its sound (the song, another song, a speech or silence), how it takes the frame; move a cut by beats or to a time, split or join scenes, set the cast.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose a scene on the timeline and change it in the panel, or drag a cut.\n3. Choose **Undo** to take a change back.\n\n## Fields\n\n- `project_id`: The project.\n- `edits`: The changes, all or none.\n\n## Limits\n\n- Scenes always cover the chosen part of the song with no gap, and are 1 to 10 seconds.\n- Only people of the cast can be in a scene.\n- A changed scene's clip is out of date until it is made again.\n\n## Needs\n\n- A Music Video project.\n\n## Examples\n\n- Make scene 3 show her dancing on a rooftop.\n- Put silence on the last scene.\n\n## Problems\n\n- **Refused: at least 1 second.** A cut cannot leave a scene shorter than a second.\n- **Refused: not in the cast.** Add the person to the cast first."
+ },
+ {
+  "action": "musicvideo.export",
+  "title": "Export a music video",
+  "screen": "musicvideo",
+  "synonyms": [
+   "export my music video",
+   "save the music video",
+   "make the final video",
+   "put it in my videos"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Export a music video\n\nAction: `musicvideo.export`\n\n## What it is for\n\nJoin every scene's chosen clip at full size over the original song, with any scene's own sound mixed in, and save it to Your videos as a new video.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Export**, name it and choose **Save**.\n\n## Fields\n\n- `project_id`: The project.\n- `title`: The name in Your videos.\n\n## Limits\n\n- Every scene needs its clip first.\n- Smooth scenes make a 48-frame video when every scene is smooth.\n\n## Needs\n\n- A Music Video project with every scene made.\n\n## Examples\n\n- Save my music video.\n\n## Problems\n\n- **Every scene needs its clip.** Make the missing scenes, or watch the preview."
+ },
+ {
+  "action": "musicvideo.finish",
+  "title": "Finish a music video's scenes",
+  "screen": "musicvideo",
+  "synonyms": [
+   "finish my music video",
+   "make it sharp",
+   "make the final scenes",
+   "upscale my music video",
+   "make it smooth"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Finish a music video's scenes\n\nAction: `musicvideo.finish`\n\n## What it is for\n\nRemake every scene at final (sharp, twice the size) or smooth (also 48 frames a second), each with its chosen draft's seed, so it is the same scene, sharp.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Finish**, then **Final** or **Smooth**.\n3. Read the time it will take and choose **Start**.\n\n## Fields\n\n- `project_id`: The project.\n- `setting`: final or smooth.\n\n## Limits\n\n- On a 64 GB Mac a 5-second scene takes a few minutes as a draft and 12 to 14 minutes final; a 3-minute song is hours of work.\n- Smooth takes about half as long again as final.\n\n## Needs\n\n- The LTX-2.5 video model, set up on the **Video** screen or with Set up Music Video.\n\n## Examples\n\n- Finish my music video.\n\n## Problems\n\n- **Every scene is made at this setting.** Nothing is left to finish."
+ },
+ {
+  "action": "musicvideo.make_pictures",
+  "title": "Make a music video's pictures",
+  "screen": "musicvideo",
+  "synonyms": [
+   "make the pictures",
+   "draw the scenes",
+   "make a picture for every scene",
+   "make the first pictures"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Make a music video's pictures\n\nAction: `musicvideo.make_pictures`\n\n## What it is for\n\nMake the picture every scene starts from, for the scenes that have none. People of the cast with words but no pictures get two portraits first, so every scene shows the same face. Each picture goes into your Library.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Make pictures**.\n3. Choose **Stop** at any time: what was made is kept.\n\n## Fields\n\n- `project_id`: The project.\n- `scenes`: Only these scenes.\n- `redo`: Make again those whose scene changed.\n\n## Limits\n\n- About 35 to 40 seconds a picture on a Mac.\n- A scene with a picture of your own chosen is left alone.\n\n## Needs\n\n- A picture model (the **Images** screen).\n\n## Examples\n\n- Make the pictures for my music video.\n\n## Problems\n\n- **Stops after three failures in a row.** Something is wrong with the picture model; what was made is kept."
+ },
+ {
+  "action": "musicvideo.make_scenes",
+  "title": "Make a music video's scenes",
+  "screen": "musicvideo",
+  "synonyms": [
+   "make the scenes",
+   "make the scenes in the cloud",
+   "make the drafts",
+   "animate my music video",
+   "make the video move",
+   "make the clips"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Make a music video's scenes\n\nAction: `musicvideo.make_scenes`\n\n## What it is for\n\nMake each scene's clip: its picture moves and sings to its own slice of the song. Drafts are quick and half size; make them first, then Finish.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Make scenes** and read what it will take: the scenes and the time, and the disk here or the price in the cloud.\n3. Choose **Start**; **Stop** keeps what was made and **Go on** makes only what is missing.\n\n## Fields\n\n- `project_id`: The project.\n- `setting`: draft, final or smooth.\n- `scenes`: Only these scenes.\n- `redo`: Make again what is out of date.\n\n## Limits\n\n- On a 64 GB Mac a 5-second scene takes a few minutes as a draft and 12 to 14 minutes final; a 3-minute song is hours of work.\n- In the cloud (LTX-2.5 Fast on fal.ai, LTX-2.5 Pro on Runware) a scene takes about 40 to 90 s and costs $0.13 (Fast) or $0.17 (Pro) a second of song; draft, final and smooth are the same there. A scene is 2 to 20 s on Fast, 2 to 10 s on Pro.\n- Every clip is a video in Your videos.\n\n## Needs\n\n- The LTX-2.5 video model: set up on this computer on the **Video** screen or with Set up Music Video, or LTX-2.5 Fast or Pro chosen for Video in the model button's Cloud tab. On the web an admin chooses it in Admin › Media.\n- Each scene needs its picture first.\n\n## Examples\n\n- Make drafts of every scene.\n- Make scene 4 again.\n\n## Problems\n\n- **Refused: make the pictures first.** Choose **Make pictures**.\n- **Refused for room on the disk.** Make room, then start again."
+ },
+ {
+  "action": "musicvideo.new",
+  "title": "Start a music video",
+  "screen": "musicvideo",
+  "synonyms": [
+   "make a music video",
+   "start a music video",
+   "music video of my song",
+   "cut my song into scenes",
+   "new music video project"
+  ],
+  "fields": [
+   "track_id"
+  ],
+  "body": "# Start a music video\n\nAction: `musicvideo.new`\n\n## What it is for\n\nStart a project from a song of your Library, or a part of it. The beats and the sung lines are found, then the song is cut into scenes on its downbeats and sections, each up to 5 seconds. Nothing is made yet.\n\n## Steps in the app\n\n1. Open **Music Video** and choose **New**.\n2. Choose a song, the shape and, if you like, a style and the part of the song.\n3. Wait a moment for the beats: the timeline shows the scenes.\n\n## Fields\n\n- `track_id`: The song.\n- `title`: The project's name.\n- `shape`: landscape, portrait or square.\n- `style`: A look for every picture.\n- `start`: Use the song from this second.\n- `end`: Up to this second; 0 is its end.\n- `cut_speed`: -2 few long scenes ... +2 many short ones.\n- `lyrics`: The words, for a song not made here.\n\n## Limits\n\n- A scene is from 1 to 10 seconds; the cut lays them out at up to 5 seconds, what was measured on a 64 GB Mac.\n- Without the beat finder the scenes are even.\n\n## Needs\n\n- A song in your Library. Finding the beats needs the song analysis part (Set up Music Video).\n\n## Examples\n\n- Make a music video of Dawn drive.\n- Start a portrait music video of the chorus of my song.\n\n## Problems\n\n- *Even scenes, not on the beats.* The song analysis part is not set up; set it up and choose **Find the beats**."
+ },
+ {
+  "action": "musicvideo.plan",
+  "title": "Plan a music video for me",
+  "screen": "musicvideo",
+  "synonyms": [
+   "plan it for me",
+   "plan my music video",
+   "write the scenes",
+   "fill in the scenes",
+   "what should each scene show",
+   "make a plan from my idea"
+  ],
+  "fields": [
+   "project_id",
+   "idea"
+  ],
+  "body": "# Plan a music video for me\n\nAction: `musicvideo.plan`\n\n## What it is for\n\nFrom one sentence, in any language, your chosen chat model writes what every scene shows, who of the cast is in\nit and its camera. It follows the song's sections and words: the singer's close ups fall where a line is sung. The\nscenes keep their times, sounds and pictures. Nothing is made.\n\n## Steps in the app\n\n1. Open **Music Video**, open a project whose song is cut into scenes.\n2. Write your idea under **Plan it for me** and, if you like, the places, then choose **Plan it**.\n3. Read the scenes; change any of them, or choose **Undo** to take the whole plan back.\n\n## Fields\n\n- `project_id`: The project.\n- `idea`: What the video is about.\n- `places`: Where it happens, in order; the model suggests some when left out.\n- `cast`: The people the idea is about, each with a name and how they look. Only the cast can be in a scene, so give them when the project has no cast yet; one Undo takes them back with the plan.\n\n## Limits\n\n- About a minute with an 8B chat model, longer with a larger one.\n- The model writes one plain sentence a scene; a sentence that does not pass the checks becomes the part's idea, for you to rewrite.\n- It writes what each scene shows; it does not change the cuts.\n- With no cast, it finds the people of the idea first and makes them the cast.\n- The time of day or light the idea names (\"at sunset\", \"on a rainy night\") is kept in every scene.\n\n## Needs\n\n- A chat model (the model button on Home, or your own key).\n\n## Examples\n\n- Plan my music video: a woman drives home along the coast at dawn.\n- Plan it for me: dancers on a rooftop at night, then the sunrise.\n\n## Problems\n\n- *Refused: choose a chat model first.* Choose one with the model button on Home.\n- *Refused: cut the song into scenes first.* Choose **Cut on the beats**."
+ },
+ {
+  "action": "musicvideo.preview",
+  "title": "Preview a music video",
+  "screen": "musicvideo",
+  "synonyms": [
+   "preview my music video",
+   "watch it so far",
+   "play the music video"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Preview a music video\n\nAction: `musicvideo.preview`\n\n## What it is for\n\nJoin what the project has so far over the song, small and quick: each scene's clip, else its picture, else black.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Preview**.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- Small and quick; the finished video is **Export**.\n\n## Needs\n\n- A Music Video project with scenes.\n\n## Examples\n\n- Let me see my music video so far.\n\n## Problems\n\n- **Black scenes.** Those scenes have no picture yet."
+ },
+ {
+  "action": "musicvideo.read",
+  "title": "Read a music video project",
+  "screen": "musicvideo",
+  "synonyms": [
+   "show my music video",
+   "what is in my music video",
+   "read the timeline",
+   "which scenes are made"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Read a music video project\n\nAction: `musicvideo.read`\n\n## What it is for\n\nThe project's song, shape, style and cast, and every scene: its time, what it shows, its sound and whether its picture and clip are made.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. The timeline shows each scene; choose one to see its takes.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- It reads; it changes nothing.\n\n## Needs\n\n- A Music Video project.\n\n## Examples\n\n- What scenes does my dawn video have?\n\n## Problems\n\n- **Not found.** The project was deleted."
+ },
+ {
+  "action": "musicvideo.undo",
+  "title": "Undo a music video change",
+  "screen": "musicvideo",
+  "synonyms": [
+   "undo",
+   "take that back",
+   "undo the last change to my music video"
+  ],
+  "fields": [
+   "project_id"
+  ],
+  "body": "# Undo a music video change\n\nAction: `musicvideo.undo`\n\n## What it is for\n\nTake back the last change to a project's timeline, cast or settings.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Undo**; **Redo** puts it back.\n\n## Fields\n\n- `project_id`: The project.\n\n## Limits\n\n- Pictures and clips that were made stay in the Library.\n\n## Needs\n\n- A Music Video project.\n\n## Examples\n\n- Undo that.\n\n## Problems\n\n- **Nothing to undo.** The project has no earlier change."
+ },
+ {
   "action": "notebook.add_source",
   "title": "Add a note to a notebook",
   "screen": "notebook.list",
@@ -1739,6 +1910,22 @@
    "prompt"
   ],
   "body": "# Animate a picture\n\nAction: `video.animate`\n\n## What it is for\n\nTurn a picture of your library into a short clip by saying what should move.\n\n## Steps in the app\n\n1. Open **Video › Animate an image**.\n2. Choose a picture, or choose **Animate this** under a picture on an Images screen to bring it here.\n3. Say what should move, the length and the setting: **Final**, or **Draft**, about four times as quick and softer.\n4. Choose **Make the video**.\n\n## My looks\n\nIf you taught the video model a look or a motion (under **Train models**, in the Video model training card), the screen shows **My looks**: choose up to two and a strength for each (1.5 is a good start; above 2 can look rough). The app adds each look's magic word to your prompt if it is missing. A look made for another model does not work here; looks are made for LTX-Video 2B only.\n\n## Fields\n\n- `image_id`: The picture.\n- `prompt`: What should move.\n- `seconds`: 5 or 8 (5 unless you say otherwise).\n- `quality`: `final` (the default) or `draft`: about four times as quick and softer, to see the motion first.\n- `model`: which video model makes it, by its id (for example `ltx-video-2b`); left out, the default. A model\n  that cannot do this is refused (\"This model cannot ...\").\n\n## Limits\n\n- 500 characters.\n- One clip at a time.\n\n## Needs\n\n- The video engine (Models).\n\n## Examples\n\n- The clouds drift slowly to the left.\n\n## Problems\n\n- **Not in the library** Choose a picture that still exists."
+ },
+ {
+  "action": "video.animate_audio",
+  "title": "Make a scene move to its sound",
+  "screen": "musicvideo",
+  "synonyms": [
+   "make a picture sing to a song",
+   "move a picture to music",
+   "a scene from a slice of a song",
+   "lip sync a picture to a song with motion"
+  ],
+  "fields": [
+   "image_id",
+   "prompt"
+  ],
+  "body": "# Make a scene move to its sound\n\nAction: `video.animate_audio`\n\n## What it is for\n\nMake a picture move, and sing or speak, to a slice of a sound: part of a song or a speech of your Library, or silence. The lips and the motion follow the real sound. Music Video makes every scene with it; each clip goes into Your videos.\n\n## Steps in the app\n\n1. Open **Music Video** and open a project.\n2. Choose **Make scenes** (drafts first) or **Finish** for the sharp ones.\n3. Each scene is made from its own picture and its own stretch of the song.\n\n## Fields\n\n- `image_id`: The picture the scene starts from.\n- `prompt`: What it shows and how it moves.\n- `sound_kind`: `track`, `speech` or `silence`.\n- `sound_id`: The song or speech.\n- `start`: Where in the sound the scene begins.\n- `seconds`: From 1 to 10.\n- `last_picture_id`: A picture to end on.\n- `setting`: `draft` (quick, half size), `final` (sharp) or `smooth` (also 48 frames a second).\n- `seed`: The same seed makes the same scene; Finish uses it.\n\n## Limits\n\n- On a 64 GB Mac a 5-second scene takes a few minutes as a draft and 12 to 14 minutes final; a 3-minute song is hours of work.\n- The clip's own sound is not used in the finished video: the original song is laid under it.\n\n## Needs\n\n- The LTX-2.5 video model, set up on the **Video** screen or with Set up Music Video.\n\n## Examples\n\n- Make this picture sing the first five seconds of my song.\n\n## Problems\n\n- *\"No model here can make a picture move to a sound.\"* Set up the LTX-2.5 video model.\n- *\"A scene is from 1 to 10 seconds long.\"* Choose a shorter or longer stretch."
  },
  {
   "action": "video.extend",

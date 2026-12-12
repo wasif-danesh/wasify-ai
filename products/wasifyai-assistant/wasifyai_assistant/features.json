@@ -352,7 +352,7 @@
       "Change a plan",
       "Keep a music video in Your videos",
       "Make the stills of a plan",
-      "Plan a music video",
+      "Plan a video of a story",
       "Preview a music video",
       "Read a plan",
       "Make a shot's still again",
@@ -362,7 +362,40 @@
       "Join speech",
       "Keep a finished video"
     ],
-    "about": "turn a song and an idea into a plan for a music video, shot by shot; change the plan, make a picture for each shot, and preview the cut"
+    "about": "turn a story and an idea into a plan for a video, shot by shot, read aloud by a narrator; change the plan, make a picture for each shot, and preview the cut (music videos are made in Music Video)"
+  },
+  {
+    "screen": "musicvideo",
+    "where": "Music Video",
+    "actions": [
+      "musicvideo.choose_take",
+      "musicvideo.edit",
+      "musicvideo.export",
+      "musicvideo.finish",
+      "musicvideo.make_pictures",
+      "musicvideo.make_scenes",
+      "musicvideo.new",
+      "musicvideo.plan",
+      "musicvideo.preview",
+      "musicvideo.read",
+      "musicvideo.undo",
+      "video.animate_audio"
+    ],
+    "does": [
+      "Choose a scene's take",
+      "Change a music video's timeline",
+      "Export a music video",
+      "Finish a music video's scenes",
+      "Make a music video's pictures",
+      "Make a music video's scenes",
+      "Start a music video",
+      "Plan a music video for me",
+      "Preview a music video",
+      "Read a music video project",
+      "Undo a music video change",
+      "Make a scene move to a sound"
+    ],
+    "about": "make a music video of a song in the Library: the song is cut into scenes on its beats, each scene says what it shows and who is in it, and moves and sings to its own slice of the song; make quick drafts, finish them sharp, then export the video"
   },
   {
     "screen": "motion",

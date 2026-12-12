@@ -12,11 +12,12 @@ from pydantic import ValidationError
 from test_creative import BEATS, BRIEF, DOWNS, Model, client, services, wait_for, writer
 from test_motion import Clips, stills_then
 from test_shots import BASE, setup, shot, wait_run
-from wasifyai_creative import motion, stills, story
+from wasifyai_creative import story
 from wasifyai_creative.document import Brief, problems
-from wasifyai_creative.layout import SHORTEST_S, lay_out, lay_out_story
 from wasifyai_creative.runtime import store_for
-from wasifyai_creative.writer import SING_CAMERA, write_plan
+from wasifyai_film import motion, stills
+from wasifyai_film.layout import SHORTEST_S, lay_out, lay_out_story
+from wasifyai_film.writer import SING_CAMERA, write_plan
 
 CAST = [
     {"name": "Mira", "look": "short dark hair", "voice": "v-mira"},
@@ -84,9 +85,11 @@ def test_a_story_is_cut_where_its_lines_start_with_no_gap(speed):
         assert {round(s.start, 1) for s in slots} >= {2.1, 6.4, 15.9, 18.2}
 
 
-def test_a_brief_needs_a_song_or_a_story():
-    with pytest.raises(ValidationError, match="Choose a song"):
+def test_a_brief_needs_a_story_and_a_song_brief_is_refused():
+    with pytest.raises(ValidationError, match="Write the story"):
         Brief.model_validate({"idea": "A walk"})
+    with pytest.raises(ValidationError):  # the song skill moved to Music Video (2026-12-10)
+        Brief.model_validate({"skill": "song", "track_id": "t1", "idea": "A walk"})
     with pytest.raises(ValidationError, match="Write the story"):
         Brief.model_validate({"skill": "story", "idea": "A walk", "story": "Too short."})
     ok = Brief.model_validate(
@@ -98,11 +101,15 @@ def test_a_brief_needs_a_song_or_a_story():
 # ---- the Sing rule -----------------------------------------------------------------------------
 
 
+# the shared writer's song brief, as Music Video writes it (`wasifyai_film.writer`)
+SONG = {"skill": "song", "idea": BRIEF["idea"], "cast": BRIEF["cast"], "places": BRIEF["places"]}
+
+
 async def test_a_song_sings_its_close_ups_of_the_face_while_a_line_is_sung():
     lines = [{"text": f"line {n}", "start": n * 6.0, "end": n * 6.0 + 5.5} for n in range(15)]
     w, _, _ = writer(Model())
     slots = lay_out(BEATS, DOWNS, 90.0)
-    plan = await write_plan(w, BRIEF, slots, lines)
+    plan = await write_plan(w, SONG, slots, lines)
     sung = [s for s in plan["shots"] if s["motion"] == "Sing"]
     assert sung and all(
         s["camera"] == SING_CAMERA and s["line"] and s["who"][0] == "Mira" for s in sung
@@ -111,11 +118,11 @@ async def test_a_song_sings_its_close_ups_of_the_face_while_a_line_is_sung():
     assert problems(plan, ["Mira"], 90.0) == []
     # with no timed lines, or nobody there in person, nothing sings
     none, _, _ = writer(Model())
-    plain = await write_plan(none, BRIEF, slots, [])
+    plain = await write_plan(none, SONG, slots, [])
     assert not any(s["motion"] == "Sing" for s in plain["shots"])
     photos, _, _ = writer(Model())
     away = await write_plan(
-        photos, {**BRIEF, "cast": [{"name": "Mira", "photos_only": True}]}, slots, lines
+        photos, {**SONG, "cast": [{"name": "Mira", "photos_only": True}]}, slots, lines
     )
     assert not any(s["motion"] == "Sing" for s in away["shots"])
 

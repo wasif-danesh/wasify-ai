@@ -1,12 +1,18 @@
 # Creative Studio on the desktop
 
-ADR-0090. A project goes from a song or a story to a finished video: a plan, stills, clips and sung or spoken close ups, a cut with captions and titles, and the video kept in Your videos.
+ADR-0090. A project goes from a story to a finished video: a plan, stills, clips and spoken close ups, a cut with captions and titles, and the video kept in Your videos.
+
+**The song skill was removed on 2026-12-10 (owner).** Music videos of a song are made in Music Video (ADR-0112,
+`docs/desktop/musicvideo.md`). A brief is a story only (`skill = "story"`); the brief's song picker, typed lyrics, the
+song analysis card and the `/status` analysis fields are gone. A project planned from a song before then still opens,
+previews, cuts and exports, but planning it again answers `moved` ("Music videos are made in Music Video now"); it is
+never converted (MU5 was dropped). The measurements below that name a song are the runs made before the move.
 
 ## How a plan is made
 
-1. **The song is analysed** by the `music.analyse` action in the voice product. It uses the optional component `music-analysis` (Settings › Optional parts, or the card on the brief). The answer is kept with the song.
-2. **The code lays out the cuts** on the beats and downbeats (`layout.py`), and owns the order of places, the camera and the motion.
-3. **The chat model writes** the story, then one sentence per shot, a part at a time (`writer.py`). A sentence that fails the checks is asked for again, then falls back to the part's words with a mark on the shot.
+1. **The story is read aloud** a part at a time by the voice product (`speech.speak`, then `speech.join`): the narration is kept in the Library and its parts are the lines.
+2. **The code lays out the cuts** where the lines start (`lay_out_story` in `packages/film/src/wasifyai_film/layout.py`, shared with Music Video since MU1), and owns the order of places, the camera and the motion.
+3. **The chat model writes** the story, then one sentence per shot, a part at a time (`packages/film/src/wasifyai_film/writer.py`, shared with Music Video since MU6). A sentence that fails the checks is asked for again, then falls back to the part's words with a mark on the shot.
 4. **Each step is kept** as a checkpoint, so stopping or a crash loses at most one part. **Go on** continues from there. **Plan again** starts afresh, and Undo brings the earlier plan back.
 
 ## Which models make the pictures and clips
@@ -73,7 +79,7 @@ person picks, and a selected shot's button makes a final clip unless the draft i
 
 **A story** is a project whose brief is your own text, a narrator voice and a saved voice for each person (Speech › Voices). Words in quotes are said by the person
 named in the same sentence; the rest is narrated. Planning reads it aloud first, a part at a time (each part is kept, so a stop loses one), joins the parts with short
-pauses, then plans it like a song: the narration is the sound and its parts are the captions. A story needs no song analysis. Plan again keeps the reading.
+pauses, then plans it: the narration is the sound and its parts are the captions. A story needs no song analysis. Plan again keeps the reading.
 Measured: about 150 words, 20 parts, read and planned in 70 s on Qwen3-8B with VoxCPM2.
 
 **Sing** shots are close ups of a face while a line is sung (a song: the first person of the cast) or while a person of the cast speaks (a story). Their clip is the
@@ -84,5 +90,5 @@ The Make panel's **Voice** tab says a line in a saved voice and adds it to the p
 
 ## On the web
 
-The same screen at `/creative`, with projects in Postgres. A song needs **Song analysis** set up on a worker by an admin (Admin › Workers); a story does not. The
+The same screen at `/creative`, with projects in Postgres; a story needs no worker of its own. The
 preview and the cut are made in the API with FFmpeg. ADR-0090, "Amendment (2026-11-02): the web is built".

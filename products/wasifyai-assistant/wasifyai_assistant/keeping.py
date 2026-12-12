@@ -87,7 +87,7 @@ async def kept_in_place(
     out: dict[str, Any] = {}
     for key, value in params.items():
         if isinstance(value, dict) and action_id != KEEP:
-            # a field inside an object: Creative Studio's song is `brief.track_id`
+            # a field inside an object (a brief's `track_id`, say) is kept the same way
             out[key] = await kept_in_place(action_id, value, names, keep, done)
             continue
         if key in TAKES_ATTACHMENT:

@@ -53,7 +53,7 @@ def menu() -> tuple[dict[str, str], dict[str, str]]:
         for iid, ilabel in re.findall(r'id: "([\w.]+)", label: "([^"]+)"', body):
             items[iid] = f"{glabel} › {ilabel}"
     for iid, ilabel in re.findall(
-        r'\{ id: "(chat|voice\.lipsync|creative|motion|model3d|library|models|train)", '
+        r'\{ id: "(chat|voice\.lipsync|creative|musicvideo|motion|model3d|library|models|train)", '
         r'label: "([^"]+)"',
         text,
     ):
@@ -191,7 +191,8 @@ def test_the_first_set_is_there(catalogue):
     # 109 with meetings.write_report, add_template and delete_report (stage MT4)
     # 111 with meetings.add_to_notebook and meetings.ask (MT5)
     # 114 with library.keep_attachment (CE1), train.make_set (CE5) and image.find_area (CE6)
-    assert 35 <= len(ids) <= 114
+    # 126 with video.animate_audio and the eleven musicvideo.* (ADR-0112; stages MU2 to MU6)
+    assert 35 <= len(ids) <= 126
     for expected in (
         "library.search", "library.list", "library.get", "library.export", "library.rename",
         "library.delete", "image.generate", "image.edit", "video.generate", "video.animate",
@@ -361,4 +362,4 @@ def test_screens_with_several_jobs_say_what_they_are_for():
     motion = str(rows["motion"]["about"])
     assert "scenes" in motion and "make the video" in motion
     creative = str(rows["creative"]["about"])
-    assert "music video" in creative and "plan" in creative
+    assert "story" in creative and "plan" in creative and "Music Video" in creative

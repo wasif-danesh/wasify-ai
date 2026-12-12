@@ -32,13 +32,14 @@ def _now() -> str:
 # the workflow map has an input of the same name. `image` is the picture to change (Edit, Inpaint)
 # or the first reference; `image2` the second reference; `mask` the area to change, white on black;
 # `video` a clip to carry on (Extend video), an MP4 rather than a picture.
-PICTURE_SLOTS = ("image", "image2", "mask", "video")
+# the files a job takes from the person's uploads, each uploaded to the backend under its own name
+PICTURE_SLOTS = ("image", "image2", "mask", "video", "audio")
 
 
 def input_image_name(job_id: str, slot: str = "image") -> str:
     """The file name an input picture goes by on the backend for this job. The API puts it in the
     workflow before the job exists; the worker uploads the user's picture under it."""
-    ext = "mp4" if slot == "video" else "png"
+    ext = {"video": "mp4", "audio": "wav"}.get(slot, "png")
     return f"wasifyai-{job_id}.{ext}" if slot == "image" else f"wasifyai-{job_id}-{slot}.{ext}"
 
 

@@ -1,8 +1,8 @@
 "use client";
 // The Cut step (ADR-0090 decision 7): the video on the stage, and a small, real timeline under it. One row of
-// pictures (each shot's chosen version, for its length) and one row of captions, over the song. A piece or a
+// pictures (each shot's chosen version, for its length) and one row of captions, over the sound. A piece or a
 // caption is chosen with a click; what can be done to it shows under the rows. Keys on the timeline: space plays,
-// S splits, the arrows move by a beat, Z undoes and Shift+Z redoes. Nothing here changes a picture or the song.
+// S splits, the arrows move by a beat, Z undoes and Shift+Z redoes. Nothing here changes a picture or the sound.
 import type {
   CreativeApi,
   CreativeProject,
@@ -139,7 +139,7 @@ export function CutStage({
         <div className={`${panel} grid gap-2`}>
           <p className="m-0 font-medium text-sm">No video of this cut yet</p>
           <p className={`${hint} m-0`}>
-            It is made at full size with the song and the captions. For a 3-minute song of stills it
+            It is made at full size with the sound and the captions. For 3 minutes of stills it
             takes about a minute on a fast Mac.
           </p>
         </div>
@@ -159,10 +159,10 @@ export function CutStage({
               ? `${summary.empty === 1 ? "1 piece has" : `${summary.empty} pieces have`} no picture yet, so ${summary.empty === 1 ? "it is" : "they are"} black.`
               : "",
             summary.black_tail > 0.05
-              ? `The pictures end ${seconds(summary.black_tail)} before the song; the rest is black.`
+              ? `The pictures end ${seconds(summary.black_tail)} before the sound; the rest is black.`
               : "",
             summary.cut_short > 0.05
-              ? `The pictures run ${seconds(summary.cut_short)} past the song; that part is not shown.`
+              ? `The pictures run ${seconds(summary.cut_short)} past the sound; that part is not shown.`
               : "",
           ]
             .filter(Boolean)
@@ -287,7 +287,7 @@ export function Timeline({
           ))}
           {cut.summary.black_tail > 0.05 ? (
             <li
-              aria-label={`${seconds(cut.summary.black_tail)} of black to the end of the song`}
+              aria-label={`${seconds(cut.summary.black_tail)} of black to the end of the sound`}
               className="rounded-sm bg-black/80"
               style={{ flexGrow: cut.summary.black_tail, flexBasis: 0 }}
             />
@@ -352,7 +352,7 @@ export function lanesOf(captions: CutCaption[], total: number): number[] {
   });
 }
 
-/** One row of words over the song: the song's lines, or the titles and lower thirds, so neither hides the other. */
+/** One row of words over the sound: the narration's lines, or the titles and lower thirds, so neither hides the other. */
 function CaptionRow({
   name,
   captions,
@@ -578,7 +578,7 @@ function PieceActions({
             }
             options={versions.map((t, i) => ({
               value: t.id,
-              label: `Version ${i + 1}${t.kind === "video" ? ", a clip" : t.kind === "lipsync" ? ", a sung clip" : ""}`,
+              label: `Version ${i + 1}${t.kind === "video" ? ", a clip" : t.kind === "lipsync" ? ", a lip sync clip" : ""}`,
             }))}
           />
           <span className={hint}>The same version is used on the Shots step.</span>
