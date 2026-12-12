@@ -377,6 +377,18 @@ describe("the library and the model list", () => {
     expect(onTool).toHaveBeenCalledWith(items[1], "words");
   });
 
+  it("leaves out Change the words where Edit speech is not offered (the web, ADR-0113)", async () => {
+    render(
+      <TrackList
+        api={api([], { tracks: vi.fn(async () => [track({ id: "a", title: "A song" })]) })}
+        onTool={() => undefined}
+        editWords={false}
+      />,
+    );
+    expect(await screen.findAllByRole("button", { name: "Split into parts" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Change the words" })).toBeNull();
+  });
+
   it("names what each kind of track is", () => {
     expect(trackKind(track({ mode: "stem", edit: { stem: "vocals" } }))).toBe("part: vocals");
     expect(trackKind(track({ mode: "converted", edit: { voice: "Ann" } }))).toBe(

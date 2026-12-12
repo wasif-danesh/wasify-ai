@@ -297,6 +297,8 @@ class TrainingSetup:
     install. Each trainer's setup says where it lives, what it finds and how it checks itself."""
 
     step_text = STEP_TEXT  # what each step says on the screen; not a field
+    done_text = "The trainer is ready."  # what the screen says when set-up is done
+    failed_text = "Setting up the trainer did not work. Try again."
 
     data_dir: Path
     lock: Path | None = None  # the hashed requirements; None where this build has none
@@ -417,12 +419,10 @@ class TrainingSetup:
             self.progress = Progress("failed", step or self.progress.step, str(e))
         except Exception:
             log.exception("the trainer did not set up")
-            self.progress = Progress(
-                "failed", self.progress.step, "Setting up the trainer did not work. Try again."
-            )
+            self.progress = Progress("failed", self.progress.step, self.failed_text)
         else:
             t = self.progress.total_bytes
-            self.progress = Progress("ready", None, "The trainer is ready.", t, t)
+            self.progress = Progress("ready", None, self.done_text, t, t)
 
     def _env(self) -> dict[str, str]:
         env = {

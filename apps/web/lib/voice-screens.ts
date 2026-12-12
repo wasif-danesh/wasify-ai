@@ -9,7 +9,6 @@ export type VoiceScreenName =
   | "transcribe"
   | "voices"
   | "convert"
-  | "edit"
   | "dub"
   | "audiobook"
   | "lipsync"
@@ -32,7 +31,6 @@ export const VOICE_SCREENS: Record<VoiceScreenName, VoiceScreen> = {
   transcribe: { item: "voice.transcribe", title: "Speech to text", needs: ["transcribe"] },
   voices: { item: "voice.voices", title: "Voices", needs: [], anyOf: ["design", "clone"] },
   convert: { item: "voice.convert", title: "Change a voice", needs: ["convert"] },
-  edit: { item: "voice.edit", title: "Edit speech", needs: ["edit"] },
   dub: { item: "voice.dub", title: "Dub a recording", needs: ["speak", "transcribe"] },
   audiobook: { item: "voice.audiobook", title: "Audiobook", needs: ["speak"] },
   lipsync: { item: "voice.lipsync", title: "Lip sync", needs: ["lipsync"] },
@@ -49,14 +47,14 @@ export const isVoiceScreen = (name: string): name is VoiceScreenName =>
 export const voicePath = (name: VoiceScreenName) =>
   name === "tracks" ? "/creations?show=songs" : `/voice/${name}`;
 
-/** What a page asks to open (the desktop's names) and where that is on the web. */
-export const TARGETS: Record<VoiceTarget, VoiceScreenName> = {
+/** What a page asks to open (the desktop's names) and where that is on the web. Edit speech is desktop only
+ * (ADR-0113, owner 2026-12-10), so `speechedit` has no place here. */
+export const TARGETS: Partial<Record<VoiceTarget, VoiceScreenName>> = {
   speak: "speak",
   music: "music",
   tracks: "tracks",
   separate: "separate",
   convert: "convert",
-  speechedit: "edit",
   voices: "voices",
   models: "speak", // models are chosen by the deployment, so no page asks for this
 };

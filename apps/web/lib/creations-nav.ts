@@ -72,7 +72,7 @@ function useOf(entry: CreationEntry, action: CreationUse): string | null {
     case "convert":
       return entry.kind === "song" || entry.kind === "speech" ? "/voice/convert" : null;
     case "speechedit":
-      return entry.kind === "song" || entry.kind === "speech" ? "/voice/edit" : null;
+      return null; // Edit speech is desktop only (ADR-0113)
   }
 }
 
@@ -100,7 +100,7 @@ export function webCreationsNav(push: (href: string) => void): CreationsNav {
       }
       if (entry.kind === "video" && action === "extend") putHandoff(EXTEND, entry.video);
       if (entry.kind === "song" && action === "again") openInMusic(remembered, "again", entry.id);
-      if (action === "split" || action === "convert" || action === "speechedit") {
+      if (action === "split" || action === "convert") {
         sendToTool(remembered, {
           kind: entry.kind === "speech" ? "speech" : "track",
           id: entry.id,

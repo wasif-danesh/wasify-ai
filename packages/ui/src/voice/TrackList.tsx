@@ -43,6 +43,7 @@ export function TrackList({
   onTake,
   onEdit,
   onTool,
+  editWords = true,
 }: {
   api: VoiceApi;
   /** change it to read the list again (after something new was made) */
@@ -58,6 +59,8 @@ export function TrackList({
   onEdit?: (t: Track) => void;
   /** open an audio tool on this track: split it, change its voice, change its words */
   onTool?: (t: Track, tool: TrackTool) => void;
+  /** offer "Change the words" (Edit speech is desktop only, ADR-0113) */
+  editWords?: boolean;
 }) {
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [formats, setFormats] = useState<string[]>(["wav"]);
@@ -220,9 +223,11 @@ export function TrackList({
                   <Button size="sm" variant="ghost" onClick={() => onTool(t, "convert")}>
                     Change the voice
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => onTool(t, "words")}>
-                    Change the words
-                  </Button>
+                  {editWords ? (
+                    <Button size="sm" variant="ghost" onClick={() => onTool(t, "words")}>
+                      Change the words
+                    </Button>
+                  ) : null}
                 </>
               ) : null}
               <Button size="sm" variant="ghost" onClick={() => setRenaming(t)}>

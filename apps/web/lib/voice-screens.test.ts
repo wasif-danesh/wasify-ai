@@ -50,6 +50,11 @@ describe("the menu with voice screens", () => {
     expect(item("music.library", {})).toBeUndefined();
   });
 
+  it("hides Edit speech: it is desktop only (ADR-0113)", () => {
+    expect(isVoiceScreen("edit")).toBe(false);
+    expect(item("voice.edit", { voiceScreens: ["speak"] as const })).toEqual({ hidden: true });
+  });
+
   it("marks the page being shown", () => {
     const on = { voiceScreens: ["convert"] as const };
     expect(

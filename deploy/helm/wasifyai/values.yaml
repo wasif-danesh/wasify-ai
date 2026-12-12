@@ -56,8 +56,10 @@ web:
 # Products of the web profile (docs/phase3-web-parity-plan.md). They are always on, with no switch: notebooks need the
 # worker below and the gateway's `creation-embedder` alias; voice needs the gateway's `voice-speak` and
 # `voice-transcribe` aliases bound to a speech provider in the admin Models page (the provider receives the text and
-# the recordings; until they are bound the speech models say they are not available). Both need object storage and
-# the platform Postgres (with pgvector).
+# the recordings). The hosted models always list as ready, so Text to speech, Speech to text, Dub and Audiobook show
+# in the menu even when the gateway has no key for them; the Voice and Speech-to-text rows in Admin › Media take
+# their place. Every other voice and music screen shows only when its row there is set or an engine worker has the
+# model; the chart's CPU engine worker (below) serves no model. Both need object storage and the platform Postgres (with pgvector).
 notebooks:
   schema: notebooks
   embedModel: creation-embedder
@@ -84,6 +86,26 @@ mediaWorker:
   resources:
     requests: { cpu: 25m, memory: 64Mi }
     limits: { memory: 256Mi }
+
+# The CPU engine worker (ADR-0113): Motion graphics and a song's beats (Creative Studio, Music Video), no model.
+# Off here and in staging until a deployment's nodes carry its profile (ADR-0113, EW3). Needs the seccomp profile deploy/seccomp/wasifyai-engine-worker.json on every node that
+# may run it (/var/lib/kubelet/seccomp/profiles/): Chrome's own sandbox needs user namespaces, which the standard
+# filter refuses. Motion graphics is offered on amd64 nodes only (no Chrome for Testing on linux-arm64).
+engineWorker:
+  enabled: false
+  parts: builder,analysis
+  seccompProfile:
+    type: Localhost
+    localhostProfile: profiles/wasifyai-engine-worker.json
+  jobTimeoutSeconds: 3600
+  # its parts: Motion graphics 776 MB, song analysis 1.3 GB (CPU PyTorch), and room for their caches
+  storage: 10Gi
+  storageClass: ""
+  nodeSelector: {}
+  # a render runs Chrome and FFmpeg; a song's beats run PyTorch on the processor
+  resources:
+    requests: { cpu: "1", memory: 2Gi }
+    limits: { memory: 6Gi }
 
 litellm:
   image: ghcr.io/berriai/litellm:main-stable

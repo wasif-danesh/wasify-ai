@@ -35,6 +35,8 @@ class AdminComponent:
         self._setups = setups or {}  # trainer components that are set up like the lip sync engine
 
     async def fetch_model(self, model_id: str, report: Report) -> dict[str, Any]:
+        if not getattr(self._speech, "serves", True):
+            raise Failed("not_here", "This worker has no speech models.")
         service = self._speech.models_service
         entry = service.catalogue.get(model_id)
         if entry is None or getattr(entry, "voice", None) is None:

@@ -18,3 +18,8 @@ postgres:
 # No keys on a laptop cluster: placeholder pictures and clips
 mediaWorker:
   comfyuiMode: stub
+
+# The CPU engine worker (ADR-0113); kind-up mounts its seccomp profile into the node
+engineWorker:
+  enabled: true
+  storage: 4Gi

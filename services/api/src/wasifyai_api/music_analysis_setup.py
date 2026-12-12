@@ -3,7 +3,8 @@
 their own, and the small beat model, under `<app data>/components/music-analysis/`. The same shape as
 the trainers' setup (`decision_setup`): nothing is fetched before the person has seen what it is and
 how large, and has agreed; the packages come from a committed hashed lock
-(`scripts/lock-music-analysis.sh`) and the model file has a pinned size and SHA-256 (its part of
+(`scripts/lock-music-analysis.sh`, one per platform: Apple silicon, and Linux on amd64 and arm64 with
+PyTorch's CPU build for the engine worker of the web, ADR-0113) and the model file has a pinned size and SHA-256 (its part of
 `components/manifests/<platform>.yaml`).
 
 Where the tool is already on the computer (a copy named by `WASIFYAI_MUSIC_ANALYSIS_DIR`) it is used
@@ -26,11 +27,13 @@ from wasifyai_api.training_setup import (
     InstallError,
     Pins,
     TrainingSetup,
+    apple_silicon,
     load_pins,
+    uv_target,
 )
 
 PART = "music-analysis"  # its pins in the component manifests
-LOCK_NAME = "requirements-aarch64-apple-darwin.lock"
+LOCK_NAME = f"requirements-{uv_target()}.lock"  # this computer's lock
 COMPONENT = "music-analysis"
 STEP_TEXT = {
     "disk": "Checking free space",
@@ -82,8 +85,19 @@ class MusicAnalysis(TrainingSetup):
     """The song analysis component: its setup, and running it on a recording."""
 
     step_text = STEP_TEXT
+    done_text = "Song analysis is ready."
+    failed_text = "Setting up song analysis did not work. Try again."
     pins: Pins = field(default_factory=load_analysis_pins)
     Failed = AnalysisFailed  # what `analyse` raises, for a product that cannot import this module
+
+    @property
+    def supported(self) -> bool:
+        """Apple silicon, and Linux on the processor (the web's engine worker, ADR-0113)."""
+        return apple_silicon() or sys.platform == "linux"
+
+    def install_args(self) -> list[str]:
+        # the Linux locks name PyTorch's CPU build, which comes from PyTorch's own index
+        return ["--torch-backend", "cpu"] if sys.platform == "linux" else []
 
     @property
     def root(self) -> Path:
@@ -113,8 +127,8 @@ class MusicAnalysis(TrainingSetup):
     def problem(self) -> str | None:
         if not self.supported:
             return (
-                "Finding the beats of a song works on a Mac with Apple silicon for now. Windows and "
-                "Linux come later."
+                "Finding the beats of a song works on a Mac with Apple silicon and on Linux for now. "
+                "Windows and Intel Macs come later."
             )
         if self.tool() is None and (self.lock is None or not self.lock.is_file() or not self.uv):
             return "The tool that finds the beats is not part of this build."

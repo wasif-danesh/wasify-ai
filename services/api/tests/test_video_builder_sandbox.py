@@ -165,7 +165,7 @@ def test_the_launcher_drops_the_weak_flags_adds_the_lock_down_and_keeps_the_rest
         "VB_BROWSER_HOME": str(tmp_path / "h"),
     }
     out = subprocess.run(
-        [str(launcher), "--no-sandbox", "--headless=new", "--disable-setuid-sandbox",
+        [str(launcher), "--no-sandbox", "--headless=new", "--disable-setuid-sandbox", "--no-zygote",
          "--disable-popup-blocking", "--enable-automation", "--user-data-dir=/x",
          "--remote-debugging-port=0"],
         env=env, capture_output=True, text=True, check=True,
@@ -174,6 +174,7 @@ def test_the_launcher_drops_the_weak_flags_adds_the_lock_down_and_keeps_the_rest
     for weak in (
         "--no-sandbox",
         "--disable-setuid-sandbox",
+        "--no-zygote",  # Linux: Chrome refuses it with its own sandbox on (ADR-0113, EW0)
         "--disable-popup-blocking",
         "--enable-automation",
     ):

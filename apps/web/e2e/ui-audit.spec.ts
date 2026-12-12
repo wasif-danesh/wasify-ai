@@ -31,7 +31,6 @@ const SCREENS: [string, string][] = [
   ["voice-transcribe", "/voice/transcribe"],
   ["voice-voices", "/voice/voices"],
   ["voice-convert", "/voice/convert"],
-  ["voice-edit", "/voice/edit"],
   ["voice-dub", "/voice/dub"],
   ["voice-audiobook", "/voice/audiobook"],
   ["voice-lipsync", "/voice/lipsync"],

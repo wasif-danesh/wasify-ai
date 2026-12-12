@@ -20,9 +20,12 @@ without changing HyperFrames:
                     and a memory watchdog that samples the process tree, and kills the whole tree
                     on cancel, on a limit and on quit. The environment starts empty.
 
+On Linux the launcher also drops `--no-zygote` (Chrome refuses it with its own sandbox on), and the
+browser's sandbox needs user namespaces and a user that is not root: the engine worker's pod gives
+both (ADR-0113; `docs/spikes/engine-worker-ew0.md`, where the hostile tests pass on amd64).
+
 Not covered (recorded in the ADR): CPU time beyond the wall limit, a popup window (it sits behind
-the
-same proxy) and Windows and Linux (nothing measured there)."""
+the same proxy), Windows, and Linux on arm64 (Chrome for Testing has no build for it)."""
 
 import asyncio
 import contextlib
@@ -146,6 +149,7 @@ args=()
 for a in "$@"; do
   case "$a" in
     --no-sandbox|--disable-setuid-sandbox|--disable-popup-blocking|--enable-automation) ;;
+    --no-zygote) ;;  # Linux: Chrome refuses it with its own sandbox on
     *) args+=("$a") ;;
   esac
 done

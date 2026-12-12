@@ -37,7 +37,6 @@ const SCREENS = [
   { name: "voice-transcribe", path: "/voice/transcribe", ready: /speech to text/i },
   { name: "voice-voices", path: "/voice/voices", ready: /^voices$/i },
   { name: "voice-convert", path: "/voice/convert", ready: /change a voice/i },
-  { name: "voice-edit", path: "/voice/edit", ready: /edit speech/i },
   { name: "voice-dub", path: "/voice/dub", ready: /dub a recording/i },
   { name: "voice-audiobook", path: "/voice/audiobook", ready: /audiobook/i },
   { name: "voice-lipsync", path: "/voice/lipsync", ready: /lip sync/i },

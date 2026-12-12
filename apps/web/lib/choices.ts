@@ -24,7 +24,7 @@ export type WebChoicesDeps = {
 
 /** The tasks of a group: a screen asks for one, a page of the whole group for all of them. */
 export const GROUP_TASKS: Partial<Record<GroupId, string[]>> = {
-  voice: ["speak", "clone", "design", "convert", "edit"],
+  voice: ["speak", "clone", "design", "convert"], // Edit speech is desktop only (ADR-0113)
   listening: ["transcribe"],
   music: ["music", "sfx", "separate"],
   faces: ["lipsync"],

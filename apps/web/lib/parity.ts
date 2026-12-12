@@ -65,7 +65,11 @@ export const PARITY: Record<string, Parity> = {
   },
   "voice.voices": { status: "live", note: "shown when a ready model can do it" },
   "voice.convert": { status: "live", note: "shown when a ready model can do it" },
-  "voice.edit": { status: "live", note: "shown when a ready model can do it" },
+  "voice.edit": {
+    status: "desktop-only",
+    note: "Edit speech runs dots.tts Edit on the person's computer; no cloud provider offers it",
+    accepted: "owner, 2026-12-10: not a necessary feature on the web; desktop only (ADR-0113)",
+  },
   "voice.dub": { status: "live", note: "shown when a ready model can do it" },
   "voice.audiobook": { status: "live", note: "shown when a ready model can do it" },
 

@@ -26,6 +26,7 @@ import logging
 import os
 import shutil
 import stat
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -126,11 +127,20 @@ def component_root(data_dir: Path) -> Path:
     return data_dir / "components" / "video-builder"
 
 
+# the folder inside the browser's zip, per platform (Chrome for Testing has no linux-arm64 build)
+SHELL_FOLDER = {
+    "darwin-arm64": "chrome-headless-shell-mac-arm64",
+    "darwin-x64": "chrome-headless-shell-mac-x64",
+    "linux-x64": "chrome-headless-shell-linux64",
+}
+
+
 def _layout(root: Path, source: str) -> VideoBuilderInstall:
+    folder = SHELL_FOLDER.get(platform_key(), SHELL_FOLDER["darwin-arm64"])
     return VideoBuilderInstall(
         root=root,
         node=root / "node" / "bin" / "node",
-        shell=root / "shell" / "chrome-headless-shell-mac-arm64" / "chrome-headless-shell",
+        shell=root / "shell" / folder / "chrome-headless-shell",
         cli=root / "app" / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs",
         app=root / "app",
         source=source,
@@ -395,8 +405,14 @@ class VideoBuilderInstaller:
             raise InstallError("The browser download did not contain the browser.")
         # a file fetched here carries no quarantine flag, but clear one if it is there (V0: with the
         # flag the browser hangs silently until Gatekeeper is satisfied)
-        await self.run(["/usr/bin/xattr", "-dr", "com.apple.quarantine", str(self._root / "shell")],
-                       self._root, {}, 60)  # fmt: skip
+        if sys.platform == "darwin":
+            quarantined = [
+                "/usr/bin/xattr",
+                "-dr",
+                "com.apple.quarantine",
+                str(self._root / "shell"),
+            ]
+            await self.run(quarantined, self._root, {}, 60)
 
         app = install.app
         app.mkdir(parents=True)

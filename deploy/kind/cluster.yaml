@@ -5,3 +5,6 @@ nodes:
   - role: control-plane
     extraPortMappings:
       - { containerPort: 30080, hostPort: 3000, listenAddress: "127.0.0.1", protocol: TCP }
+    # the engine worker's seccomp profile (ADR-0113); scripts/kind-up.sh puts in this checkout's path
+    extraMounts:
+      - { hostPath: "@ROOT@/deploy/seccomp", containerPath: /var/lib/kubelet/seccomp/profiles, readOnly: true }
