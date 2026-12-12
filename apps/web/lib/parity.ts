@@ -23,7 +23,7 @@ export const PARITY: Record<string, Parity> = {
   },
   creative: {
     status: "live",
-    note: "the shared Creative Studio screen (ADR-0090, web): projects in Postgres; pictures, clips, speech and lip sync through their own actions on workers; a song's beats on a worker with the analysis tool (an admin sets it up); the preview and the cut with FFmpeg in the API, like Extend video",
+    note: "the shared Creative Studio screen (ADR-0090, web): projects in Postgres; pictures, clips, speech and lip sync through their own actions on workers; a song's beats on a worker with the analysis tool (the chart's CPU engine worker, ADR-0113; an admin sets it up); the preview and the cut with FFmpeg in the API, like Extend video",
   },
   model3d: {
     status: "live",
@@ -31,7 +31,7 @@ export const PARITY: Record<string, Parity> = {
   },
   motion: {
     status: "live",
-    note: "shared VideoBuilder screen; the sandboxed render runs as a job on an engine worker (ADR-0087, P4), rows in Postgres, videos are library clips",
+    note: "shared VideoBuilder screen; the sandboxed render runs as a job on an engine worker (ADR-0087, P4; the chart's CPU engine worker, ADR-0113, set up by an admin in Admin › Models and workers), rows in Postgres, videos are library clips",
   },
   models: {
     status: "live",

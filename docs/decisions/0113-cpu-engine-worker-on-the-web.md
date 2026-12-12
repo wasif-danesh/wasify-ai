@@ -1,7 +1,7 @@
 # ADR-0113: A CPU engine worker on the web: Motion graphics and song beats without a Mac
 
 - **Status:** Proposed (2026-12-10). EW0 run 2026-12-10 (`docs/spikes/engine-worker-ew0.md`): song beats and
-  Motion graphics work on the home lab. EW1 and EW2 built 2026-12-10 (see "Built"); EW3 needs the wasify-os change and the owner's yes. Edit speech was in scope,
+  Motion graphics work on the home lab. EW1 and EW2 built 2026-12-10 (see "Built"); EW3 run on the home lab 2026-12-12, all but Music Video's walk, which waits for its branch. Edit speech was in scope,
   then taken out by the owner on 2026-12-10: it is a desktop-only feature.
 - **Date:** 2026-12-10
 - **Asked by:** the owner, 2026-12-10, after the home lab was found to lack menu items that localhost has
@@ -129,6 +129,15 @@ it. The CPU worker does, so `admin.fetch_engine` takes `video-builder` (the desk
 under Trainers and tools, and the web's Motion graphics screen points there instead of offering a download it cannot
 start.
 
+**EW3 run (2026-12-12, the home lab).** The worker runs as `wasifyai-engine-worker-0` on a 10Gi `local-path` volume,
+uid 1000 under the `Localhost` profile, with no models. From Admin › Models and workers: song analysis set up in 19 s,
+Motion graphics in 18 s (346 MB). A Creative Studio project from a new song (MiniMax Music 2.6 on Runware, $0.15) had
+its beats read on the worker in 18.5 s and was planned into 51 shots on the beat; no pictures or clips were made. An
+Animated title rendered on the worker in 39 s, its words checked, and plays. The first render failed: the image had no
+`ps`, which the sandbox uses to measure a render and stop what it leaves, so `procps` went into the Containerfile
+(EW0 and EW2 had tried setup and the sandbox, never a whole render). Not walked: Music Video, whose web page is on its
+own branch.
+
 **Before EW3 (the wasify-os repo, the owner's yes).** Every k3s node that may run the worker needs the file at
 `/var/lib/kubelet/seccomp/profiles/wasifyai-engine-worker.json` (k3s's kubelet uses `/var/lib/kubelet`), copied
 from this repo's `deploy/seccomp/`. It gets there by a DaemonSet in wasify-os (`infra/cluster/apps/seccomp-profiles.yaml`,
@@ -145,4 +154,4 @@ true` goes into `values/cloud/homelab.yaml`. A node without the file cannot star
 - 2026-12-10: Chrome's sandbox gets user namespaces through a seccomp profile of our own (not `Unconfined`); go on
   with EW2.
 - 2026-12-11: the profile reaches the nodes by a cluster DaemonSet in wasify-os (written and tried on kind, not applied).
-- Open: the yes to apply it on the home lab and deploy (EW3).
+- 2026-12-11: "Yes, apply it": the DaemonSet went onto the home lab; then the worker was switched on there (EW3).
