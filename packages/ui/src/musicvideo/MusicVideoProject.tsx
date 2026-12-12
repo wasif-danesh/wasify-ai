@@ -173,7 +173,7 @@ function Timeline({
                 <span className="rounded bg-background/80 px-1 font-semibold text-xs">{n + 1}</span>
                 {clip ? (
                   <span
-                    className={`absolute end-1 bottom-1 rounded px-1 text-[0.65rem] ${
+                    className={`absolute end-1 bottom-1 rounded px-1 text-2xs ${
                       clip.out_of_date ? "bg-amber-200 text-amber-950" : "bg-background/80"
                     }`}
                   >
@@ -181,7 +181,7 @@ function Timeline({
                   </span>
                 ) : null}
                 {s.sound.kind !== "song" ? (
-                  <span className="absolute start-1 bottom-1 rounded bg-background/80 px-1 text-[0.65rem]">
+                  <span className="absolute start-1 bottom-1 rounded bg-background/80 px-1 text-2xs">
                     {SOUNDS.find((x) => x.value === s.sound.kind)?.label}
                   </span>
                 ) : null}
