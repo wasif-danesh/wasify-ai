@@ -4,6 +4,7 @@ import os
 import shutil
 import signal
 from pathlib import Path
+from typing import Any
 
 from redis.asyncio import Redis
 from wasifyai_api.config import get_settings
@@ -36,7 +37,7 @@ from wasifyai_platform_sdk import (
 from wasifyai_engine_worker.admin import AdminComponent
 from wasifyai_engine_worker.settings import WorkerSettings
 from wasifyai_engine_worker.train import ModelCache, TrainComponents
-from wasifyai_engine_worker.worker import Worker
+from wasifyai_engine_worker.worker import NoSpeech, Worker
 
 # redis-py defaults to 5 s; blocking queue reads must not hit that
 REDIS_SOCKET_TIMEOUT_S = 60
@@ -65,78 +66,80 @@ async def main() -> None:
 
     api = get_settings()
     products = Path(api.products_dir)
-    engine = build_local_engine(api, products)
-    model3d = Model3dService(api.desktop_dir)
-    builder = VideoBuilderService(api.desktop_dir)
-    # the trainers (ADR-0073, 2026-10-27): the desktop's engine classes on this worker's data folder
-    models = FolderModels(
-        load_catalogue(
-            products,
-            sorted(api.enabled_product_set)
-            or sorted(p.name for p in products.iterdir() if p.is_dir()),  # noqa: ASYNC240
-        ),
-        api.models_dir,
-        api.extra_model_dirs,
-    )
-    video_trainer = make_video_trainer(api.desktop_dir, models)
-    video_setup = VideoSetup(
-        api.desktop_dir,
-        lock=products / "wasifyai-training" / "trainer" / VIDEO_LOCK_NAME,
-        uv=os.environ.get("WASIFYAI_UV") or shutil.which("uv"),
-        base_url=(os.environ.get("HF_ENDPOINT") or HUB).rstrip("/"),
-    )
-    if video_trainer is not None:
-        video_setup.video_model = video_trainer.model_files
-    image_setup = PictureSetup(
-        api.desktop_dir,
-        uv=os.environ.get("WASIFYAI_UV") or shutil.which("uv"),
-        base_url=(os.environ.get("HF_ENDPOINT") or HUB).rstrip("/"),
-    )
-    image_trainer = make_trainer(api.desktop_dir, api.models_dir, image_setup, models)
-    decision_setup = DecisionSetup(
-        api.desktop_dir,
-        lock=products / "wasifyai-training" / "trainer" / decision_lock_name(),
-        uv=os.environ.get("WASIFYAI_UV") or shutil.which("uv"),
-        base_url=(os.environ.get("HF_ENDPOINT") or HUB).rstrip("/"),
-    )
-    decision_trainer = make_decision_trainer(api.desktop_dir)
-    writing_setup = LanguageSetup(
-        api.desktop_dir,
-        lock=products / "wasifyai-training" / "trainer" / LANGUAGE_LOCK_NAME,
-        uv=os.environ.get("WASIFYAI_UV") or shutil.which("uv"),
-        base_url=(os.environ.get("HF_ENDPOINT") or HUB).rstrip("/"),
-    )
-    writing_trainer = make_language_trainer(api.desktop_dir)
-    # a song's beats for Creative Studio (ADR-0090): the desktop's tool, set up by an admin
-    analysis = MusicAnalysis(
-        api.desktop_dir,
-        lock=products / "wasifyai-voice" / "analysis" / ANALYSIS_LOCK_NAME,
-        uv=os.environ.get("WASIFYAI_UV") or shutil.which("uv"),
-    )
-    setups = {
-        analysis_wire.SETUP: analysis,
-        admin_wire.VIDEO_TRAINER: video_setup,
-        admin_wire.IMAGE_TRAINER: image_setup,
-        admin_wire.DECISION_TRAINER: decision_setup,
-        admin_wire.WRITING_TRAINER: writing_setup,
-    }
+    parts = s.parts
+    log.info("worker %s runs: %s", s.name, ", ".join(sorted(parts)))
+    uv = os.environ.get("WASIFYAI_UV") or shutil.which("uv")
+    hub = (os.environ.get("HF_ENDPOINT") or HUB).rstrip("/")
+    engine = build_local_engine(api, products) if "speech" in parts else NoSpeech()
+    engines: dict[str, Any] = {"speech": engine}
+    setups: dict[str, Any] = {}
+    model3d = Model3dService(api.desktop_dir) if "model3d" in parts else None
+    if model3d is not None:
+        engines["model3d"] = model3d
+    if "builder" in parts:
+        engines["builder"] = VideoBuilderService(api.desktop_dir)
+    if "analysis" in parts:
+        # a song's beats for Creative Studio (ADR-0090): the desktop's tool, set up by an admin
+        analysis = MusicAnalysis(
+            api.desktop_dir,
+            lock=products / "wasifyai-voice" / "analysis" / ANALYSIS_LOCK_NAME,
+            uv=uv,
+        )
+        engines["analysis"] = analysis
+        setups[analysis_wire.SETUP] = analysis
+    if "train" in parts:
+        # the trainers (ADR-0073, 2026-10-27): the desktop's engine classes on this data folder
+        models = FolderModels(
+            load_catalogue(
+                products,
+                sorted(api.enabled_product_set)
+                or sorted(p.name for p in products.iterdir() if p.is_dir()),  # noqa: ASYNC240
+            ),
+            api.models_dir,
+            api.extra_model_dirs,
+        )
+        video_trainer = make_video_trainer(api.desktop_dir, models)
+        video_setup = VideoSetup(
+            api.desktop_dir,
+            lock=products / "wasifyai-training" / "trainer" / VIDEO_LOCK_NAME,
+            uv=uv,
+            base_url=hub,
+        )
+        if video_trainer is not None:
+            video_setup.video_model = video_trainer.model_files
+        image_setup = PictureSetup(api.desktop_dir, uv=uv, base_url=hub)
+        image_trainer = make_trainer(api.desktop_dir, api.models_dir, image_setup, models)
+        decision_setup = DecisionSetup(
+            api.desktop_dir,
+            lock=products / "wasifyai-training" / "trainer" / decision_lock_name(),
+            uv=uv,
+            base_url=hub,
+        )
+        writing_setup = LanguageSetup(
+            api.desktop_dir,
+            lock=products / "wasifyai-training" / "trainer" / LANGUAGE_LOCK_NAME,
+            uv=uv,
+            base_url=hub,
+        )
+        trainer_setups = {
+            admin_wire.VIDEO_TRAINER: video_setup,
+            admin_wire.IMAGE_TRAINER: image_setup,
+            admin_wire.DECISION_TRAINER: decision_setup,
+            admin_wire.WRITING_TRAINER: writing_setup,
+        }
+        setups.update(trainer_setups)
+        engines["train"] = TrainComponents(
+            video=video_trainer,
+            image=image_trainer,
+            decision=make_decision_trainer(api.desktop_dir),
+            writing=make_language_trainer(api.desktop_dir),
+            setups=setups,
+            cache=ModelCache(api.desktop_dir / "cache" / "train-models"),
+        )
+    engines["admin"] = AdminComponent(engine, setups=setups)
     worker = Worker(
         EngineQueue(redis),
-        {
-            "speech": engine,
-            "model3d": model3d,
-            "builder": builder,
-            "analysis": analysis,
-            "train": TrainComponents(
-                video=video_trainer,
-                image=image_trainer,
-                decision=decision_trainer,
-                writing=writing_trainer,
-                setups=setups,
-                cache=ModelCache(api.desktop_dir / "cache" / "train-models"),
-            ),
-            "admin": AdminComponent(engine, setups=setups),
-        },
+        engines,
         storage,
         s.name,
         s.job_timeout_s,
@@ -152,11 +155,11 @@ async def main() -> None:
         await worker.run()
     finally:
         await engine.stop()
-        await model3d.stop()
-        if engine.lipsync_sidecar is not None:  # its server is a process of its own
-            await engine.lipsync_sidecar.close()
-        if getattr(engine, "indic_sidecar", None) is not None:
-            await engine.indic_sidecar.close()
+        if model3d is not None:
+            await model3d.stop()
+        for sidecar in (engine.lipsync_sidecar, getattr(engine, "indic_sidecar", None)):
+            if sidecar is not None:  # its server is a process of its own
+                await sidecar.close()
         await redis.aclose()
         tracing.flush()
 

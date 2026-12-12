@@ -27,6 +27,16 @@ or GPU workload; the media worker runs in `COMFYUI_MODE=cloud`, where a picture 
 its offers and the name each key is kept under, never the key. The desktop app keeps its own
 models (ComfyUI and the rest) on the person's computer. The GPU notes below are older history.
 
+The tools that are not models run on the chart's **CPU engine worker** (ADR-0113; `engineWorker`, off by default):
+the Motion graphics render (Chrome and FFmpeg) and a song's beats. It takes jobs from the engine queue like a Mac's
+worker, with `WORKER_PARTS=builder,analysis`, so it lists no model; its parts are set up on its volume from
+Admin › Workers. It runs as uid 1000 with no capabilities and the seccomp profile
+`deploy/seccomp/wasifyai-engine-worker.json` (the standard filter plus the namespace calls Chrome's own sandbox
+needs), which must be on every node at `/var/lib/kubelet/seccomp/profiles/` before `engineWorker.enabled` is
+turned on (on the home lab a DaemonSet in the wasify-os repo copies it onto every node, `infra/cluster/apps/seccomp-profiles.yaml`; `make kind-up` mounts it into the kind node).
+Motion graphics is offered on amd64 nodes only (Chrome for Testing has no linux-arm64 build). Edit speech is
+desktop only.
+
 ## Dev (MacBook)
 
 - **Engine:** Podman + Podman Desktop. Scripts use `${CONTAINER_ENGINE:-podman}` so Colima or

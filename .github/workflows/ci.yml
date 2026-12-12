@@ -220,7 +220,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: [python, web, helm-kind]
     runs-on: ubuntu-latest
-    # Eight images, two architectures, the arm64 half under QEMU: this is the slowest job by far. The
+    # Nine images, two architectures, the arm64 half under QEMU: this is the slowest job by far. The
     # limit keeps a stuck build from holding the run open for GitHub's six hours.
     timeout-minutes: 120
     permissions: { contents: read, packages: write }
@@ -231,7 +231,7 @@ jobs:
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - run: |
           sudo apt-get update && sudo apt-get install -y buildah
-          for s in services/api services/media-worker products/wasifyai-notebooks apps/web; do
+          for s in services/api services/media-worker services/engine-worker products/wasifyai-notebooks apps/web; do
             n=$(basename $s)
             buildah build --platform linux/arm64,linux/amd64 --manifest ghcr.io/${{ github.repository }}/$n:${{ github.sha }} -f $s/Containerfile .
             buildah manifest push --all ghcr.io/${{ github.repository }}/$n:${{ github.sha }} docker://ghcr.io/${{ github.repository }}/$n:${{ github.sha }}

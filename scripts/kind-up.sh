@@ -31,6 +31,8 @@ fi
 
 step "Building images"
 IMAGES=("api:services/api" "media-worker:services/media-worker" "web:apps/web")
+# the CPU engine worker (ADR-0113): Motion graphics and song beats
+IMAGES+=("engine-worker:services/engine-worker")
 # the notebooks worker holds the document reader: the large image, and its name is the product's
 IMAGES+=("wasifyai-notebooks:products/wasifyai-notebooks")
 for pair in "${IMAGES[@]}"; do
@@ -43,7 +45,12 @@ step "Cluster"
 if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
   ok "cluster $CLUSTER exists"
 else
-  kind create cluster --config deploy/kind/cluster.yaml
+  # the engine worker's seccomp profile is mounted into the node where the kubelet looks for it (ADR-0113); kind
+  # needs an absolute path, so the config is written with this checkout's
+  config="$(mktemp "${TMPDIR:-/tmp}/wasifyai-kind.XXXXXX")"
+  sed "s|@ROOT@|$ROOT|" deploy/kind/cluster.yaml >"$config"
+  kind create cluster --config "$config"
+  rm -f "$config"
 fi
 kubectl config use-context "kind-$CLUSTER" >/dev/null
 

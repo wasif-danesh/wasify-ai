@@ -27,6 +27,22 @@ CANCEL_POLL_S = 2.0
 TRAIN_TIMEOUT_S = 4 * 3600
 
 
+class NoSpeech:
+    """The speech engine of a worker that runs no speech (`WORKER_PARTS` without `speech`, the web's
+    CPU worker, ADR-0113): it lists no models, so the API never offers one from it, and takes no
+    speech job."""
+
+    serves = False
+    lipsync_sidecar = None
+    indic_sidecar = None
+
+    def models(self, task: str | None = None) -> list[dict[str, Any]]:
+        return []
+
+    async def stop(self) -> bool:
+        return True
+
+
 class Worker:
     def __init__(
         self,
@@ -74,9 +90,11 @@ class Worker:
         except Exception:
             log.exception("the engine could not list its models")
             models = []
-        kinds = list(speech_wire.KINDS)
+        speaks = getattr(self._speech, "serves", True)
+        kinds = list(speech_wire.KINDS) if speaks else []
         if isinstance(self._engines, dict) and "admin" in self._engines:
-            kinds += admin_wire.KINDS
+            # without speech there is no model to fetch, only components to set up
+            kinds += admin_wire.KINDS if speaks else [admin_wire.FETCH_ENGINE]
         components: dict[str, Any] = {}
         # the lip sync and Indian-language speech engines are set up from the web like a model
         for attr, key in (("lipsync_sidecar", admin_wire.LIPSYNC_COMPONENT),
@@ -162,6 +180,11 @@ class Worker:
         async def report(fraction: float, label: str) -> None:
             await self._queue.report(job.id, fraction, label)
 
+        if job.kind.startswith("speech.") and not getattr(self._speech, "serves", True):
+            return EngineOutcome(
+                id=job.id, ok=False, worker=self.name,
+                error=EngineError(code="unknown_job", message="This worker does not run speech."),
+            )  # fmt: skip
         # teaching a model takes far longer than any other job
         limit = TRAIN_TIMEOUT_S if job.kind.startswith("train.") else self._timeout
         task = asyncio.ensure_future(

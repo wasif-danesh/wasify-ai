@@ -37,6 +37,14 @@ check "media job: queued, ran, completed" "printf '%s' \"\$media\" | grep -q 'ev
 check "media run finished with done and an image URL" "printf '%s' \"\$media\" | tail -4 | grep -q 'event: done' && printf '%s' \"\$media\" | grep -q 'image_url'"
 check "worker usage recorded (job.completed)" "kubectl -n $NS exec statefulset/wasifyai-postgres -- psql -U wasifyai -d wasifyai -tAc \"select count(*) from usage_events where kind='job.completed'\" | grep -qv '^0\$'"
 
+# The CPU engine worker (ADR-0113), when the chart runs one: it started under its seccomp profile as a user that is
+# not root, told the queue it is there with Motion graphics and song beats, and lists no model.
+if kubectl -n $NS get statefulset/wasifyai-engine-worker >/dev/null 2>&1; then
+  check "engine worker ready" "kubectl -n $NS rollout status statefulset/wasifyai-engine-worker --timeout=180s"
+  check "engine worker runs as uid 1000 with its seccomp profile" "test \"\$(kubectl -n $NS get pod wasifyai-engine-worker-0 -o jsonpath='{.spec.securityContext.runAsUser} {.spec.securityContext.seccompProfile.type}')\" = '1000 Localhost' && test \"\$(kubectl -n $NS exec wasifyai-engine-worker-0 -- id -u)\" = 1000"
+  check "engine worker is on the queue with Motion graphics and song beats, and no model" "kubectl -n $NS exec deploy/wasifyai-redis -- redis-cli get wasifyai:engine:worker:wasifyai-engine-worker-0 | python3 -c \"import json,sys; d=json.load(sys.stdin); sys.exit(0 if d['models']==[] and 'analysis.song' in d['kinds'] and 'builder.render' in d['kinds'] and 'admin.fetch_model' not in d['kinds'] else 1)\""
+fi
+
 # Monitoring (ADR-0048), when installed: Prometheus must see the API and the worker and the alert rules.
 if kubectl get ns monitoring >/dev/null 2>&1 && kubectl -n monitoring get pod prometheus-monitoring-prometheus-0 >/dev/null 2>&1; then
   step "Monitoring"

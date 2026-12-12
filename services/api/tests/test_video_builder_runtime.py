@@ -47,6 +47,34 @@ def test_the_pins_are_exact_and_the_shipped_lock_is_the_one_pinned():
     assert all(v["integrity"].startswith("sha512-") for v in entries)
 
 
+def test_linux_x64_pins_its_own_node_and_browser_and_linux_arm64_is_not_offered(monkeypatch):
+    # ADR-0113: the web's engine worker; Chrome for Testing has no linux-arm64 build
+    for plat, offered in (("linux-x64", ("linux-x64",)), ("linux-arm64", ())):
+        raw = part_pins("video-builder", platform=plat)
+        monkeypatch.setattr(vb, "part_pins", lambda _name, raw=raw: raw)
+        pins = vb.load_pins()
+        assert pins.platforms == offered
+        assert f"node-v{pins.node.version}-{plat}.tar.gz" in pins.node.url
+        assert pins.shell.url.endswith("/linux64/chrome-headless-shell-linux64.zip")
+        assert (
+            pins.lock_sha256
+            == part_pins("video-builder", platform="darwin-arm64")["packages"]["lock_sha256"]
+        )
+
+
+@pytest.mark.parametrize(
+    ("plat", "folder"),
+    [
+        ("darwin-arm64", "chrome-headless-shell-mac-arm64"),
+        ("linux-x64", "chrome-headless-shell-linux64"),
+    ],
+)
+def test_the_browser_is_found_in_its_platforms_folder(tmp_path, monkeypatch, plat, folder):
+    monkeypatch.setattr(vb, "platform_key", lambda: plat)
+    shell = vb._layout(tmp_path, "managed").shell  # noqa: SLF001
+    assert shell == tmp_path / "shell" / folder / "chrome-headless-shell"
+
+
 def test_a_pin_without_a_hash_is_refused(tmp_path):
     raw = part_pins("video-builder")
     raw["shell"]["sha256"] = "abc"

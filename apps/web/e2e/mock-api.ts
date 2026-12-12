@@ -46,7 +46,6 @@ const VOICE_TASKS = [
   "design",
   "clone",
   "convert",
-  "edit",
   "music",
   "separate",
   "lipsync",

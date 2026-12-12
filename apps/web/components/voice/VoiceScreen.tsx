@@ -28,7 +28,10 @@ export function VoiceScreen({ screen }: { screen: VoiceScreenName }) {
     runs: webClient,
     remembered,
     place: "service",
-    go: (to: VoiceTarget) => router.push(voicePath(TARGETS[to])),
+    go: (to: VoiceTarget) => {
+      const name = TARGETS[to];
+      if (name) router.push(voicePath(name));
+    },
   };
   switch (screen) {
     case "speak":
@@ -39,8 +42,6 @@ export function VoiceScreen({ screen }: { screen: VoiceScreenName }) {
       return <VoicesPage {...props} />;
     case "convert":
       return <ToolPage tool="convert" {...props} />;
-    case "edit":
-      return <ToolPage tool="edit" {...props} />;
     case "separate":
       return <ToolPage tool="separate" {...props} />;
     case "dub":

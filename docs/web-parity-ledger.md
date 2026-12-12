@@ -76,7 +76,7 @@ web job's test step fail without one. The desktop's actions are held to the same
 | `voice.lipsync` | live | shown when a ready model can do it: a GPU host, or fal.ai set by an admin in Admin › Media (row speech.lipsync) |  |
 | `voice.voices` | live | shown when a ready model can do it |  |
 | `voice.convert` | live | shown when a ready model can do it |  |
-| `voice.edit` | live | shown when a ready model can do it |  |
+| `voice.edit` | desktop-only | Edit speech runs dots.tts Edit on the person's computer; no cloud provider offers it | owner, 2026-12-10: not a necessary feature on the web; desktop only (ADR-0113) |
 | `voice.dub` | live | shown when a ready model can do it |  |
 | `voice.audiobook` | live | shown when a ready model can do it |  |
 | `music.create` | live | shown when a ready model can do it: a worker, or fal.ai set by an admin in Admin › Media (rows speech.music and speech.sfx) |  |

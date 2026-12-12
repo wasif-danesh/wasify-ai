@@ -63,6 +63,8 @@ export type SpeakWorkspaceProps = {
   lead?: string;
   /** take a speech to Change a voice or Edit speech (the app opens that screen with it chosen) */
   onTool?: (speech: Speech, tool: "convert" | "edit") => void;
+  /** offer "Edit the words" (Edit speech is desktop only, ADR-0113) */
+  editWords?: boolean;
   /** "See all" on the recent strip */
   onOpenLibrary?: () => void;
   /** inside another screen's panel: one narrow column and no recent, and what is made is handed over */
@@ -88,6 +90,7 @@ export function SpeakWorkspace({
   title = "Text to speech",
   lead,
   onTool,
+  editWords = true,
   onOpenLibrary,
   panel = false,
   onMade,
@@ -304,11 +307,15 @@ export function SpeakWorkspace({
                 onSelect: () => onTool(shown, "convert"),
                 icon: <Shuffle aria-hidden="true" />,
               },
-              {
-                label: "Edit the words",
-                onSelect: () => onTool(shown, "edit"),
-                icon: <Pencil aria-hidden="true" />,
-              },
+              ...(editWords
+                ? [
+                    {
+                      label: "Edit the words",
+                      onSelect: () => onTool(shown, "edit"),
+                      icon: <Pencil aria-hidden="true" />,
+                    },
+                  ]
+                : []),
             ]
           : []),
         {

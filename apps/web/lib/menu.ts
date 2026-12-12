@@ -79,6 +79,9 @@ export function resolveWebItem(
         return page("/meetings");
       case "meetings.people":
         return page("/meetings/people");
+      case "voice.edit":
+        // Edit speech is desktop only: its model runs on the person's computer (ADR-0113, owner 2026-12-10)
+        return { hidden: true };
       case "meetings.record":
         // v1 on the web takes a file only: a recording is made in the desktop app (ADR-0108)
         return { hidden: true };

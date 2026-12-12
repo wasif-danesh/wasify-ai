@@ -37,3 +37,6 @@ storage:
 
 embedder:
   storageClass: local-path   # 635 MB model file; any node
+
+engineWorker:
+  storageClass: local-path   # its parts, about 2 GB; any node (all are amd64 and carry its seccomp profile)

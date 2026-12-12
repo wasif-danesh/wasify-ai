@@ -1,0 +1,68 @@
+{{- if .Values.engineWorker.enabled }}
+{{- /*
+The web's CPU engine worker (ADR-0113): Motion graphics and a song's beats, taken from the engine queue in Redis
+(ADR-0087). It runs no model (WORKER_PARTS has no `speech`): it lists none, so the API never offers one from it.
+Its parts (Node and the Chrome headless shell; song analysis and its PyTorch) are set up on its own volume from
+Admin › Workers after an admin sees each size.
+
+Chrome's own sandbox needs user namespaces and a user that is not root (docs/spikes/engine-worker-ew0.md). The
+pod runs as uid 1000 with no capabilities, and with the seccomp profile deploy/seccomp/wasifyai-engine-worker.json:
+the standard filter plus `clone` with namespace flags, `unshare` and `chroot`. The file must be on every node
+that may run the pod, at /var/lib/kubelet/seccomp/<localhostProfile>; without it the pod does not start.
+*/}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-engine-worker
+  labels: {{- include "wasifyai.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-engine-worker
+  replicas: 1
+  selector:
+    matchLabels: {{- include "wasifyai.selector" (dict "root" . "component" "engine-worker") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "wasifyai.selector" (dict "root" . "component" "engine-worker") | nindent 8 }}
+    spec:
+      {{- include "wasifyai.pullSecrets" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {{- toYaml .Values.engineWorker.seccompProfile | nindent 10 }}
+      {{- with .Values.engineWorker.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # a render or a song is left to finish its step before the worker goes
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: engine-worker
+          image: {{ include "wasifyai.image" (dict "root" . "name" "engine-worker") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- include "wasifyai.tracingEnv" (dict "root" . "service" "wasifyai-engine-worker") | nindent 12 }}
+            - { name: REDIS_URL, value: "redis://{{ .Release.Name }}-redis:6379/0" }
+            - name: WORKER_ID  # the pod's name: stable across restarts, so Admin › Workers shows one row
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - { name: WORKER_PARTS, value: {{ .Values.engineWorker.parts | quote }} }
+            - { name: JOB_TIMEOUT_S, value: {{ .Values.engineWorker.jobTimeoutSeconds | quote }} }
+            - { name: LOG_LEVEL, value: {{ .Values.env.LOG_LEVEL | quote }} }
+            {{- include "wasifyai.storageEnv" . | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts: [{ name: data, mountPath: /data }]
+          resources: {{- toYaml .Values.engineWorker.resources | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.engineWorker.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.engineWorker.storage }}
+{{- end }}

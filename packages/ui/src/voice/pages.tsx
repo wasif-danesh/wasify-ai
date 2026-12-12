@@ -137,6 +137,7 @@ export function SpeakPage(p: VoicePageProps) {
         initialLanguage={p.remembered.get(LANGUAGE_KEY)}
         onLanguageChosen={(code) => p.remembered.set(LANGUAGE_KEY, code)}
         initialSavedVoice={voice}
+        editWords={p.place === "device"}
         onTool={(speech, tool) => {
           sendToTool(p.remembered, { kind: "speech", id: speech.id });
           p.go(tool === "convert" ? "convert" : "speechedit");
@@ -282,6 +283,7 @@ export function TracksPage(p: VoicePageProps) {
           onTake={(t) => open("take", t.id)}
           onEdit={(t) => open("edit", t.id)}
           refreshKey={added}
+          editWords={p.place === "device"}
           onTool={(t, tool) => {
             sendToTool(p.remembered, { kind: "track", id: t.id });
             p.go(tool === "separate" ? "separate" : tool === "convert" ? "convert" : "speechedit");
