@@ -90,6 +90,22 @@ async def test_exact_words_come_first_then_meaning_above_the_floor():
     assert [h.match for h in hits[1:]] == ["meaning"] * (len(hits) - 1)
 
 
+async def test_a_slow_embedder_still_indexes_but_a_search_does_not_wait_for_it():
+    # a long text on the web's CPU embedder takes about 7 s; a search must not wait so long
+    import asyncio
+
+    async def slow_embed(texts: list[str]) -> list[list[float]]:
+        await asyncio.sleep(0.2)
+        return [vec(t) for t in texts]
+
+    store = InMemoryIndexStore()
+    index = CreationIndex(store, slow_embed, "m1", 0.3, timeout_s=0.05, index_timeout_s=1.0)
+    await fill(index, item(1, "rain in the city"))
+    assert await store.models("wasifyai-music", ["id-1"]) == {"id-1": "m1"}
+    hits, degraded = await index.search("t1", "u1", "rain", None, 10)
+    assert degraded and [h.item_id for h in hits] == ["id-1"]  # exact words only, at once
+
+
 async def test_nothing_found_is_a_possible_answer():
     index = make_index(floor=0.9)
     await fill(index, item(1, "rain in the city"), item(2, "fox in snow"))

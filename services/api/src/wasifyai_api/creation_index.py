@@ -298,24 +298,32 @@ class CreationIndex:
         model: str,
         min_similarity: float,
         timeout_s: float = 5.0,
+        index_timeout_s: float = 60.0,
     ):
         self._store = store
         self._embed = embed
         self.model = model
         self.min_similarity = min_similarity
+        # a search has a person waiting; indexing runs after a save, where a long text on a CPU
+        # embedder (6000 characters, about 7 s on the web's) must not time out every time
         self._timeout = timeout_s
+        self._index_timeout = index_timeout_s
 
-    async def _vector(self, tenant_id: str, user_id: str, text_: str) -> list[float]:
+    async def _vector(
+        self, tenant_id: str, user_id: str, text_: str, timeout_s: float | None = None
+    ) -> list[float]:
         token = set_context(RunContext(tenant_id, PLATFORM, user_id))  # for the usage event
         try:
-            async with asyncio.timeout(self._timeout):
+            async with asyncio.timeout(timeout_s or self._timeout):
                 (vector,) = await self._embed([text_])
             return vector
         finally:
             reset_context(token)
 
     async def index_item(self, item: IndexItem) -> None:
-        vector = await self._vector(item.tenant_id, item.user_id, item.text[:MAX_TEXT_CHARS])
+        vector = await self._vector(
+            item.tenant_id, item.user_id, item.text[:MAX_TEXT_CHARS], self._index_timeout
+        )
         await self._store.upsert(item, self.model, vector)
 
     async def index(

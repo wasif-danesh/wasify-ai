@@ -80,7 +80,7 @@ every product keeps its own table (`songs`, `images`, `videos`), so a cross-prod
   service, the users' lyrics and prompts are sent to it, which the admin screen for that alias must say. The
   query text is not stored.
 - **Limits and usage.** 50 searches per user per hour (the Redis limiter used for uploads and enhancing,
-  ADR-0038), a query of 2 to 200 characters (1 in Chinese, Japanese and Korean), and a 5 second timeout on the embedding call. If the embedder is
+  ADR-0038), a query of 2 to 200 characters (1 in Chinese, Japanese and Korean), and a 5 second timeout on a search's embedding call (60 s when indexing, which runs after a save: a long text on the web's CPU embedder takes about 7 s, amendment of 2026-12-12). If the embedder is
   down, search falls back to the exact-word check alone and says "Showing exact word matches only." Every
   search writes a usage event `creation.searched` plus the embedding-token event the provider already writes
   (rule 9).
