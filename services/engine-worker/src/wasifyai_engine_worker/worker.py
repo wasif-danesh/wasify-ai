@@ -133,11 +133,18 @@ class Worker:
             kinds += builder_wire.KINDS
             try:
                 ready = builder.ready()
+                state = builder.state()
+                plan = state.get("plan") or {}
                 components[builder_wire.COMPONENT] = {
                     "ready": ready,
                     "problem": builder.problem(),
                     "fit": builder.fit() if ready else None,
-                    "state": builder.state(),
+                    "state": state,
+                    # an admin sets it up from Admin › Workers (ADR-0113)
+                    "setup": {
+                        "supported": bool(plan.get("supported")),
+                        "bytes": int(plan.get("bytes") or 0),
+                    },
                 }
             except Exception:
                 log.exception("Motion graphics could not report its state")

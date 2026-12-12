@@ -7,7 +7,12 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from wasifyai_api.components.desktop import indic_part, lipsync_part, trainer_part
+from wasifyai_api.components.desktop import (
+    indic_part,
+    lipsync_part,
+    trainer_part,
+    video_builder_part,
+)
 from wasifyai_platform_sdk.installer import InstallError, install_and_wait
 
 from wasifyai_engine_worker.handlers import Failed
@@ -29,10 +34,17 @@ def _gb(n: int | float) -> str:
 
 
 class AdminComponent:
-    def __init__(self, speech: Any, poll_s: float = POLL_S, setups: dict[str, Any] | None = None):
+    def __init__(
+        self,
+        speech: Any,
+        poll_s: float = POLL_S,
+        setups: dict[str, Any] | None = None,
+        builder: Any = None,
+    ):
         self._speech = speech
         self._poll = poll_s
         self._setups = setups or {}  # trainer components that are set up like the lip sync engine
+        self._builder = builder  # Motion graphics, when this worker runs it (ADR-0113)
 
     async def fetch_model(self, model_id: str, report: Report) -> dict[str, Any]:
         if not getattr(self._speech, "serves", True):
@@ -65,6 +77,10 @@ class AdminComponent:
         """The component an `admin.fetch_engine` names, as the desktop engine lists it."""
         if name in self._setups:
             return trainer_part(TRAINERS[name], self._setups[name])
+        if name == "video-builder":
+            if self._builder is None:
+                raise Failed("not_here", "This worker does not run Motion graphics.")
+            return video_builder_part(self._builder)
         if name == "indic-engine":
             indic = getattr(self._speech, "indic_sidecar", None)
             if indic is None:

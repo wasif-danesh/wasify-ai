@@ -7,12 +7,14 @@ import { Button } from "@wasifyai/ui";
 import { useCallback, useEffect, useState } from "react";
 
 /** What a trainer or tool needs to be set up from here: the component a worker lists, and the name of its set-up job. */
-type Engine = "video-trainer" | "image-trainer" | "music-analysis";
+type Engine = "video-trainer" | "image-trainer" | "music-analysis" | "video-builder";
 const TRAINERS: { component: string; engine: Engine; title: string }[] = [
   { component: "train.video", engine: "video-trainer", title: "Video model training" },
   { component: "train.image", engine: "image-trainer", title: "Image model training" },
   // a song's beats for Creative Studio (ADR-0090)
   { component: "music_analysis", engine: "music-analysis", title: "Song analysis" },
+  // Motion graphics' render: Node, the browser and HyperFrames on a worker (ADR-0113)
+  { component: "video_builder", engine: "video-builder", title: "Motion graphics" },
 ];
 
 const size = (bytes: number | undefined) =>
@@ -65,7 +67,7 @@ export function TrainersAdmin({ workers }: { workers: WorkerInfo[] }) {
       <p className={muted}>
         Teaching a model of someone's own runs on a worker. Set a trainer up once; people can then
         teach that kind of model from Train models. Song analysis finds the beats of a song for
-        Creative Studio.
+        Creative Studio and Music Video; Motion graphics draws its videos on the worker.
       </p>
       {rows.length === 0 ? (
         <output className={`${muted} block`}>No worker lists a trainer or tool yet.</output>

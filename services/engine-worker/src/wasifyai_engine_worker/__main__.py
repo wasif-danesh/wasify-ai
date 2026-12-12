@@ -136,7 +136,7 @@ async def main() -> None:
             setups=setups,
             cache=ModelCache(api.desktop_dir / "cache" / "train-models"),
         )
-    engines["admin"] = AdminComponent(engine, setups=setups)
+    engines["admin"] = AdminComponent(engine, setups=setups, builder=engines.get("builder"))
     worker = Worker(
         EngineQueue(redis),
         engines,

@@ -86,3 +86,37 @@ async def test_what_cannot_be_set_up_is_said_in_words(installer, name, code):
     with pytest.raises(Failed) as e:
         await admin(installer).fetch_engine(name, _nothing)
     assert e.value.code == code
+
+
+class Builder:
+    """Motion graphics as a worker holds it (ADR-0113): its state and installer."""
+
+    def __init__(self, installer: Installer) -> None:
+        self.installer = installer
+
+    def state(self) -> dict[str, Any]:
+        i = self.installer
+        return {"installed": i.installed, "plan": i.plan(), "progress": i.progress.public()}
+
+    def remove(self) -> int:
+        return 0
+
+
+async def test_motion_graphics_is_set_up_on_a_worker_through_its_desktop_component():
+    told: list[tuple[float, str]] = []
+
+    async def report(f: float, label: str) -> None:
+        told.append((f, label))
+
+    inst = Installer()
+    worker = AdminComponent(SimpleNamespace(), poll_s=0.005, builder=Builder(inst))
+    done = await worker.fetch_engine("video-builder", report)
+    assert done == {"name": "video-builder", "already": False} and inst.installed
+    assert told and 0 < told[0][0] < 1
+
+
+async def test_a_worker_without_motion_graphics_says_so():
+    worker = AdminComponent(SimpleNamespace(), poll_s=0.005)
+    with pytest.raises(Failed) as e:
+        await worker.fetch_engine("video-builder", _nothing)
+    assert e.value.code == "not_here"

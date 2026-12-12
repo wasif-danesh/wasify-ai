@@ -81,6 +81,20 @@ def indic_part(sidecar: Any) -> ServiceComponent:
     )  # fmt: skip
 
 
+def video_builder_part(builder: Any) -> ServiceComponent:
+    """Motion graphics' component (Node, the browser, HyperFrames), here and on an engine worker
+    (ADR-0113)."""
+    inst = builder.installer
+    return ServiceComponent(
+        "video-builder", "Motion graphics engine",
+        (Step("node", "Getting Node.js"), Step("browser", "Getting the browser"),
+         Step("unpack", "Unpacking"), Step("packages", "Installing its packages"),
+         Step("verify", "Checking that it starts")),
+        builder.state, inst.start, stop=_cancel(inst), remove=builder.remove,
+        finish=_waiter(inst),
+    )  # fmt: skip
+
+
 def service_components(services: Any, desktop: Any) -> list[ServiceComponent]:
     """The parts the desktop's own services set up, as components."""
     found: list[ServiceComponent] = []
@@ -110,15 +124,7 @@ def service_components(services: Any, desktop: Any) -> list[ServiceComponent]:
         ))  # fmt: skip
     builder = desktop.video_builder
     if builder is not None:
-        inst = builder.installer
-        found.append(ServiceComponent(
-            "video-builder", "Motion graphics engine",
-            (Step("node", "Getting Node.js"), Step("browser", "Getting the browser"),
-             Step("unpack", "Unpacking"), Step("packages", "Installing its packages"),
-             Step("verify", "Checking that it starts")),
-            builder.state, inst.start, stop=_cancel(inst), remove=builder.remove,
-            finish=_waiter(inst),
-        ))  # fmt: skip
+        found.append(video_builder_part(builder))
     for cid, setup in (
         ("trainer-pictures", desktop.training_setup),
         ("trainer-writing", desktop.language_setup),
