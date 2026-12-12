@@ -250,6 +250,18 @@ function SetupCard({
     );
   }
   const { plan, progress, sandbox } = component;
+  if (component.source === "worker") {
+    // the web: Motion graphics runs on a worker, set up by an admin (ADR-0113)
+    return (
+      <Notice
+        tone="info"
+        title="Motion graphics is not set up yet"
+        actions={<Button onClick={onRetry}>Check again</Button>}
+      >
+        An admin sets it up on a worker in Admin › Models and workers, under Trainers and tools.
+      </Notice>
+    );
+  }
   if (!plan.supported) {
     return (
       <Notice tone="info" title="Not on this computer yet">

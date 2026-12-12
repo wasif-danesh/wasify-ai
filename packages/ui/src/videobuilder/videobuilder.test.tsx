@@ -321,6 +321,15 @@ describe("setting up Motion graphics", () => {
     ).toBeInTheDocument();
   });
 
+  it("on the web, points to the admin instead of a download it cannot start", async () => {
+    const c = component({ source: "worker" });
+    c.plan = { supported: true, platform: "worker", bytes: 0, parts: [], found: null };
+    render(<VideoBuilder api={api({ component: vi.fn().mockResolvedValue(c) })} />);
+    expect(await screen.findByText(/Admin › Models and workers/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+  });
+
   it("says plainly when the computer is not one it was measured on", async () => {
     const c = component();
     c.plan.supported = false;

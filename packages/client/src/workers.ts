@@ -46,7 +46,13 @@ export type WorkersApi = {
   /** Start getting a model onto a worker; the id of the job to follow. */
   fetchModel(modelId: string): Promise<string>;
   fetchEngine(
-    name: "lipsync-engine" | "indic-engine" | "video-trainer" | "image-trainer" | "music-analysis",
+    name:
+      | "lipsync-engine"
+      | "indic-engine"
+      | "video-trainer"
+      | "image-trainer"
+      | "music-analysis"
+      | "video-builder",
   ): Promise<string>;
   job(id: string): Promise<FetchJob>;
 };

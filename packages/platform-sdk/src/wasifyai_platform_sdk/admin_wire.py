@@ -13,6 +13,7 @@ ENGINES = [
     "decision-trainer",
     "writing-trainer",
     "music-analysis",
+    "video-builder",
 ]  # the names FETCH_ENGINE accepts
 LIPSYNC_COMPONENT = "lipsync_engine"  # the key of a worker's `components` entry for it
 INDIC_COMPONENT = "indic_engine"  # the Indian-language speech engine's (voice languages plan, L5)
@@ -21,4 +22,5 @@ DECISION_TRAINER = (
     "decision-trainer"  # the decision trainer's set-up (a component of `train.decision`)
 )
 WRITING_TRAINER = "writing-trainer"  # the writing trainer's set-up (a component of `train.writing`)
+VIDEO_BUILDER = "video-builder"  # Motion graphics' set-up on a worker (ADR-0113)
 IMAGE_TRAINER = "image-trainer"  # the picture trainer's set-up (a component of `train.image`)

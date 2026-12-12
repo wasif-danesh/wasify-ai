@@ -9,7 +9,7 @@ from wasifyai_engine_worker.admin import AdminComponent
 from wasifyai_engine_worker.handlers import Failed
 from wasifyai_engine_worker.settings import PARTS, WorkerSettings
 from wasifyai_engine_worker.worker import NoSpeech, Worker
-from wasifyai_platform_sdk import EngineJob, admin_wire, analysis_wire, speech_wire
+from wasifyai_platform_sdk import EngineJob, admin_wire, analysis_wire, builder_wire, speech_wire
 
 
 def settings() -> WorkerSettings:
@@ -45,8 +45,24 @@ class Analysis:
         return {"bytes": 10}
 
 
+class Builder:
+    def ready(self) -> bool:
+        return False
+
+    def problem(self) -> str:
+        return "Motion graphics is not set up yet. Set it up first."
+
+    def state(self) -> dict[str, Any]:
+        return {"plan": {"supported": True, "bytes": 346}}
+
+
 def worker() -> Worker:
-    engines = {"speech": NoSpeech(), "analysis": Analysis(), "admin": AdminComponent(NoSpeech())}
+    engines = {
+        "speech": NoSpeech(),
+        "analysis": Analysis(),
+        "builder": Builder(),
+        "admin": AdminComponent(NoSpeech()),
+    }
     return Worker(SimpleNamespace(), engines, storage=None, name="cpu-1")  # type: ignore[arg-type]
 
 
@@ -56,6 +72,8 @@ def test_without_speech_it_lists_no_model_and_offers_only_setting_up():
     assert not set(speech_wire.KINDS) & set(info.kinds)
     assert admin_wire.FETCH_MODEL not in info.kinds
     assert admin_wire.FETCH_ENGINE in info.kinds and analysis_wire.ANALYSE in info.kinds
+    # an admin sets Motion graphics up from Admin › Workers, its size shown first (ADR-0113)
+    assert info.components[builder_wire.COMPONENT]["setup"] == {"supported": True, "bytes": 346}
 
 
 async def test_a_speech_job_is_answered_in_words_not_run():

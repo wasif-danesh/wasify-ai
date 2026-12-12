@@ -123,6 +123,12 @@ The home lab's nodes are amd64.
   `make kind-up` + `make kind-test` did not run: the Podman VM's 60 GB disk filled while building the web image, so
   the new smoke checks in `scripts/kind-smoke.sh` ran by hand, and the rest of the stack was not installed.
 
+**Found in EW3 (2026-12-12).** A Mac worker never needed Motion graphics set up from the web: the desktop app had done
+it. The CPU worker does, so `admin.fetch_engine` takes `video-builder` (the desktop's own component,
+`video_builder_part`), the worker lists its size under `setup`, Admin › Models and workers has a Motion graphics row
+under Trainers and tools, and the web's Motion graphics screen points there instead of offering a download it cannot
+start.
+
 **Before EW3 (the wasify-os repo, the owner's yes).** Every k3s node that may run the worker needs the file at
 `/var/lib/kubelet/seccomp/profiles/wasifyai-engine-worker.json` (k3s's kubelet uses `/var/lib/kubelet`), copied
 from this repo's `deploy/seccomp/`. It gets there by a DaemonSet in wasify-os (`infra/cluster/apps/seccomp-profiles.yaml`,
