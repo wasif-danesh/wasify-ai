@@ -44,7 +44,7 @@ download cache holds a second copy of the packages until step 6 removes it.
 | `WASIFYAI_ENGINE_PYTHON` | an explicit Python for the engine |
 
 Packaging: `make engine-bundle`, then in `apps/desktop`
-`pnpm exec tauri build --config src-tauri/tauri.bundle.conf.json --bundles app` (macOS; `deb` on Linux,
+`pnpm exec tauri build --config src-tauri/tauri.bundle.conf.json --bundles app` (macOS; `deb,rpm` on Linux,
 `nsis` on Windows). The extra config puts `engine-bundle/` in the app's resources; the plain build leaves it
 out so a checkout without a bundle still builds. The result is unsigned. Measured numbers for the packaged app
 are in `docs/spikes/desktop-phase1.md`.

@@ -121,6 +121,11 @@ The rest of what is built on the desktop is one page per area under `docs/deskto
 
 ## Updates of the app
 
+**Linux packages (2026-12-12).** CI's `package` job builds the `.deb` and the `.rpm` (`--bundles deb,rpm`) and installs the
+`.rpm` on Fedora 45, failing if any library is missing (its `Requires` are `webkit2gtk4.1`, `gtk3` and `alsa-lib`, set in
+`tauri.conf.json`). The workflow `desktop-linux-release.yml`, run by hand, publishes both as a GitHub release
+`desktop-linux-YYYYMMDD-N` with `SHA256SUMS`; Wasify OS (the `wasify-os` repo) installs the `.rpm` from one into its desktop image.
+
 The steps that remain before a public release (signing, notarisation, installers, offline install, the
 updater's key and feed) are listed in ADR-0056, "Before the first public release".
 

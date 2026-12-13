@@ -215,7 +215,7 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, bundles: app }
-          - { os: ubuntu-latest, bundles: deb }
+          - { os: ubuntu-latest, bundles: "deb,rpm" }
           - { os: windows-latest, bundles: nsis }
     runs-on: ${{ matrix.os }}
     env:
@@ -256,7 +256,7 @@ jobs:
         run: pnpm exec tauri build --config src-tauri/tauri.bundle.conf.json --bundles ${{ matrix.bundles }}
       - name: What was built
         shell: bash
-        run: find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 \( -name '*.app' -o -name '*.deb' -o -name '*.exe' \) -exec du -sh {} +
+        run: find apps/desktop/src-tauri/target/release/bundle -maxdepth 3 \( -name '*.app' -o -name '*.deb' -o -name '*.rpm' -o -name '*.exe' \) -exec du -sh {} +
 
       - if: runner.os == 'macOS'
         name: Run the packaged app (first run installs the engine)
@@ -277,6 +277,19 @@ jobs:
           xvfb-run -a "$exe"
           echo "--- second run, already installed"
           xvfb-run -a "$exe"
+      - if: runner.os == 'Linux'
+        # The .rpm is what Wasify OS (Fedora) installs: every library it needs must come with its dependencies.
+        name: Install the .rpm on Fedora
+        shell: bash
+        run: |
+          rpms=(apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm)
+          rpm_dir="$(cd "$(dirname "${rpms[0]}")" && pwd)"
+          docker run --rm -v "$rpm_dir:/pkg:ro" registry.fedoraproject.org/fedora:45 bash -euo pipefail -c '
+            dnf5 -y -q install /pkg/*.rpm
+            rpm -q --requires wasify-ai || rpm -qa | grep -i wasify
+            missing="$(ldd /usr/bin/wasifyai-desktop | grep "not found" || true)"
+            [ -z "$missing" ] || { echo "missing libraries:"; echo "$missing"; exit 1; }
+            echo "every library found"'
       - if: runner.os == 'Linux'
         # Experiment: is the 30 s before the shell's setup hook the single-instance plugin waiting for a
         # D-Bus session bus that a bare runner lacks? Same app, same data, under a session bus. It cannot
