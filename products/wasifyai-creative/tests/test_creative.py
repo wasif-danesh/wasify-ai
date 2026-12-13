@@ -15,14 +15,14 @@ from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
 from wasifyai_creative import editor
 from wasifyai_creative.actions import actions, library_kinds
-from wasifyai_creative.document import EditRefused, apply_edits, problems
+from wasifyai_creative.document import EditRefused, apply_edits, index_words, problems
 from wasifyai_creative.index import CreativeIndexSource
 from wasifyai_creative.routes import build_routes
 from wasifyai_creative.store import LEFT_RUNNING, CreativeStore, NotFound
 from wasifyai_film import writer as writer_module
 from wasifyai_film.layout import LONGEST_CLIP_S, SHORTEST_S, lay_out
 from wasifyai_film.writer import PlanWriter, bad_sentence, line_at, write_plan
-from wasifyai_platform_sdk import EngineServices, Identity, RouteDeps
+from wasifyai_platform_sdk import EngineServices, Identity, RouteDeps, search_text
 from wasifyai_platform_sdk.actions import (
     ActionExecutor,
     ActionRegistry,
@@ -755,6 +755,10 @@ async def test_search_reads_the_project_words_from_the_desktop_table(tmp_path: P
     assert [p.item_id for p in page] == [item]
     for words in ("Dawn drive", "drives home", "short dark hair", "red barn door", "Morning light"):
         assert words in page[0].text
+    # the very words saving gives (`same_words`), so a row a failed save left behind is redone
+    row = store.get("t1", "u1", item)
+    saved = index_words(row["title"], row["brief"], row["plan"], "Morning light")
+    assert page[0].text == search_text(*saved)
     assert await source.present([item, "gone"]) == {item}
     await engine.dispose()
 

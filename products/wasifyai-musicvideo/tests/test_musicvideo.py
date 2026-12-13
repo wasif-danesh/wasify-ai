@@ -327,6 +327,7 @@ def test_a_project_is_found_by_its_words_in_any_language_and_leaves_search_when_
     )  # type: ignore[arg-type]
     found = asyncio.run(source.page(None, 10))
     assert found[0].item_id == row["id"] and "ভোরের" in found[0].text
+    assert found[0].text == words  # the very words saving gave (`same_words`)
     assert (
         c.get(f"{BASE}/projects", params={"ids": row["id"]}).json()["items"][0]["id"] == row["id"]
     )
