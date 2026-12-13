@@ -29,6 +29,7 @@ def musicvideo_db(engine: AsyncEngine) -> Path | None:
 class MusicVideoIndexSource:
     product_id = PRODUCT_ID
     kind = KIND
+    same_words = True  # `page` gives the words saving indexes: a stale row is redone
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
