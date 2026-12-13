@@ -336,17 +336,16 @@ def test_the_assistant_makes_a_meeting_from_the_newest_waiting_recording(ready):
 
 
 class FakeVoices:
-    """Stand-in voiceprints: each meeting's first speaker sounds like Asha, the second like Ben."""
+    """Stand-in voiceprints: each meeting's first speaker sounds like Asha, the second like Ben.
+    Told apart by how long they speak alone (S1 6.7 s, S2 3.4 s), not by the order of the calls: a
+    meeting opened while its voiceprints are being made makes them a second time alongside."""
 
     def __init__(self):  # noqa: ANN204
         rng = np.random.default_rng(3)
         self.voices = [v / np.linalg.norm(v) for v in rng.normal(size=(2, 192))]
-        self.n = 0
 
     def of(self, wav):  # noqa: ANN001, ANN201
-        v = self.voices[self.n % 2].astype(np.float32)
-        self.n += 1
-        return v
+        return self.voices[0 if len(wav) > 5 * 16000 else 1].astype(np.float32)
 
 
 def _make(c: TestClient, name: str = "Budget call.wav") -> dict:
