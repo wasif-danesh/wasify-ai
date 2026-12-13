@@ -36,7 +36,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg", "nsis", "deb", "appimage"],
+    "targets": ["app", "dmg", "nsis", "deb", "rpm", "appimage"],
+    "linux": {
+      "rpm": { "depends": ["webkit2gtk4.1", "gtk3", "alsa-lib"] }
+    },
     "macOS": {
       "entitlements": "Entitlements.plist"
     },
